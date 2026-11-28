@@ -289,6 +289,7 @@ export function createOrUpdatePatternFromDecal(
                     decalOpt.color,
                     decalOpt.symbolKeepAspect
                 );
+                const painter = zr.painter;
                 if (isSVG) {
                     const symbolVNode = (zr.painter as SVGPainter).renderOneToVNode(symbol);
                     if (symbolVNode) {
@@ -297,7 +298,7 @@ export function createOrUpdatePatternFromDecal(
                 }
                 else {
                     // Paint to canvas for all other renderers.
-                    brushSingle(ctx, symbol);
+                    brushSingle(ctx, symbol, dpr);
                 }
             }
         }

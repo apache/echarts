@@ -145,21 +145,20 @@ function createCSSVendorProperty<TC extends string, TK extends string>(
 ): CSSVendorProperty<TC, TK> {
     const lowerSuffix = camelSuffix.toLowerCase();
 
-    _tmpVendorTestStyle = _tmpVendorTestStyle || (env.domSupported ? document.createElement('div').style : null);
+    const style = env.domSupported ? document.documentElement.style : null;
 
     const defaultsRet = {c: lowerSuffix as TC, k: lowerSuffix as TK};
-    if (!_tmpVendorTestStyle || (lowerSuffix in _tmpVendorTestStyle)) {
+    if (!style || (lowerSuffix in style)) {
         return defaultsRet;
     }
     for (let i = 0; i < camelPrefixes.length; i++) {
         const camelProp = camelPrefixes[i] + camelSuffix;
-        if (camelProp in _tmpVendorTestStyle) {
+        if (camelProp in style) {
             return {c: camelProp as TC, k: `-${camelPrefixes[i].toLowerCase()}-${lowerSuffix}` as TK};
         }
     }
     return defaultsRet;
 }
-let _tmpVendorTestStyle: CSSStyleDeclaration | NullUndefined;
 
 const VENDOR_PREFIXES = ['webkit', 'ms', 'Moz', 'O'];
 export const CSS_TRANSFORM_VENDOR = createCSSVendorProperty<

@@ -506,11 +506,11 @@ function getRichItemNames<
     while (textStyleModel && textStyleModel !== textStyleModel.ecModel) {
         const rich = (textStyleModel.option || EMPTY_OBJ as LabelOption).rich;
         if (rich) {
+            // NOTE: The keys are from `keys` method, which never includes '__proto__'.
             richItemNameMap = richItemNameMap || {};
             const richKeys = keys(rich);
             for (let i = 0; i < richKeys.length; i++) {
-                const richKey = richKeys[i];
-                richItemNameMap[richKey] = 1;
+                richItemNameMap[richKeys[i]] = 1;
             }
         }
         textStyleModel = textStyleModel.parentModel;
