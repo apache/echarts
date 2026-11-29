@@ -17,7 +17,7 @@
 * under the License.
 */
 
-import { bind, each, isFunction, isString, indexOf } from 'zrender/src/core/util';
+import { bind, each, isFunction, isString, indexOf, stringReplace, STRING_REPLACE_LEGACY } from 'zrender/src/core/util';
 import * as eventTool from 'zrender/src/core/event';
 import * as graphic from '../../util/graphic';
 import * as throttle from '../../util/throttle';
@@ -1156,7 +1156,7 @@ function formatLabel(
     return isFunction(labelFormatter)
         ? labelFormatter(value, valueStr)
         : isString(labelFormatter)
-            ? labelFormatter.replace('{value}', valueStr)
+            ? stringReplace(labelFormatter, '{value}', valueStr, STRING_REPLACE_LEGACY)
             : valueStr;
 }
 

@@ -181,7 +181,7 @@ export function getValueLabel(
         });
 
         if (zrUtil.isString(formatter)) {
-            text = formatter.replace('{value}', text);
+            text = zrUtil.stringReplace(formatter, '{value}', text, zrUtil.STRING_REPLACE_LEGACY);
         }
         else if (zrUtil.isFunction(formatter)) {
             text = formatter(params);

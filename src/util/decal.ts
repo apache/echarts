@@ -289,7 +289,6 @@ export function createOrUpdatePatternFromDecal(
                     decalOpt.color,
                     decalOpt.symbolKeepAspect
                 );
-                const painter = zr.painter;
                 if (isSVG) {
                     const symbolVNode = (zr.painter as SVGPainter).renderOneToVNode(symbol);
                     if (symbolVNode) {

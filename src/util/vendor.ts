@@ -19,7 +19,7 @@
 
 import { assert } from 'zrender/src/core/util';
 import { error } from './log';
-import { NullUndefined, UNDEFINED_STR } from './types';
+import { UNDEFINED_STR } from './types';
 import { MAX_SAFE_INTEGER } from './number';
 import env from 'zrender/src/core/env';
 
