@@ -355,7 +355,12 @@ class BarView extends ChartView {
                     }
                 }
 
-                const roundCapChanged = el && (el.type === 'sector' && roundCap || el.type === 'sausage' && !roundCap);
+                const roundCapChanged = el && (
+                    coord.type === 'polar'
+                        // Polar bars only use `sausage` when they are not radial.
+                        ? (el.type === 'sausage') !== (!isHorizontalOrRadial && !!roundCap)
+                        : (el.type === 'sector' && roundCap || el.type === 'sausage' && !roundCap)
+                );
                 if (roundCapChanged) {
                     // roundCap changed, there is no way to use animation from a `sector` to a `sausage` shape,
                     // so remove the old one and create a new shape
