@@ -23,8 +23,10 @@ import * as echarts from '../../../core/echarts';
 import * as zrUtil from 'zrender/src/core/util';
 import GlobalModel from '../../../model/Global';
 import SeriesModel from '../../../model/Series';
+import ComponentModel from '../../../model/Component';
 import { ToolboxFeature, ToolboxFeatureOption } from '../featureManager';
 import { ColorString, ECUnitOption, SeriesOption, Payload, Dictionary } from '../../../util/types';
+import { normalizeToArray } from '../../../util/model';
 import ExtensionAPI from '../../../core/ExtensionAPI';
 import { addEventListener } from 'zrender/src/core/event';
 import Axis from '../../../coord/Axis';
@@ -32,6 +34,7 @@ import Cartesian2D from '../../../coord/cartesian/Cartesian2D';
 import { warn } from '../../../util/log';
 import tokens from '../../../visual/tokens';
 import { getCartesianAxisHashKey } from '../../../coord/cartesian/cartesianAxisHelper';
+import { CategoryAxisBaseOption } from '../../../coord/axisCommonTypes';
 
 /* global document */
 
@@ -527,9 +530,33 @@ echarts.registerAction({
         }
     });
 
-    ecModel.mergeOption(zrUtil.defaults({
+    // Category axis data is rebuilt as plain strings by the data view,
+    // so merge it back like series data to keep per-item options (e.g. textStyle).
+    const newAxisOptMap: Dictionary<CategoryAxisBaseOption[]> = {};
+    zrUtil.each(['xAxis', 'yAxis', 'angleAxis', 'radiusAxis'], function (axisMainType) {
+        const axisOptList = (payload.newOption as ECUnitOption)[axisMainType];
+        if (!axisOptList) {
+            return;
+        }
+        newAxisOptMap[axisMainType] = zrUtil.map(
+            normalizeToArray(axisOptList) as CategoryAxisBaseOption[],
+            function (axisOpt, axisIndex) {
+                const axisModel = ecModel.getComponent(
+                    axisMainType, axisIndex
+                ) as ComponentModel<CategoryAxisBaseOption>;
+                if (!axisOpt || !axisOpt.data || !axisModel) {
+                    return axisOpt;
+                }
+                return zrUtil.defaults({
+                    data: tryMergeDataOption(axisOpt.data as DataList, axisModel.get('data') as DataList)
+                }, axisOpt);
+            }
+        );
+    });
+
+    ecModel.mergeOption(zrUtil.defaults(zrUtil.extend({
         series: newSeriesOptList
-    }, payload.newOption));
+    }, newAxisOptMap), payload.newOption));
 });
 
 export default DataView;
