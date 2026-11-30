@@ -37,7 +37,7 @@ import {
     OrdinalNumber,
     OrdinalRawValue
 } from '../util/types';
-import {convertOptionIdName, isDataItemOption} from '../util/model';
+import {convertOptionIdName, convertOptionIdNameLoose, isDataItemOption} from '../util/model';
 import { setCommonECData } from '../util/innerStore';
 import type Graph from './Graph';
 import type Tree from './Tree';
@@ -199,7 +199,9 @@ class SeriesData<
 
     private _store: DataStore;
 
+    // Ensure that it contains only null | undefined | string.
     private _nameList: string[] = [];
+    // Ensure that it contains only null | undefined | string.
     private _idList: string[] = [];
 
     // Models of data option is stored sparse for optimizing memory cost
@@ -518,7 +520,7 @@ class SeriesData<
     /**
      * Initialize from data
      * @param data source or data or data store.
-     * @param nameList The name of a datum is used on data diff and
+     * @param rawNameList The name of a datum is used on data diff and
      *        default label/tooltip.
      *        A name can be specified in encode.itemName,
      *        or dataItem.name (only for series option data),
@@ -526,7 +528,7 @@ class SeriesData<
      */
     initData(
         data: Source | OptionSourceData | DataStore | DataProvider,
-        nameList?: string[],
+        rawNameList?: string[],
         dimValueGetter?: DimValueGetter
     ): void {
         let store: DataStore;
@@ -549,8 +551,12 @@ class SeriesData<
 
         this._store = store;
 
-        // Reset
-        this._nameList = (nameList || []).slice();
+        const nameList: SeriesData['_nameList'] = this._nameList = [];
+        if (rawNameList) {
+            for (let idx = 0; idx < rawNameList.length; idx++) {
+                nameList[idx] = convertOptionIdNameLoose(rawNameList[idx]);
+            }
+        }
         this._idList = [];
         this._nameRepeatCount = {};
 
@@ -593,7 +599,7 @@ class SeriesData<
         if (names) {
             for (let idx = start; idx < end; idx++) {
                 const sourceIdx = idx - start;
-                this._nameList[idx] = names[sourceIdx];
+                this._nameList[idx] = convertOptionIdNameLoose(names[sourceIdx]);
                 if (shouldMakeIdFromName) {
                     makeIdFromName(this, idx);
                 }
@@ -750,6 +756,7 @@ class SeriesData<
     }
 
     /**
+     * @tutorial [SERIES_DATA_GET_ID]
      * @return Never null/undefined. `number` will be converted to string. Because:
      * In all cases having encountered at present, id is used in making diff comparison, which
      * are usually based on hash map. We can keep the rule that the internal id are always string
@@ -1415,7 +1422,7 @@ class SeriesData<
         };
 
         /**
-         * @see the comment of `List['getId']`.
+         * @see SERIES_DATA_GET_ID
          */
         getId = function (data: SeriesData, rawIndex: number): string {
             let id = data._idList[rawIndex];
