@@ -400,15 +400,37 @@ export function getPercentWithPrecision(valueList: number[], idx: number, precis
  * @return {Array<number>}
  */
 export function getPercentSeats(valueList: number[], precision: number): number[] {
-    const sum = zrUtil.reduce(valueList, function (acc, val) {
+    let sum = zrUtil.reduce(valueList, function (acc, val) {
         return acc + (isNaN(val) ? 0 : val);
     }, 0);
     if (sum === 0) {
         return [];
     }
 
+    let values = valueList;
+    if (!isFinite(sum) && sum > 0) {
+        let max = 0;
+        for (let i = 0; i < valueList.length; i++) {
+            const val = valueList[i];
+            if (!isNaN(val) && val > max) {
+                max = val;
+            }
+        }
+        if (max > 0) {
+            values = zrUtil.map(valueList, function (val) {
+                return isNaN(val) ? 0 : val / max;
+            });
+            sum = zrUtil.reduce(values, function (acc, val) {
+                return acc + val;
+            }, 0);
+        }
+    }
+    if (sum === 0 || !isFinite(sum)) {
+        return [];
+    }
+
     const digits = mathPow(10, precision);
-    const votesPerQuota = zrUtil.map(valueList, function (val) {
+    const votesPerQuota = zrUtil.map(values, function (val) {
         return (isNaN(val) ? 0 : val) / sum * digits * 100;
     });
     const targetSeats = digits * 100;
