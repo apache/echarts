@@ -665,6 +665,9 @@ class DataStore {
      * (Manually inline code, support 5 million data filtering in data zoom.)
      */
     selectRange(range: {[dimIdx: number]: [number, number]}): DataStore {
+        'use strict';
+        // Ues -use strict- for a quick optimization.
+
         const newStore = this.clone();
 
         const len = newStore._count;

@@ -38,7 +38,6 @@ import Polar from '../../coord/polar/Polar';
 import type SeriesData from '../../data/SeriesData';
 import type {
     Payload,
-    Dictionary,
     ColorString,
     ECElement,
     DisplayState,
@@ -396,16 +395,16 @@ function getIsIgnoreFunc(
 
     // Otherwise follow the label interval strategy on category axis.
     const categoryDataDim = data.mapDimension(categoryAxis.dim);
-    const labelMap: Dictionary<1> = {};
+    const labelMap: zrUtil.HashMap<1, string> = zrUtil.createHashMap();
 
     zrUtil.each(categoryAxis.getViewLabels(), function (labelItem) {
         if (!labelItem.tick.offInterval) {
-            labelMap[getTickValueOutermost(categoryAxis.scale, labelItem.tick)] = 1;
+            labelMap.set('' + getTickValueOutermost(categoryAxis.scale, labelItem.tick), 1);
         }
     });
 
     return function (dataIndex: number) {
-        return !labelMap.hasOwnProperty(data.get(categoryDataDim, dataIndex));
+        return !labelMap.get('' + data.get(categoryDataDim, dataIndex));
     };
 }
 

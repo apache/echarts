@@ -31,7 +31,8 @@ import { ZRenderType } from 'zrender/src/zrender';
 import { isNullableNumberFinite } from '../../util/number';
 
 const inner = makeInner<{
-    axisPointerLastHighlights: Dictionary<BatchItem>
+    // axis pointer last highlights
+    h: Dictionary<BatchItem>
 }, ZRenderType>();
 
 type AxisValue = CommonAxisPointerOption['value'];
@@ -457,9 +458,8 @@ function dispatchHighDownActually(
     // (Consider conflict (e.g., legend and axisPointer) and setOption)
 
     const zr = api.getZr();
-    const highDownKey = 'axisPointerLastHighlights' as const;
-    const lastHighlights = inner(zr)[highDownKey] || {};
-    const newHighlights: Dictionary<BatchItem> = inner(zr)[highDownKey] = {};
+    const lastHighlights = inner(zr).h || {};
+    const newHighlights: Dictionary<BatchItem> = inner(zr).h = {};
 
     // Update highlight/downplay status according to axisPointer model.
     // Build hash map and remove duplicate incidentally.

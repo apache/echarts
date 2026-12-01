@@ -116,7 +116,7 @@ class DataZoomFeature extends ToolboxFeature<ToolboxDataZoomFeatureOption> {
         if (!eventParam.isEnd || !areas.length) {
             return;
         }
-        const snapshot: history.DataZoomStoreSnapshot = {};
+        const snapshot: history.DataZoomStoreSnapshot = zrUtil.createHashMap();
         const ecModel = this.ecModel;
 
         this._brushController.updateCovers([]); // remove cover
@@ -179,11 +179,11 @@ class DataZoomFeature extends ToolboxFeature<ToolboxDataZoomFeatureOption> {
                 0.5
             );
 
-            dataZoomModel && (snapshot[dataZoomModel.id] = {
+            dataZoomModel && (snapshot.set(dataZoomModel.id, {
                 dataZoomId: dataZoomModel.id,
                 startValue: isFinite(precision) ? round(minMax[0], precision) : minMax[0],
                 endValue: isFinite(precision) ? round(minMax[1], precision) : minMax[1]
-            });
+            }));
         }
 
         function findDataZoom(
@@ -202,8 +202,8 @@ class DataZoomFeature extends ToolboxFeature<ToolboxDataZoomFeatureOption> {
         const batch: DataZoomPayloadBatchItem[] = [];
 
         // Convert from hash map to array.
-        each(snapshot, function (batchItem, dataZoomId) {
-            batch.push(zrUtil.clone(batchItem));
+        each(snapshot.keys(), function (dataZoomId) {
+            batch.push(zrUtil.clone(snapshot.get(dataZoomId)));
         });
 
         batch.length && this.api.dispatchAction({

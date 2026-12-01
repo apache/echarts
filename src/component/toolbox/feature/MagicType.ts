@@ -68,7 +68,7 @@ class MagicType extends ToolboxFeature<ToolboxMagicTypeFeatureOption> {
         const availableIcons = model.get('icon');
         const icons: ToolboxMagicTypeFeatureOption['icon'] = {};
         zrUtil.each(model.get('type'), function (type) {
-            if (availableIcons[type]) {
+            if (zrUtil.notProtoKey(type) && availableIcons[type]) {
                 icons[type] = availableIcons[type];
             }
         });

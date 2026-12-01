@@ -953,19 +953,12 @@ class SeriesData<
     }
 
     /**
-     * Select data in range. (For optimization of filter)
-     * (Manually inline code, support 5 million data filtering in data zoom.)
+     * @see DataStore['selectRange']
      */
-    selectRange(range: Record<string, [number, number]>): SeriesData {
-        'use strict';
-
+    selectRange(range: zrUtil.HashMap<[number, number], SeriesDimensionName>): SeriesData {
         const innerRange: Record<number, [number, number]> = {};
-        const dims = zrUtil.keys(range);
-        const dimIndices: number[] = [];
-        zrUtil.each(dims, (dim) => {
-            const dimIdx = this._getStoreDimIndex(dim);
-            innerRange[dimIdx] = range[dim];
-            dimIndices.push(dimIdx);
+        zrUtil.each(range.keys(), (dimName) => {
+            innerRange[this._getStoreDimIndex(dimName)] = range.get(dimName);
         });
 
         this._store = this._store.selectRange(innerRange);

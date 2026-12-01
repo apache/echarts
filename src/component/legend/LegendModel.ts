@@ -406,7 +406,7 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
     toggleSelected(name: string) {
         const selected = this.option.selected;
         // Default is true
-        if (!selected.hasOwnProperty(name)) {
+        if (!zrUtil.hasOwn(selected, name)) {
             selected[name] = true;
         }
         this[selected[name] ? 'unSelect' : 'select'](name);
@@ -435,7 +435,7 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
 
     isSelected(name: string) {
         const selected = this.option.selected;
-        return !(selected.hasOwnProperty(name) && !selected[name])
+        return !(zrUtil.hasOwn(selected, name) && !selected[name])
             && zrUtil.indexOf(this._availableNames, name) >= 0;
     }
 
