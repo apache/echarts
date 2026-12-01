@@ -276,7 +276,7 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
         this._updateSelector(option);
     }
 
-    _updateSelector(option: Ops) {
+    private _updateSelector(option: Ops) {
         let selector = option.selector;
         const {ecModel} = this;
         if (selector === true) {
@@ -315,7 +315,7 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
         }
     }
 
-    _updateData(ecModel: GlobalModel) {
+    private _updateData(ecModel: GlobalModel) {
         let potentialData: string[] = [];
         let availableNames: string[] = [];
 
@@ -348,10 +348,6 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
             }
         });
 
-        /**
-         * @type {Array.<string>}
-         * @private
-         */
         this._availableNames = availableNames;
 
         // If legend.data is not specified in option, use availableNames as data,
@@ -359,26 +355,28 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
         const rawData = this.get('data') || potentialData;
 
         const legendNameMap = zrUtil.createHashMap();
-        const legendData = zrUtil.map(rawData, function (dataItem) {
+        const legendData: LegendModel['_data'] = [];
+        zrUtil.each(rawData, function (dataItem: string | DataItem) {
             // Can be string or number
             if (zrUtil.isString(dataItem) || zrUtil.isNumber(dataItem)) {
-                dataItem = {
-                    name: dataItem as string
-                };
+                dataItem = {name: '' + dataItem};
             }
-            if (legendNameMap.get(dataItem.name)) {
-                // remove legend name duplicate
-                return null;
+            let name = dataItem.name;
+            // NOTE: It's buggy in most cases if distinguishing string and number or no name.
+            if (name == null) {
+                return;
             }
-            legendNameMap.set(dataItem.name, true);
-            return new Model(dataItem, this, this.ecModel);
+            if (!zrUtil.isString(name)) {
+                dataItem = zrUtil.extend({}, dataItem);
+                name = dataItem.name = '' + name;
+            }
+            if (!legendNameMap.get(name)) {
+                legendNameMap.set(name, true);
+                legendData.push(new Model(dataItem, this, this.ecModel));
+            }
         }, this);
 
-        /**
-         * @type {Array.<module:echarts/model/Model>}
-         * @private
-         */
-        this._data = zrUtil.filter(legendData, item => !!item);
+        this._data = legendData;
     }
 
     getData() {
