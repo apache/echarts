@@ -18,7 +18,7 @@
 */
 
 
-import {each, createHashMap, assert, map} from 'zrender/src/core/util';
+import {each, createHashMap, assert, map, hasOwn} from 'zrender/src/core/util';
 import SeriesData from '../SeriesData';
 import {
     DimensionName, VISUAL_DIMENSIONS, DimensionType, DimensionIndex
@@ -188,7 +188,7 @@ export function summarizeDimensions(
 function getOrCreateEncodeArr(
     encode: DimensionSummaryEncode | DimensionUserOuputEncode, dim: DimensionName
 ): (DimensionIndex | DimensionName)[] {
-    if (!encode.hasOwnProperty(dim)) {
+    if (!hasOwn(encode, dim)) {
         encode[dim] = [];
     }
     return encode[dim];

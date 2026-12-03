@@ -720,7 +720,19 @@ export interface DataVisualDimensions {
 }
 
 export type DimensionDefinition = {
+    /**
+     * @tutorial [DIMENSION_TYPE_NORMALIZATION]
+     *  null/undefined are allowed in the raw user inputs. For example, a series or a dataset
+     *  dimension may subsequently be autofilled by guess or defaults.
+     */
     type?: DataStoreDimensionType,
+    /**
+     * @tutorial [DIMENSION_NAME_NORMALIZATION]
+     *  The user-input parser should guarantee it is string/null/undefined.
+     *  null/undefined are allowed in the raw user inputs. For example, a series or a dataset
+     *  dimension may subsequently be autofilled with 'value', 'value0', etc. in
+     *  `prepareSeriesDataSchema`.
+     */
     name?: DimensionName,
     displayName?: string
 };

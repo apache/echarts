@@ -516,8 +516,7 @@ function getPanelByPoint(
     }
     let panel;
     const transform = controller._transform;
-    each(panels.keys(), function (panelId) {
-        const pn = panels.get(panelId);
+    panels.each(function (pn) {
         pn.isTargetByCursor(e, localCursorPoint, transform) && (panel = pn);
     });
     return panel;

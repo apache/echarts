@@ -114,8 +114,7 @@ function groupSeries(ecModel: GlobalModel) {
  */
 function assembleSeriesWithCategoryAxis(groups: zrUtil.HashMap<SeriesGroup, CartesianAxisHashKey>): string {
     const tables: string[] = [];
-    zrUtil.each(groups.keys(), function (hashKey) {
-        const group = groups.get(hashKey);
+    groups.each(function (group) {
         const categoryAxis = group.categoryAxis;
         const valueAxis = group.valueAxis;
         const valueAxisDim = valueAxis.dim;

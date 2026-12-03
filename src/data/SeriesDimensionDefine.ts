@@ -32,6 +32,7 @@ class SeriesDimensionDefine {
     /**
      * Dimension name.
      * Mandatory.
+     * It should not be null/undefined, otherwise the behavior is undefined.
      */
     name: string;
     /**

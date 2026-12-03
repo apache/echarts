@@ -35,7 +35,7 @@ import type ExtensionAPI from '../../core/ExtensionAPI';
 // TODO
 import Cartesian2D from '../../coord/cartesian/Cartesian2D';
 import Polar from '../../coord/polar/Polar';
-import type SeriesData from '../../data/SeriesData';
+import SeriesData, {mapDimensionIndex} from '../../data/SeriesData';
 import type {
     Payload,
     ColorString,
@@ -394,7 +394,8 @@ function getIsIgnoreFunc(
     }
 
     // Otherwise follow the label interval strategy on category axis.
-    const categoryDataDim = data.mapDimension(categoryAxis.dim);
+    const categoryDataDimIdx = mapDimensionIndex(data, categoryAxis.dim);
+    const dataStore = data.getStore();
     const labelMap: zrUtil.HashMap<1, string> = zrUtil.createHashMap();
 
     zrUtil.each(categoryAxis.getViewLabels(), function (labelItem) {
@@ -404,7 +405,7 @@ function getIsIgnoreFunc(
     });
 
     return function (dataIndex: number) {
-        return !labelMap.get('' + data.get(categoryDataDim, dataIndex));
+        return !labelMap.get('' + dataStore.get(categoryDataDimIdx, dataIndex));
     };
 }
 

@@ -202,8 +202,8 @@ class DataZoomFeature extends ToolboxFeature<ToolboxDataZoomFeatureOption> {
         const batch: DataZoomPayloadBatchItem[] = [];
 
         // Convert from hash map to array.
-        each(snapshot.keys(), function (dataZoomId) {
-            batch.push(zrUtil.clone(snapshot.get(dataZoomId)));
+        snapshot.each(function (item) {
+            batch.push(zrUtil.clone(item));
         });
 
         batch.length && this.api.dispatchAction({

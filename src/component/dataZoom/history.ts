@@ -36,7 +36,7 @@ export function push(ecModel: GlobalModel, newSnapshot: DataZoomStoreSnapshot) {
 
     // If previous dataZoom can not be found,
     // complete an range with current range.
-    zrUtil.each(newSnapshot.keys(), function (dataZoomId) {
+    newSnapshot.each(function (_, dataZoomId) {
         if (
             !zrUtil.find(storedSnapshots, function (storedSnapshot) {
                 return !!storedSnapshot.get(dataZoomId);
@@ -67,7 +67,7 @@ export function pop(ecModel: GlobalModel) {
 
     // Find top for all dataZoom.
     const snapshot: DataZoomStoreSnapshot = zrUtil.createHashMap();
-    zrUtil.each(head.keys(), function (dataZoomId) {
+    head.each(function (_, dataZoomId) {
         for (let i = storedSnapshots.length - 1; i >= 0; i--) {
             const batchItem = storedSnapshots[i].get(dataZoomId);
             if (batchItem) {

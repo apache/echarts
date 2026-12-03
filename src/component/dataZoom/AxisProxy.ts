@@ -462,7 +462,7 @@ class AxisProxy {
             }
 
             each(dataDims, function (dim) {
-                seriesData.setApproximateExtent(valueWindow as [number, number], dim);
+                seriesData.setApproximateExtent(valueWindow, dim);
             });
         });
 

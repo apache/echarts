@@ -42,7 +42,7 @@ import {
 } from './axisCommonTypes';
 import SeriesData from '../data/SeriesData';
 import { getStackedDimension } from '../data/helper/dataStackHelper';
-import { Dictionary, DimensionName, NullUndefined, ScaleTick } from '../util/types';
+import { DimensionName, NullUndefined, ScaleTick } from '../util/types';
 import { ScaleExtentFixMinMax } from './scaleRawExtentInfo';
 import { parseTimeAxisLabelFormatter } from '../util/time';
 import { getScaleBreakHelper } from '../scale/break';
@@ -263,9 +263,9 @@ export function shouldShowAllLabels(axis: Axis): boolean {
         && getOptionCategoryInterval(axis.getLabelModel()) === 0;
 }
 
-export function getDataDimensionsOnAxis(data: SeriesData, axisDim: string): DimensionName[] {
+export function getDataDimensionsOnAxis(data: SeriesData, axisDim: DimensionName): DimensionName[] {
     // Remove duplicated dat dimensions caused by `getStackedDimension`.
-    const dataDimMap = {} as Dictionary<boolean>;
+    const dataDimMap = zrUtil.createHashMap<boolean, DimensionName>();
     // Currently `mapDimensionsAll` will contain stack result dimension ('__\0ecstackresult').
     // PENDING: is it reasonable? Do we need to remove the original dim from "coord dim" since
     // there has been stacked result dim?
@@ -276,9 +276,9 @@ export function getDataDimensionsOnAxis(data: SeriesData, axisDim: string): Dime
         // because there is no graphic corresponding to [0.1, 0.5].
         // See the case in `test/area-stack.html` `main1`, where area line
         // stack needs `yAxis` not start from 0.
-        dataDimMap[getStackedDimension(data, dataDim)] = true;
+        dataDimMap.set(getStackedDimension(data, dataDim), true);
     });
-    return zrUtil.keys(dataDimMap);
+    return dataDimMap.keys();
 }
 
 export function isNameLocationCenter(nameLocation: AxisBaseOptionCommon['nameLocation']) {
