@@ -17,7 +17,7 @@
 * under the License.
 */
 
-import { createChart } from '../../core/utHelper';
+import { createChart, getECModel } from '../../core/utHelper';
 import { EChartsType } from '@/src/echarts';
 import SeriesModel from '@/src/model/Series';
 
@@ -87,7 +87,7 @@ describe('SeriesModel.indicesOfNearest', function () {
             yAxis: {type: 'value'},
             series: Object.keys(DATA).map(name => ({type: 'line', name, data: DATA[name]}))
         });
-        const ecModel = (chart as any).getModel();
+        const ecModel = getECModel(chart);
         ecModel.eachSeries(function (series: SeriesModel) {
             const dim = series.getData().mapDimension('x');
             for (let second = -20; second <= 60; second += 0.5) {
@@ -115,7 +115,7 @@ describe('SeriesModel.indicesOfNearest', function () {
             yAxis: {type: 'value'},
             series: [{type: 'line', data: DATA.equalValues}]
         });
-        const series = (chart as any).getModel().getSeriesByIndex(0) as SeriesModel;
+        const series = getECModel(chart).getSeriesByIndex(0) as SeriesModel;
         const dim = series.getData().mapDimension('x');
         expect(series.indicesOfNearest('x', dim, T0 + 11 * 1000)).toEqual([1, 2, 3]);
         expect(series.indicesOfNearest('x', dim, T0 + 30 * 1000)).toEqual([5, 6]);
@@ -128,7 +128,7 @@ describe('SeriesModel.indicesOfNearest', function () {
             yAxis: {type: 'value'},
             series: [{type: 'line', data: DATA.ascending}]
         });
-        const series = (chart as any).getModel().getSeriesByIndex(0) as SeriesModel;
+        const series = getECModel(chart).getSeriesByIndex(0) as SeriesModel;
         const dim = series.getData().mapDimension('x');
         expect(series.indicesOfNearest('x', dim, T0 + 5 * 1000)).toEqual([0]);
     });
@@ -140,13 +140,13 @@ describe('SeriesModel.indicesOfNearest', function () {
             yAxis: {type: 'value'},
             series: [{type: 'line', data: DATA.ascending}]
         });
-        let series = (chart as any).getModel().getSeriesByIndex(0) as SeriesModel;
+        let series = getECModel(chart).getSeriesByIndex(0) as SeriesModel;
         let dim = series.getData().mapDimension('x');
         expect(series.indicesOfNearest('x', dim, T0 + 100 * 1000)).toEqual([4]);
 
         chart.appendData({seriesIndex: 0, data: timeData([[50, 6], [100, 7]])});
         chart.resize();
-        series = (chart as any).getModel().getSeriesByIndex(0) as SeriesModel;
+        series = getECModel(chart).getSeriesByIndex(0) as SeriesModel;
         dim = series.getData().mapDimension('x');
         expect(series.indicesOfNearest('x', dim, T0 + 100 * 1000))
             .toEqual(indicesOfNearestByScan(series, 'x', dim, T0 + 100 * 1000));
