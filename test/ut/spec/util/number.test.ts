@@ -1091,7 +1091,7 @@ describe('util/number', function () {
     describe('getPercentSeats', function () {
         it('should handle large numbers without overflow', function () {
             expect(getPercentSeats([1e308, 1e308], 2)).toEqual([50, 50]);
-            expect(getPercentSeats([1e308, 1e308, 2e308], 2)).toEqual([25, 25, 50]);
+            expect(getPercentSeats([8e307, 8e307, 1.6e308], 2)).toEqual([25, 25, 50]);
             expect(getPercentSeats([10, 20, 70], 2)).toEqual([10, 20, 70]);
         });
     });
