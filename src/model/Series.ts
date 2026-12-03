@@ -49,6 +49,7 @@ import { ExtendableConstructor, mountExtend, Constructor } from '../util/clazz';
 import { PipelineContext, SeriesTaskContext, GeneralTask, OverallTask, SeriesTask, Pipeline } from '../core/Scheduler';
 import LegendVisualProvider from '../visual/LegendVisualProvider';
 import SeriesData from '../data/SeriesData';
+import type DataStore from '../data/DataStore';
 import Axis from '../coord/Axis';
 import type { BrushCommonSelectorsForSeries, BrushSelectableArea } from '../component/brush/selector';
 import makeStyleMapper from './mixin/makeStyleMapper';
@@ -70,6 +71,34 @@ const inner = modelUtil.makeInner<{
 
 function getSelectionKey(data: SeriesData, dataIndex: number): string {
     return data.getName(dataIndex) || data.getId(dataIndex);
+}
+
+// Whether a dimension of a store is in ascending order, per store. A store is replaced rather than changed
+// (filter, map and so on make a new one); only `appendData` changes it, and then its count changes.
+const storeInner = modelUtil.makeInner<{
+    ascendingDims: {count: number, ascending: boolean}[]
+}, DataStore>();
+
+function isDimensionAscending(store: DataStore, dimIdx: number): boolean {
+    const count = store.count();
+    const ascendingDims = storeInner(store).ascendingDims || (storeInner(store).ascendingDims = []);
+    const cached = ascendingDims[dimIdx];
+    if (cached && cached.count === count) {
+        return cached.ascending;
+    }
+    let ascending = true;
+    let prev = -Infinity;
+    for (let idx = 0; idx < count; idx++) {
+        const value = store.get(dimIdx, idx) as number;
+        // `NaN` (an empty value) or a step back: not in order, so the full scan is used.
+        if (!(value >= prev)) {
+            ascending = false;
+            break;
+        }
+        prev = value;
+    }
+    ascendingDims[dimIdx] = {count, ascending};
+    return ascending;
 }
 
 export const SERIES_UNIVERSAL_TRANSITION_PROP = '__universalTransitionEnabled';
@@ -490,7 +519,41 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
         // Performance-sensitive on large data (triggered by `tooltip`/`axisPointer` frequently).
         const dimIdx = data.getDimensionIndex(dim);
         const store = data.getStore();
-        for (let idx = 0, len = store.count(); idx < len; idx++) {
+        const count = store.count();
+        // Only the scan range changes: when the values are in ascending order (the common case of time
+        // series), the nearest indices can only be in the runs of equal values on each side of `value`.
+        // The comparison below is the same, so the result is the same as a scan of all the data.
+        let start = 0;
+        let end = count;
+        if (count > 0 && isDimensionAscending(store, dimIdx)) {
+            let lo = 0;
+            let hi = count;
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                if (store.get(dimIdx, mid) < value) {
+                    lo = mid + 1;
+                }
+                else {
+                    hi = mid;
+                }
+            }
+            start = lo;
+            if (lo > 0) {
+                const leftValue = store.get(dimIdx, lo - 1);
+                start = lo - 1;
+                while (start > 0 && store.get(dimIdx, start - 1) === leftValue) {
+                    start--;
+                }
+            }
+            end = lo;
+            if (lo < count) {
+                const rightValue = store.get(dimIdx, lo);
+                while (end < count && store.get(dimIdx, end) === rightValue) {
+                    end++;
+                }
+            }
+        }
+        for (let idx = start; idx < end; idx++) {
             const dimValue = store.get(dimIdx, idx);
             const dataCoord = axis.dataToCoord(dimValue);
             const diff = targetCoord - dataCoord;
