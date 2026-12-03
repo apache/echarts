@@ -186,6 +186,16 @@ function turnPointsIntoStep(
         pt[1] = points[i + 1];
         stepPoints.push(pt[0], pt[1]);
 
+        // A step corner needs two valid endpoints. Keep the expansion indices
+        // aligned across line, area and animation paths when a sample is missing.
+        if (isPointIllegal(pt[0], pt[1]) || isPointIllegal(nextPt[0], nextPt[1])) {
+            stepPoints.push(NaN, NaN);
+            if (stepTurnAt === 'middle') {
+                stepPoints.push(NaN, NaN);
+            }
+            continue;
+        }
+
         switch (stepTurnAt) {
             case 'end':
                 stepPt[baseIndex] = nextPt[baseIndex];

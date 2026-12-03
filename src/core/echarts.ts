@@ -762,19 +762,29 @@ class ECharts extends Eventful<ECEventDefinition> {
             notMerge = notMerge.notMerge;
         }
 
+        const previousModel = this._model;
         this[IN_EC_CYCLE_KEY] = true;
-        updateECUpdateCycleVersion(this);
+        try {
+            updateECUpdateCycleVersion(this);
 
-        if (!this._model || notMerge) {
-            const optionManager = new OptionManager(this._api);
-            const theme = this._theme;
-            const ecModel = this._model = new GlobalModel();
-            ecModel.scheduler = this._scheduler;
-            ecModel.ssr = this._ssr;
-            ecModel.init(null, null, null, theme, this._locale, optionManager);
+            if (!this._model || notMerge) {
+                const optionManager = new OptionManager(this._api);
+                const theme = this._theme;
+                const ecModel = this._model = new GlobalModel();
+                ecModel.scheduler = this._scheduler;
+                ecModel.ssr = this._ssr;
+                ecModel.init(null, null, null, theme, this._locale, optionManager);
+            }
+
+            this._model.setOption(option as ECBasicOption, { replaceMerge }, optionPreprocessorFuncs);
         }
-
-        this._model.setOption(option as ECBasicOption, { replaceMerge }, optionPreprocessorFuncs);
+        catch (e) {
+            // A later resize must not render a replacement that failed to initialize.
+            this._model = previousModel;
+            this[PENDING_UPDATE] = null;
+            this[IN_EC_CYCLE_KEY] = false;
+            throw e;
+        }
 
         const updateParams = {
             seriesTransition: transitionOpt,

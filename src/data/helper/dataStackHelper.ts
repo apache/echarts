@@ -125,13 +125,14 @@ export function enableDataStack(
                 //  This rule MUST be consistent with `Cartesian2D['getBaseAxis']` and `Polar['getBaseAxis']`
                 //  Need refactor - merge them!
                 //  See comments in `Cartesian2D['getBaseAxis']` for details.
-                && (!allDimTypesAreNotOrdinalAndTime
+                && (stackedCoordDimension
+                    ? stackedCoordDimension === dimensionInfo.coordDim
+                    : !allDimTypesAreNotOrdinalAndTime
                     || (
                         dimensionInfo.coordDim !== 'x'
                         && dimensionInfo.coordDim !== 'angle'
                     )
                 )
-                && (!stackedCoordDimension || stackedCoordDimension === dimensionInfo.coordDim)
             ) {
                 stackedDimInfo = dimensionInfo;
             }
