@@ -57,7 +57,21 @@ function pieLayout(
             !isNaN(value) && validDataCount++;
         });
 
-        const sum = data.getSum(valueDim);
+        // [0...max]
+        const extent = data.getDataExtent(valueDim);
+        extent[0] = 0;
+
+        let sum = data.getSum(valueDim);
+        let scale = 1;
+        if (!isFinite(sum) && sum > 0 && extent[1] > 0) {
+            scale = extent[1];
+            sum = 0;
+            data.each(valueDim, function (val: number) {
+                if (!isNaN(val)) {
+                    sum += val / scale;
+                }
+            });
+        }
         // Sum may be 0
         let unitRadian = Math.PI / (sum || validDataCount) * 2;
 
@@ -65,10 +79,6 @@ function pieLayout(
 
         const roseType = seriesModel.get('roseType');
         const stillShowZeroSum = seriesModel.get('stillShowZeroSum');
-
-        // [0...max]
-        const extent = data.getDataExtent(valueDim);
-        extent[0] = 0;
 
         const dir = clockwise ? 1 : -1;
         const angles = [startAngle, endAngle];
@@ -118,7 +128,7 @@ function pieLayout(
             // FIXME 兼容 2.0 但是 roseType 是 area 的时候才是这样？
             if (roseType !== 'area') {
                 angle = (sum === 0 && stillShowZeroSum)
-                    ? unitRadian : (value * unitRadian);
+                    ? unitRadian : ((value / scale) * unitRadian);
             }
             else {
                 angle = angleRange / validDataCount;
@@ -130,7 +140,7 @@ function pieLayout(
                 restAngle -= minAndPadAngle;
             }
             else {
-                valueSumLargerThanMinAngle += value;
+                valueSumLargerThanMinAngle += value / scale;
             }
 
             const endAngle = currentAngle + dir * angle;
@@ -200,7 +210,7 @@ function pieLayout(
                     if (!isNaN(value)) {
                         const layout = data.getItemLayout(idx);
                         const angle = layout.angle === minAndPadAngle
-                            ? minAndPadAngle : value * unitRadian;
+                            ? minAndPadAngle : (value / scale) * unitRadian;
 
                         let actualStartAngle = 0;
                         let actualEndAngle = 0;
