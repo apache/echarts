@@ -17,7 +17,7 @@
 * under the License.
 */
 
-import {each, map} from 'zrender/src/core/util';
+import {each, map, EPSILON, isNumber} from 'zrender/src/core/util';
 import {linearMap} from '../util/number';
 import {
     createAxisTicks,
@@ -42,6 +42,11 @@ import { calcBandWidth } from './axisBand';
 import { getTickValueOutermost } from './axisHelper';
 
 const NORMALIZED_EXTENT = [0, 1] as [number, number];
+
+// A global-to-local round trip can move an endpoint by a few ULPs.
+function getCoordTolerance(extent: readonly number[], coord: number): number {
+    return EPSILON * Math.max(1, Math.abs(extent[0]), Math.abs(extent[1]), Math.abs(coord)) * 8;
+}
 
 export interface AxisTickCoord {
     coord: number;
@@ -104,10 +109,14 @@ class Axis {
      * If axis extent contain given coord
      */
     contain(coord: number): boolean {
+        if (!isNumber(coord) || !isFinite(coord)) {
+            return false;
+        }
         const extent = this._extent;
         const min = Math.min(extent[0], extent[1]);
         const max = Math.max(extent[0], extent[1]);
-        return coord >= min && coord <= max;
+        const tolerance = getCoordTolerance(extent, coord);
+        return coord >= min - tolerance && coord <= max + tolerance;
     }
 
     /**
@@ -146,7 +155,17 @@ class Axis {
      * Convert coord to data. Data is the rank if it has an ordinal scale
      */
     coordToData(coord: number, clamp?: boolean): number {
-        const t = linearMap(coord, makeExtentWithBands(this), NORMALIZED_EXTENT, clamp);
+        const extent = makeExtentWithBands(this);
+        if (isNumber(coord) && isFinite(coord)) {
+            const tolerance = getCoordTolerance(extent, coord);
+            if (Math.abs(coord - extent[0]) <= tolerance) {
+                coord = extent[0];
+            }
+            else if (Math.abs(coord - extent[1]) <= tolerance) {
+                coord = extent[1];
+            }
+        }
+        const t = linearMap(coord, extent, NORMALIZED_EXTENT, clamp);
         return this.scale.scale(t);
     }
 

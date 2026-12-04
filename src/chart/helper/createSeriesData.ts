@@ -26,6 +26,8 @@ import CoordinateSystem from '../../core/CoordinateSystem';
 import {getCoordSysInfoBySeries, SeriesModelCoordSysInfo} from '../../model/referHelper';
 import { createSourceFromSeriesDataOption, Source } from '../../data/Source';
 import {enableDataStack} from '../../data/helper/dataStackHelper';
+import type CartesianAxisModel from '../../coord/cartesian/AxisModel';
+import { COORD_SYS_TYPE_CARTESIAN_2D, getExplicitBaseAxisDimension } from '../../coord/cartesian/GridModel';
 import {makeSeriesEncodeForAxisCoordSys} from '../../data/helper/sourceHelper';
 import {
     SOURCE_FORMAT_ORIGINAL,
@@ -153,7 +155,16 @@ function createSeriesData(
 
     const store = !isOriginalSource ? sourceManager.getSharedDataStore(schema) : null;
 
-    const stackCalculationInfo = enableDataStack(seriesModel, { schema, store });
+    let stackedCoordDimension: 'x' | 'y' | undefined;
+    if (coordSysInfo && coordSysInfo.coordSysName === COORD_SYS_TYPE_CARTESIAN_2D) {
+        const xAxis = coordSysInfo.axisMap.get('x') as CartesianAxisModel;
+        const yAxis = coordSysInfo.axisMap.get('y') as CartesianAxisModel;
+        const baseAxis = getExplicitBaseAxisDimension(xAxis.getCoordSysModel(), xAxis, yAxis);
+        if (baseAxis) {
+            stackedCoordDimension = baseAxis === 'x' ? 'y' : 'x';
+        }
+    }
+    const stackCalculationInfo = enableDataStack(seriesModel, { schema, store }, { stackedCoordDimension });
 
     const data = new SeriesData(schema, seriesModel);
     data.setCalculationInfo(stackCalculationInfo);

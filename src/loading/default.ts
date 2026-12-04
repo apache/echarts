@@ -18,12 +18,18 @@
 */
 
 import * as zrUtil from 'zrender/src/core/util';
+import easingFuncs from 'zrender/src/animation/easing';
+import { createCubicEasingFunc } from 'zrender/src/animation/cubicEasing';
 import * as graphic from '../util/graphic';
-import { LoadingEffect } from '../util/types';
+import { LoadingEffect, ZREasing } from '../util/types';
 import ExtensionAPI from '../core/ExtensionAPI';
 import tokens from '../visual/tokens';
 
 const PI = Math.PI;
+
+function isNamedEasing(easing: string): easing is keyof typeof easingFuncs {
+    return zrUtil.hasOwn(easingFuncs, easing);
+}
 
 /**
  * @param {module:echarts/ExtensionAPI} api
@@ -44,6 +50,9 @@ export default function defaultLoading(
         showSpinner?: boolean;
         spinnerRadius?: number;
         lineWidth?: number;
+        animationDuration?: number;
+        animationDelay?: number;
+        animationEasing?: ZREasing | string;
         fontSize?: number;
         fontWeight?: 'normal' | 'bold' | 'bolder' | 'lighter' | number;
         fontStyle?: 'normal' | 'italic' | 'oblique';
@@ -63,6 +72,9 @@ export default function defaultLoading(
         color: tokens.color.theme[0],
         spinnerRadius: 10,
         lineWidth: 5,
+        animationDuration: 1000,
+        animationDelay: 300,
+        animationEasing: 'circularInOut',
         zlevel: 0
     });
     const group = new graphic.Group() as (graphic.Group & LoadingEffect);
@@ -118,17 +130,25 @@ export default function defaultLoading(
             zlevel: opts.zlevel,
             z: 10001
         });
-        arc.animateShape(true)
-            .when(1000, {
-                endAngle: PI * 3 / 2
-            })
-            .start('circularInOut');
-        arc.animateShape(true)
-            .when(1000, {
-                startAngle: PI * 3 / 2
-            })
-            .delay(300)
-            .start('circularInOut');
+        const duration = zrUtil.isNumber(opts.animationDuration)
+            && isFinite(opts.animationDuration) && opts.animationDuration >= 0
+            ? opts.animationDuration : 1000;
+        const delay = zrUtil.isNumber(opts.animationDelay)
+            && isFinite(opts.animationDelay) && opts.animationDelay >= 0
+            ? opts.animationDelay : 300;
+        const rawEasing = opts.animationEasing;
+        const easing = zrUtil.isString(rawEasing)
+            ? isNamedEasing(rawEasing) ? rawEasing : createCubicEasingFunc(rawEasing)
+            : rawEasing;
+        if (duration > 0) {
+            arc.animateShape(true)
+                .when(duration, { endAngle: PI * 3 / 2 })
+                .start(easing);
+            arc.animateShape(true)
+                .when(duration, { startAngle: PI * 3 / 2 })
+                .delay(delay)
+                .start(easing);
+        }
 
         group.add(arc);
     }
