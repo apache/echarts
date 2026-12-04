@@ -703,6 +703,35 @@ under the License.
                     });
                 });
 
+                createCase("Single handle label when both handles show the same text", 8, (chart) => {
+                    // Expected: each visualMap marked "single" shows only one label centered on the handles;
+                    // the one marked "two labels" keeps both labels.
+                    const cases = [
+                        {title: 'single: range [50, 50]', range: [50, 50]},
+                        {title: 'single: precision 0, range [50.2, 50.4]', range: [50.2, 50.4], precision: 0},
+                        {title: 'two labels: formatter () => "x", range [20, 80]', range: [20, 80], formatter: () => 'x'},
+                        {title: 'single (vertical): range [50, 50]', range: [50, 50], orient: 'vertical', left: 650, top: 120}
+                    ];
+                    chart.setOption({
+                        title: cases.map((c, i) => ({
+                            text: c.title, left: c.left != null ? c.left - 50 : 20, top: c.top != null ? 60 : 30 + i * 120,
+                            textStyle: {fontSize: 12}
+                        })),
+                        visualMap: cases.map((c, i) => ({
+                            type: 'continuous', min: 0, max: 100, calculable: true, itemHeight: 300,
+                            orient: c.orient || 'horizontal',
+                            left: c.left != null ? c.left : 80,
+                            top: c.top != null ? c.top : 60 + i * 120,
+                            range: c.range, precision: c.precision, formatter: c.formatter,
+                            seriesIndex: 0
+                        })),
+                        xAxis: {show: false},
+                        yAxis: {show: false},
+                        grid: {width: 1, height: 1, left: 0, top: 0},
+                        series: [{type: 'scatter', data: [[1, 1]]}]
+                    });
+                });
+
                 createCase("Merge handles on overlap (default formatter)", 6, (chart) => {
                     const data0 = [];
                     const MAX_DIM1 = 100;
