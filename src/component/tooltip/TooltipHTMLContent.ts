@@ -101,11 +101,11 @@ function assembleArrow(
         + Math.SQRT2 * borderWidth - (rotatedWH - arrowWH) / 2) * 100) / 100;
     arrowCSSStyle[arrowPos] = `-${arrowOffset}px`;
 
-    const borderStyle = `${borderColor} solid ${borderWidth}px;`;
+    const borderStyle = `${borderColor} solid ${borderWidth}px`;
 
     arrowCSSStyle.position = 'absolute';
-    arrowCSSStyle.width = `${arrowSize}px;`;
-    arrowCSSStyle.height = `${arrowSize}px;`;
+    arrowCSSStyle.width = `${arrowSize}px`;
+    arrowCSSStyle.height = `${arrowSize}px`;
     arrowCSSStyle.zIndex = '-1';
     arrowCSSStyle.borderBottom = borderStyle;
     arrowCSSStyle.borderRight = borderStyle;
@@ -155,11 +155,6 @@ function assembleTransform(style: CSSStyleDeclaration, x: number, y: number): vo
     style[CSS_TRANSFORM_VENDOR.c as 'transform'] = `translate${is3d ? '3d' : ''}(${x0},${y0}${is3d ? ',0' : ''})`;
 }
 
-/**
- * @param {Object} textStyle
- * @return {string}
- * @inner
- */
 function assembleFont(style: CSSStyleDeclaration, textStyleModel: Model<TooltipOption['textStyle']>): void {
     const color = textStyleModel.getTextColor();
 

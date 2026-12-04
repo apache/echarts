@@ -297,7 +297,8 @@ export function createOrUpdatePatternFromDecal(
                 }
                 else {
                     // Paint to canvas for all other renderers.
-                    brushSingle(ctx, symbol, dpr);
+                    // Symbol coordinates and dimensions are already multiplied by dpr above, so pass dpr 1.
+                    brushSingle(ctx, symbol, 1);
                 }
             }
         }
