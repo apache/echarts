@@ -20,13 +20,13 @@
 import {
     DimensionDefinitionLoose,
     SourceFormat, DimensionDefinition, DimensionIndex,
-    OptionDataValue, DimensionLoose, DimensionName, ParsedValue,
+    OptionDataValue, DimensionLoose, ParsedValue,
     SERIES_LAYOUT_BY_COLUMN, SOURCE_FORMAT_OBJECT_ROWS, SOURCE_FORMAT_ARRAY_ROWS,
     OptionSourceDataObjectRows, OptionSourceDataArrayRows
 } from '../../util/types';
 import { normalizeToArray } from '../../util/model';
 import {
-    createHashMap, bind, each, hasOwn, map, clone, isObject, extend, isNumber,
+    createHashMap, bind, each, map, clone, isObject, extend, isNumber,
     HashMap
 } from 'zrender/src/core/util';
 import {
