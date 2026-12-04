@@ -24,9 +24,10 @@ import Model from '../model/Model';
 import Element from 'zrender/src/Element';
 import { DimensionLoose, ParsedValue } from '../util/types';
 
-// id may be function name of Object, add a prefix to avoid this problem.
+// PENDING: Remove this method? It is only intended to conservatively
+// preserve existing behavior.
 function generateNodeKey(id: string): string {
-    return '_EC_' + id;
+    return '' + id;
 }
 
 class Graph {
@@ -45,12 +46,9 @@ class Graph {
      */
     private _directed: boolean;
 
-    private _nodesMap: Dictionary<GraphNode> = {};
-    /**
-     * @type {Object.<string, module:echarts/data/Graph.Edge>}
-     * @private
-     */
-    private _edgesMap: Dictionary<GraphEdge> = {};
+    private _nodesMap: zrUtil.HashMap<GraphNode, string> = zrUtil.createHashMap();
+
+    private _edgesMap: zrUtil.HashMap<GraphEdge, string> = zrUtil.createHashMap();
 
 
     constructor(directed?: boolean) {
@@ -72,7 +70,7 @@ class Graph {
 
         const nodesMap = this._nodesMap;
 
-        if (nodesMap[generateNodeKey(id)]) {
+        if (nodesMap.get(generateNodeKey(id))) {
             if (__DEV__) {
                 console.error('Graph nodes have duplicate name or id');
             }
@@ -84,7 +82,7 @@ class Graph {
 
         this.nodes.push(node);
 
-        nodesMap[generateNodeKey(id)] = node;
+        nodesMap.set(generateNodeKey(id), node);
         return node;
     };
 
@@ -99,7 +97,7 @@ class Graph {
      * Get node by id
      */
     getNodeById(id: string): GraphNode {
-        return this._nodesMap[generateNodeKey(id)];
+        return this._nodesMap.get(generateNodeKey(id));
     };
 
     /**
@@ -118,10 +116,10 @@ class Graph {
         }
 
         if (!(n1 instanceof GraphNode)) {
-            n1 = nodesMap[generateNodeKey(n1)];
+            n1 = nodesMap.get(generateNodeKey(n1));
         }
         if (!(n2 instanceof GraphNode)) {
-            n2 = nodesMap[generateNodeKey(n2)];
+            n2 = nodesMap.get(generateNodeKey(n2));
         }
         if (!n1 || !n2) {
             return;
@@ -142,7 +140,7 @@ class Graph {
         }
 
         this.edges.push(edge);
-        edgesMap[key] = edge;
+        edgesMap.set(key, edge);
 
         return edge;
     };
@@ -168,11 +166,11 @@ class Graph {
         const edgesMap = this._edgesMap;
 
         if (this._directed) {
-            return edgesMap[n1 + '-' + n2];
+            return edgesMap.get(n1 + '-' + n2);
         }
         else {
-            return edgesMap[n1 + '-' + n2]
-                || edgesMap[n2 + '-' + n1];
+            return edgesMap.get(n1 + '-' + n2)
+                || edgesMap.get(n2 + '-' + n1);
         }
     };
 
@@ -222,7 +220,7 @@ class Graph {
         context?: Ctx
     ) {
         if (!(startNode instanceof GraphNode)) {
-            startNode = this._nodesMap[generateNodeKey(startNode)];
+            startNode = this._nodesMap.get(generateNodeKey(startNode));
         }
         if (!startNode) {
             return;

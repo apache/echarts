@@ -117,7 +117,8 @@ class SourceImpl {
      * If can not be detected (e.g., there is only pure data `[[11, 33], ...]`
      * `dimensionsDefine` will be null/undefined.
      *
-     * `dimensionsDefine[i].name` may be still null/undefined.
+     * `dimensionsDefine[i].name` may be still null/undefined, but otherwise
+     * it should have been converted to a string.
      */
     readonly dimensionsDefine: DimensionDefinition[];
 

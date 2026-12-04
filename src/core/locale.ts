@@ -17,13 +17,12 @@
 * under the License.
 */
 
-import { Dictionary } from '../util/types';
 import Model from '../model/Model';
 import env from 'zrender/src/core/env';
 // default import ZH and EN lang
 import langEN from '../i18n/langEN';
 import langZH from '../i18n/langZH';
-import { isString, clone, merge } from 'zrender/src/core/util';
+import { isString, clone, merge, HashMap, createHashMap } from 'zrender/src/core/util';
 
 /* global document */
 
@@ -33,8 +32,8 @@ const LOCALE_ZH = 'ZH';
 const LOCALE_EN = 'EN';
 const DEFAULT_LOCALE = LOCALE_EN;
 
-const localeStorage: Dictionary<LocaleOption> = {};
-const localeModels: Dictionary<Model> = {};
+const localeStorage: HashMap<LocaleOption, string> = createHashMap();
+const localeModels: HashMap<Model, string> = createHashMap();
 
 export const SYSTEM_LANG = !env.domSupported ? DEFAULT_LOCALE : (function () {
     const langStr: string = (
@@ -43,10 +42,10 @@ export const SYSTEM_LANG = !env.domSupported ? DEFAULT_LOCALE : (function () {
     return langStr.indexOf(LOCALE_ZH) > -1 ? LOCALE_ZH : DEFAULT_LOCALE;
 })();
 
-export function registerLocale(locale: string, localeObj: LocaleOption) {
+export function registerLocale(locale: string, localeObj: LocaleOption): void {
     locale = locale.toUpperCase();
-    localeModels[locale] = new Model(localeObj);
-    localeStorage[locale] = localeObj;
+    localeModels.set(locale, new Model(localeObj));
+    localeStorage.set(locale, localeObj);
 }
 
 // export function getLocale(locale: string) {
@@ -55,25 +54,25 @@ export function registerLocale(locale: string, localeObj: LocaleOption) {
 
 export function createLocaleObject(locale: string | LocaleOption): LocaleOption {
     if (isString(locale)) {
-        const localeObj = localeStorage[locale.toUpperCase()] || {} as LocaleOption;
+        const localeObj = localeStorage.get(locale.toUpperCase()) || {} as LocaleOption;
         if (locale === LOCALE_ZH || locale === LOCALE_EN) {
             return clone(localeObj);
         }
         else {
-            return merge(clone(localeObj), clone(localeStorage[DEFAULT_LOCALE]), false);
+            return merge(clone(localeObj), clone(localeStorage.get(DEFAULT_LOCALE)), false);
         }
     }
     else {
-        return merge(clone(locale), clone(localeStorage[DEFAULT_LOCALE]), false);
+        return merge(clone(locale), clone(localeStorage.get(DEFAULT_LOCALE)), false);
     }
 }
 
 export function getLocaleModel(lang: string): Model<LocaleOption> {
-    return localeModels[lang];
+    return localeModels.get(lang);
 }
 
 export function getDefaultLocaleModel(): Model<LocaleOption> {
-    return localeModels[DEFAULT_LOCALE];
+    return localeModels.get(DEFAULT_LOCALE);
 }
 
 // Default locale

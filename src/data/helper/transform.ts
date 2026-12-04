@@ -18,7 +18,7 @@
 */
 
 import {
-    Dictionary, DimensionDefinitionLoose,
+    DimensionDefinitionLoose,
     SourceFormat, DimensionDefinition, DimensionIndex,
     OptionDataValue, DimensionLoose, DimensionName, ParsedValue,
     SERIES_LAYOUT_BY_COLUMN, SOURCE_FORMAT_OBJECT_ROWS, SOURCE_FORMAT_ARRAY_ROWS,
@@ -26,7 +26,8 @@ import {
 } from '../../util/types';
 import { normalizeToArray } from '../../util/model';
 import {
-    createHashMap, bind, each, hasOwn, map, clone, isObject, extend, isNumber
+    createHashMap, bind, each, hasOwn, map, clone, isObject, extend, isNumber,
+    HashMap
 } from 'zrender/src/core/util';
 import {
     getRawSourceItemGetter, getRawSourceDataCounter, getRawSourceValueGetter
@@ -184,7 +185,7 @@ function createExternalSource(internalSource: Source, externalTransform: Externa
     // Should not lead the transformers to think that is reliable and return it.
     // See [DIMENSION_INHERIT_RULE] in `sourceManager.ts`.
     const dimensions = [] as ExternalDimensionDefinition[];
-    const dimsByName = {} as Dictionary<ExternalDimensionDefinition>;
+    const dimsByName: HashMap<ExternalDimensionDefinition, DimensionDefinition['name']> = createHashMap();
 
     const dimsDef = internalSource.dimensionsDefine;
     if (dimsDef) {
@@ -203,13 +204,13 @@ function createExternalSource(internalSource: Source, externalTransform: Externa
                 // For simplicity, data transform forbids name duplication, do not generate
                 // new name like module `completeDimensions.ts` did, but just tell users.
                 let errMsg = '';
-                if (hasOwn(dimsByName, name)) {
+                if (dimsByName.get(name)) {
                     if (__DEV__) {
                         errMsg = 'dimension name "' + name + '" duplicated.';
                     }
                     throwError(errMsg);
                 }
-                dimsByName[name] = dimDefExt;
+                dimsByName.set(name, dimDefExt);
             }
         });
     }
@@ -305,7 +306,7 @@ function cloneRawData(upstream: Source): Source['data'] {
 
 function getDimensionInfo(
     dimensions: ExternalDimensionDefinition[],
-    dimsByName: Dictionary<ExternalDimensionDefinition>,
+    dimsByName: HashMap<ExternalDimensionDefinition, DimensionDefinition['name']>,
     dim: DimensionLoose
 ): ExternalDimensionDefinition {
     if (dim == null) {
@@ -314,12 +315,12 @@ function getDimensionInfo(
     // Keep the same logic as `List::getDimension` did.
     if (isNumber(dim)
         // If being a number-like string but not being defined a dimension name.
-        || (!isNaN(dim as any) && !hasOwn(dimsByName, dim))
+        || (!isNaN(dim as any) && !dimsByName.get(dim))
     ) {
         return dimensions[dim as DimensionIndex];
     }
-    else if (hasOwn(dimsByName, dim)) {
-        return dimsByName[dim as DimensionName];
+    else {
+        return dimsByName.get(dim);
     }
 }
 
