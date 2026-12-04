@@ -19,14 +19,11 @@
 
 import * as zrUtil from 'zrender/src/core/util';
 import GlobalModel from '../../model/Global';
-import { Dictionary } from '../../util/types';
 import DataZoomModel from './DataZoomModel';
 import { makeInner } from '../../util/model';
 import { DataZoomPayloadBatchItem } from './helper';
 
-const each = zrUtil.each;
-
-export type DataZoomStoreSnapshot = Dictionary<DataZoomPayloadBatchItem>;
+export type DataZoomStoreSnapshot = zrUtil.HashMap<DataZoomPayloadBatchItem, DataZoomModel['id']>;
 
 type Store = {
     snapshots: DataZoomStoreSnapshot[]
@@ -34,35 +31,28 @@ type Store = {
 
 const inner = makeInner<Store, GlobalModel>();
 
-/**
- * @param ecModel
- * @param newSnapshot key is dataZoomId
- */
 export function push(ecModel: GlobalModel, newSnapshot: DataZoomStoreSnapshot) {
     const storedSnapshots = getStoreSnapshots(ecModel);
 
     // If previous dataZoom can not be found,
     // complete an range with current range.
-    each(newSnapshot, function (batchItem, dataZoomId) {
-        let i = storedSnapshots.length - 1;
-        for (; i >= 0; i--) {
-            const snapshot = storedSnapshots[i];
-            if (snapshot[dataZoomId]) {
-                break;
-            }
-        }
-        if (i < 0) {
+    newSnapshot.each(function (_, dataZoomId) {
+        if (
+            !zrUtil.find(storedSnapshots, function (storedSnapshot) {
+                return !!storedSnapshot.get(dataZoomId);
+            })
+        ) {
             // No origin range set, create one by current range.
             const dataZoomModel = ecModel.queryComponents(
                 {mainType: 'dataZoom', subType: 'select', id: dataZoomId}
             )[0] as DataZoomModel;
             if (dataZoomModel) {
                 const percentRange = dataZoomModel.getPercentRange();
-                storedSnapshots[0][dataZoomId] = {
+                storedSnapshots[0].set(dataZoomId, {
                     dataZoomId: dataZoomId,
                     start: percentRange[0],
                     end: percentRange[1]
-                };
+                });
             }
         }
     });
@@ -76,12 +66,12 @@ export function pop(ecModel: GlobalModel) {
     storedSnapshots.length > 1 && storedSnapshots.pop();
 
     // Find top for all dataZoom.
-    const snapshot: DataZoomStoreSnapshot = {};
-    each(head, function (batchItem, dataZoomId) {
+    const snapshot: DataZoomStoreSnapshot = zrUtil.createHashMap();
+    head.each(function (_, dataZoomId) {
         for (let i = storedSnapshots.length - 1; i >= 0; i--) {
-            batchItem = storedSnapshots[i][dataZoomId];
+            const batchItem = storedSnapshots[i].get(dataZoomId);
             if (batchItem) {
-                snapshot[dataZoomId] = batchItem;
+                snapshot.set(dataZoomId, batchItem);
                 break;
             }
         }
@@ -105,7 +95,7 @@ export function count(ecModel: GlobalModel) {
 function getStoreSnapshots(ecModel: GlobalModel) {
     const store = inner(ecModel);
     if (!store.snapshots) {
-        store.snapshots = [{}];
+        store.snapshots = [zrUtil.createHashMap()];
     }
     return store.snapshots;
 }

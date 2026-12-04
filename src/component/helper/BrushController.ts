@@ -18,7 +18,7 @@
 */
 
 
-import {curry, each, map, bind, merge, clone, defaults, assert} from 'zrender/src/core/util';
+import {curry, each, map, bind, merge, clone, defaults, assert, HashMap, createHashMap} from 'zrender/src/core/util';
 import Eventful from 'zrender/src/core/Eventful';
 import * as graphic from '../../util/graphic';
 import * as interactionMutex from './interactionMutex';
@@ -213,9 +213,8 @@ class BrushController extends Eventful<{
 
     /**
      * @internal
-     * Key: panelId
      */
-    _panels: Dictionary<BrushPanelConfig>;
+    _panels: HashMap<BrushPanelConfig, BrushPanelConfig['panelId']>;
 
     /**
      * @internal
@@ -327,9 +326,9 @@ class BrushController extends Eventful<{
      */
     setPanels(panelOpts?: BrushPanelConfig[]): BrushController {
         if (panelOpts && panelOpts.length) {
-            const panels = this._panels = {} as Dictionary<BrushPanelConfig>;
+            const panels = this._panels = createHashMap();
             each(panelOpts, function (panelOpts) {
-                panels[panelOpts.panelId] = clone(panelOpts);
+                panels.set(panelOpts.panelId, clone(panelOpts));
             });
         }
         else {
@@ -517,7 +516,7 @@ function getPanelByPoint(
     }
     let panel;
     const transform = controller._transform;
-    each(panels, function (pn) {
+    panels.each(function (pn) {
         pn.isTargetByCursor(e, localCursorPoint, transform) && (panel = pn);
     });
     return panel;
@@ -532,7 +531,7 @@ function getPanelByCover(controller: BrushController, cover: BrushCover): BrushP
     const panelId = cover.__brushOption.panelId;
     // User may give cover without coord sys info,
     // which is then treated as global panel.
-    return panelId != null ? panels[panelId] : BRUSH_PANEL_GLOBAL;
+    return panelId != null ? panels.get(panelId) : BRUSH_PANEL_GLOBAL;
 }
 
 function clearCovers(controller: BrushController): boolean {

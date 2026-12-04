@@ -20,14 +20,15 @@
 import { DatasetModel } from '../../component/dataset/install';
 import SeriesModel from '../../model/Series';
 import {
-    setAsPrimitive, map, isTypedArray, assert, each, retrieve2
+    setAsPrimitive, map, isTypedArray, assert, each, retrieve2,
+    HashMap, createHashMap
 } from 'zrender/src/core/util';
 import { SourceMetaRawOption, Source, createSource, cloneSourceShallow } from '../Source';
 import {
     SeriesEncodableModel, OptionSourceData,
     SOURCE_FORMAT_TYPED_ARRAY, SOURCE_FORMAT_ORIGINAL,
     SourceFormat, SeriesLayoutBy, OptionSourceHeader,
-    DimensionDefinitionLoose, Dictionary
+    DimensionDefinitionLoose
 } from '../../util/types';
 import {
     querySeriesUpstreamDatasetModel, queryDatasetUpstreamDatasetModels
@@ -37,7 +38,6 @@ import DataStore, { DataStoreDimensionDefine } from '../DataStore';
 import { DefaultDataProvider } from './dataProvider';
 import { SeriesDataSchema } from './SeriesDataSchema';
 
-type DataStoreMap = Dictionary<DataStore>;
 
 /**
  * [REQUIREMENT_MEMO]:
@@ -138,7 +138,7 @@ export class SourceManager {
     // Cached source. Do not repeat calculating if not dirty.
     private _sourceList: Source[] = [];
 
-    private _storeList: DataStoreMap[] = [];
+    private _storeList: HashMap<DataStore, string>[] = [];
 
     // version sign of each upstream source manager.
     private _upstreamSignList: string[] = [];
@@ -396,10 +396,10 @@ export class SourceManager {
         let cachedStoreMap = storeList[sourceIndex];
 
         if (!cachedStoreMap) {
-            cachedStoreMap = storeList[sourceIndex] = {};
+            cachedStoreMap = storeList[sourceIndex] = createHashMap();
         }
 
-        let cachedStore = cachedStoreMap[sourceReadKey];
+        let cachedStore = cachedStoreMap.get(sourceReadKey);
         if (!cachedStore) {
             const upSourceMgr = this._getUpstreamSourceManagers()[0];
 
@@ -416,7 +416,7 @@ export class SourceManager {
                     storeDims
                 );
             }
-            cachedStoreMap[sourceReadKey] = cachedStore;
+            cachedStoreMap.set(sourceReadKey, cachedStore);
         }
 
         return cachedStore;

@@ -563,6 +563,14 @@ export function convertOptionIdName(idOrName: unknown, defaultValue: string): st
         : defaultValue;
 }
 
+/**
+ * For backward compatibility.
+ * All values other than string & number are converted to string.
+ */
+export function convertOptionIdNameLoose(idOrName: unknown): string {
+    return idOrName == null ? (idOrName as NullUndefined) : idOrName + '';
+}
+
 function warnInvalidateIdOrName(idOrName: unknown) {
     if (__DEV__) {
         warn('`' + idOrName + '` is invalid id or name. Must be a string or number.');
