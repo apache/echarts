@@ -307,7 +307,7 @@ class GeoModel extends ComponentModel<GeoOption> implements RoamHostModel {
             return formatter(params);
         }
         else if (zrUtil.isString(formatter)) {
-            return zrUtil.stringReplace(formatter, '{a}', name != null ? name : '', zrUtil.STRING_REPLACE_LEGACY);
+            return zrUtil.stringReplace(formatter, '{a}', name != null ? name : '');
         }
     }
 

@@ -168,8 +168,7 @@ class RadarModel extends ComponentModel<RadarOption> implements CoordinateSystem
             if (zrUtil.isString(nameFormatter)) {
                 const indName = innerIndicatorOpt.name;
                 innerIndicatorOpt.name = zrUtil.stringReplace(
-                    nameFormatter, '{value}', indName != null ? indName : '',
-                    zrUtil.STRING_REPLACE_LEGACY
+                    nameFormatter, '{value}', indName != null ? indName : ''
                 );
             }
             else if (zrUtil.isFunction(nameFormatter)) {

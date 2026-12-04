@@ -145,8 +145,7 @@ export function formatTpl(
             tpl = zrUtil.stringReplace(
                 tpl,
                 wrapVar(TPL_VAR_ALIAS[k], seriesIdx),
-                encode ? encodeHTML(val) : val,
-                encode ? null : zrUtil.STRING_REPLACE_LEGACY
+                encode ? encodeHTML(val) : val
             );
         }
     }
@@ -162,8 +161,7 @@ export function formatTplSimple(tpl: string, param: Dictionary<any>, encode?: bo
         tpl = zrUtil.stringReplace(
             tpl,
             '{' + key + '}',
-            encode ? encodeHTML(value) : value,
-            encode ? null : zrUtil.STRING_REPLACE_LEGACY
+            encode ? encodeHTML(value) : value
         );
     });
     return tpl;
@@ -274,19 +272,19 @@ export function formatTime(tpl: string, value: unknown, isUTC?: boolean) {
     const s = (date as any)[getUTC + 'Seconds']();
     const S = (date as any)[getUTC + 'Milliseconds']();
 
-    tpl = zrUtil.stringReplace(tpl, 'MM', pad(M, 2), zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'M', M, zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'yyyy', y, zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'yy', pad(y % 100 + '', 2), zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'dd', pad(d, 2), zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'd', d, zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'hh', pad(h, 2), zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'h', h, zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'mm', pad(m, 2), zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'm', m, zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'ss', pad(s, 2), zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 's', s, zrUtil.STRING_REPLACE_LEGACY);
-    tpl = zrUtil.stringReplace(tpl, 'SSS', pad(S, 3), zrUtil.STRING_REPLACE_LEGACY);
+    tpl = zrUtil.stringReplace(tpl, 'MM', pad(M, 2));
+    tpl = zrUtil.stringReplace(tpl, 'M', M);
+    tpl = zrUtil.stringReplace(tpl, 'yyyy', y);
+    tpl = zrUtil.stringReplace(tpl, 'yy', pad(y % 100 + '', 2));
+    tpl = zrUtil.stringReplace(tpl, 'dd', pad(d, 2));
+    tpl = zrUtil.stringReplace(tpl, 'd', d);
+    tpl = zrUtil.stringReplace(tpl, 'hh', pad(h, 2));
+    tpl = zrUtil.stringReplace(tpl, 'h', h);
+    tpl = zrUtil.stringReplace(tpl, 'mm', pad(m, 2));
+    tpl = zrUtil.stringReplace(tpl, 'm', m);
+    tpl = zrUtil.stringReplace(tpl, 'ss', pad(s, 2));
+    tpl = zrUtil.stringReplace(tpl, 's', s);
+    tpl = zrUtil.stringReplace(tpl, 'SSS', pad(S, 3));
 
     return tpl;
 }

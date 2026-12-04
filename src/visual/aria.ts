@@ -257,8 +257,7 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
             result = zrUtil.stringReplace(
                 result,
                 new RegExp('\\{\\s*' + key + '\\s*\\}', 'g'),
-                value,
-                zrUtil.STRING_REPLACE_LEGACY
+                value
             );
         });
         return result;

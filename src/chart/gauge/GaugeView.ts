@@ -32,7 +32,7 @@ import Sausage from '../../util/shape/sausage';
 import {createSymbol} from '../../util/symbol';
 import ZRImage from 'zrender/src/graphic/Image';
 import {
-    extend, isFunction, isString, isNumber, each, stringReplace, STRING_REPLACE_LEGACY
+    extend, isFunction, isString, isNumber, each, stringReplace
 } from 'zrender/src/core/util';
 import {setCommonECData} from '../../util/innerStore';
 import { normalizeArcAngles } from 'zrender/src/core/PathProxy';
@@ -65,7 +65,7 @@ function formatLabel(value: number, labelFormatter: string | ((value: number) =>
     let label = value == null ? '' : (value + '');
     if (labelFormatter) {
         if (isString(labelFormatter)) {
-            label = stringReplace(labelFormatter, '{value}', label, STRING_REPLACE_LEGACY);
+            label = stringReplace(labelFormatter, '{value}', label);
         }
         else if (isFunction(labelFormatter)) {
             label = labelFormatter(value);

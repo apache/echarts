@@ -458,7 +458,7 @@ class LegendView extends ComponentView {
         const formatter = legendModel.get('formatter');
         let content = name;
         if (zrUtil.isString(formatter) && formatter) {
-            content = zrUtil.stringReplace(formatter, '{name}', name != null ? name : '', zrUtil.STRING_REPLACE_LEGACY);
+            content = zrUtil.stringReplace(formatter, '{name}', name != null ? name : '');
         }
         else if (zrUtil.isFunction(formatter)) {
             content = formatter(name);

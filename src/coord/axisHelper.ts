@@ -191,7 +191,7 @@ export function makeLabelFormatter(axis: Axis): (tick: ScaleTick, idx?: number) 
             // get formatted label like '1,333,444'.
             const label = axis.scale.getLabel(tick);
             return zrUtil.stringReplace(
-                labelFormatter, '{value}', label != null ? label : '', zrUtil.STRING_REPLACE_LEGACY
+                labelFormatter, '{value}', label != null ? label : ''
             );
         };
     }
