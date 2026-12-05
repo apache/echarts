@@ -124,7 +124,7 @@ export type ScaleMapperTransformInOpt =
  * @tutorial [SCALE_COMPOSITION_AND_TRANSFORMATION]:
  *  `ScaleMapper` is designed for multiple steps of numeric transformations from a certain space to a linear space,
  *  or vice versa. Each steps is implemented as a `ScaleMapper`, and composed like a decorator pattern. And some
- *  steps, such as "axis breaks transfromation", can be skipped when no breaks for performance consideration.
+ *  steps, such as "axis breaks transformation", can be skipped when no breaks for performance consideration.
  *  Currently we support:
  *    - step#0: extent based linear scaling.
  *              This is implemented in `LinearScaleMapper`.

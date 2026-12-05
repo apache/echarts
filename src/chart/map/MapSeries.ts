@@ -374,7 +374,7 @@ class MapSeries extends SeriesModel<MapSeriesOption> implements RoamHostModel {
 }
 
 /**
- * Has exclusive geo, rahter than depends on a separate geo componet.
+ * Has exclusive geo, rather than depends on a separate geo component.
  */
 export function mapSeriesGroupHasOwnGeo(groupKey: string): boolean {
     return groupKey.indexOf('i') === 0;

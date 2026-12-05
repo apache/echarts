@@ -60,7 +60,7 @@ if (rcVersion.startsWith('v')) {   // tag may have v prefix, v5.1.0
     rcVersion = rcVersion.substr(1);
 }
 if (rcVersion.indexOf('-rc.') < 0) {
-    throw new Error('Only rc version is accepeted.');
+    throw new Error('Only rc version is accepted.');
 }
 
 const parts = /(\d+)\.(\d+)\.(\d+)\-rc\.(\d+)/.exec(rcVersion);

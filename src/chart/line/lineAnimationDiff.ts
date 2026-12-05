@@ -89,7 +89,7 @@ export default function lineAnimationDiff(
         let newIdx2: number;
 
         // FIXME, animation is not so perfect when dataZoom window moves fast
-        // Which is in case remvoing or add more than one data in the tail or head
+        // Which is in case removing or add more than one data in the tail or head
         switch (diffItem.cmd) {
             case '=':
                 oldIdx2 = diffItem.idx * 2;

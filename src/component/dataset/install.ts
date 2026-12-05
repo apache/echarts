@@ -52,7 +52,7 @@ export interface DatasetOption extends
     fromDatasetId?: string;
     transform?: DataTransformOption | PipedDataTransformOption;
     // When a transform result more than on results, the results can be referenced only by:
-    // Using `fromDatasetIndex`/`fromDatasetId` and `transfromResultIndex` to retrieve
+    // Using `fromDatasetIndex`/`fromDatasetId` and `transformResultIndex` to retrieve
     // the results from other dataset.
     fromTransformResult?: number;
 }
