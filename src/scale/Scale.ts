@@ -66,7 +66,7 @@ abstract class Scale<
     readonly rawExtentInfo: ScaleRawExtentInfo | NullUndefined;
 
     /**
-     * Parse input `val` (typicall from ec option or API) to its corresponding
+     * Parse input `val` (typically from ec option or API) to its corresponding
      * numeric representation.
      *
      * NOTICE:

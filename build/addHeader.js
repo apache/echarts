@@ -64,7 +64,7 @@ function run() {
             return;
         }
 
-        // Conside binary files, only add for files with known ext.
+        // Consider binary files, only add for files with known ext.
         if (!preamble.hasPreamble(fileExt)) {
             pendingFiles.push(absolutePath);
             return;

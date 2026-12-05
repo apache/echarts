@@ -94,7 +94,7 @@ function pieLayout(
 
         let currentAngle = startAngle;
 
-        // Requird by `pieLabelLayout`.
+        // Required by `pieLabelLayout`.
         data.setLayout({ viewRect, r });
 
         data.each(valueDim, function (value: number, idx: number) {
