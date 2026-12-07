@@ -205,7 +205,7 @@ export function getCurvenessForEdge(edge, seriesModel, index, needReverse?: bool
         const oppositeKey = getOppositeKey(curKey);
         const len = getEdgeMapLengthWithKey(oppositeKey, seriesModel);
         const resValue = curvenessList[edgeIndex + len + parityCorrection];
-        // isNeedReverse, simple, force type need reverse the curveness in the junction of the forword and the opposite
+        // isNeedReverse, simple, force type need reverse the curveness in the junction of the forward and the opposite
         if (needReverse) {
             // set as array may make the parity handle with the len of opposite
             if (isArrayParam) {

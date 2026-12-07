@@ -449,7 +449,7 @@ function createEl(elOption: CustomElementOption): Element {
  *
  * Ditinguishing "own property" probably bring little trouble to user when make el options.
  * So we  trade a {xx: null} or {xx: undefined} as "not specified" if possible rather than
- * "set them to null/undefined". In most cases, props can not be cleared. Some typicall
+ * "set them to null/undefined". In most cases, props can not be cleared. Some typically
  * clearable props like `style`/`textConfig`/`textContent` we enable `false` to means
  * "clear". In some other special cases that the prop is able to set as null/undefined,
  * but not suitable to use `false`, `hasOwnProperty` is checked.

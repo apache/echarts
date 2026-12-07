@@ -34,7 +34,6 @@ import Geo from '../../coord/geo/Geo';
 import GlobalModel from '../../model/Global';
 import { BrushAreaParam, BrushAreaParamInternal } from '../brush/BrushModel';
 import SeriesModel from '../../model/Series';
-import { Dictionary } from '../../util/types';
 import {
     ModelFinderObject, ModelFinder,
     parseFinder as modelUtilParseFinder,
@@ -305,8 +304,8 @@ const targetInfoBuilders: Record<BrushTargetBuilderKey, TargetInfoBuilder> = {
         const gridModels = foundCpts.gridModels;
         // Remove duplicated.
         const gridModelMap = createHashMap<GridModel>();
-        const xAxesHas = {} as Dictionary<boolean>;
-        const yAxesHas = {} as Dictionary<boolean>;
+        const xAxesHas = createHashMap<boolean, GridModel['id']>();
+        const yAxesHas = createHashMap<boolean, GridModel['id']>();
 
         if (!xAxisModels && !yAxisModels && !gridModels) {
             return;
@@ -315,17 +314,17 @@ const targetInfoBuilders: Record<BrushTargetBuilderKey, TargetInfoBuilder> = {
         each(xAxisModels, function (axisModel) {
             const gridModel = axisModel.axis.grid.model;
             gridModelMap.set(gridModel.id, gridModel);
-            xAxesHas[gridModel.id] = true;
+            xAxesHas.set(gridModel.id, true);
         });
         each(yAxisModels, function (axisModel) {
             const gridModel = axisModel.axis.grid.model;
             gridModelMap.set(gridModel.id, gridModel);
-            yAxesHas[gridModel.id] = true;
+            yAxesHas.set(gridModel.id, true);
         });
         each(gridModels, function (gridModel) {
             gridModelMap.set(gridModel.id, gridModel);
-            xAxesHas[gridModel.id] = true;
-            yAxesHas[gridModel.id] = true;
+            xAxesHas.set(gridModel.id, true);
+            yAxesHas.set(gridModel.id, true);
         });
 
         gridModelMap.each(function (gridModel) {
@@ -347,8 +346,8 @@ const targetInfoBuilders: Record<BrushTargetBuilderKey, TargetInfoBuilder> = {
                 coordSys: cartesians[0],
                 coordSyses: cartesians,
                 getPanelRect: panelRectBuilders.grid,
-                xAxisDeclared: xAxesHas[gridModel.id],
-                yAxisDeclared: yAxesHas[gridModel.id]
+                xAxisDeclared: xAxesHas.get(gridModel.id),
+                yAxisDeclared: yAxesHas.get(gridModel.id)
             } as BrushTargetInfoCartesian2D);
         });
     },

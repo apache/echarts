@@ -32,7 +32,6 @@ import {
     ItemStyleOption,
     BoxLayoutOptionMixin,
     ZRColor,
-    Dictionary,
     SeriesLabelOption,
     CallbackDataParams,
     DefaultStatesMixinEmphasis
@@ -120,12 +119,12 @@ class ThemeRiverSeriesModel extends SeriesModel<ThemeRiverSeriesOption> {
          *  2014/01/01: -1
          * }
          */
-        const timeValueKeys: Dictionary<number> = {};
+        const timeValueKeys: zrUtil.HashMap<number, string> = zrUtil.createHashMap();
 
         // grouped data by name
         const groupResult = groupData(data, (item: ThemerRiverDataItem) => {
-            if (!timeValueKeys.hasOwnProperty(item[0] + '')) {
-                timeValueKeys[item[0] + ''] = -1;
+            if (!timeValueKeys.hasKey(item[0] + '')) {
+                timeValueKeys.set(item[0] + '', -1);
             }
             return item[2];
         });
@@ -140,13 +139,14 @@ class ThemeRiverSeriesModel extends SeriesModel<ThemeRiverSeriesOption> {
         for (let k = 0; k < layerNum; ++k) {
             const name = layerData[k].name;
             for (let j = 0; j < layerData[k].dataList.length; ++j) {
-                const timeValue = layerData[k].dataList[j][0] + '';
-                timeValueKeys[timeValue] = k;
+                timeValueKeys.set(layerData[k].dataList[j][0] + '', k);
             }
 
-            for (const timeValue in timeValueKeys) {
-                if (timeValueKeys.hasOwnProperty(timeValue) && timeValueKeys[timeValue] !== k) {
-                    timeValueKeys[timeValue] = k;
+            const timeValueList = timeValueKeys.keys();
+            for (let idx = 0; idx < timeValueList.length; idx++) {
+                const timeValue = timeValueList[idx];
+                if (timeValueKeys.get(timeValue) !== k) {
+                    timeValueKeys.set(timeValue, k);
                     data[rawDataLength] = [timeValue, 0, name];
                     rawDataLength++;
                 }

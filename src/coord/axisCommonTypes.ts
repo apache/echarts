@@ -75,7 +75,7 @@ export interface AxisBaseOptionCommon extends ComponentOption,
      *  Note that if `nameGap` is applied after the overlap handling, it may still
      *  cause overlap and confuse users.
      * 2. If `nameMoveOverlap: true`, move the name util it does not overlap with
-     *  axis lables. `nameTextStyle.textMargin` can be used to adjust its gap from
+     *  axis labels. `nameTextStyle.textMargin` can be used to adjust its gap from
      *  others in this case.
      * - If 'auto'/null/undefined, use `nameMoveOverlap`, except when `grid.containLabel` is
      *  true. This is for backward compat - users have tuned the position based on no name moved.
@@ -105,14 +105,16 @@ export interface AxisBaseOptionCommon extends ComponentOption,
      * + 'dataMin': use the min value in data.
      * + null/undefined: auto decide min value (consider pretty look and boundaryGap).
      */
-    min?: ScaleDataValue | 'dataMin' | ((extent: {min: number, max: number}) => ScaleDataValue | NullUndefined);
+    min?: ScaleDataValue | 'dataMin' | NullUndefined
+        | ((extent: {min: number, max: number}) => ScaleDataValue | NullUndefined);
     /**
      * Max value of the axis. can be:
      * + ScaleDataValue
      * + 'dataMax': use the max value in data.
      * + null/undefined: auto decide max value (consider pretty look and boundaryGap).
      */
-    max?: ScaleDataValue | 'dataMax' | ((extent: {min: number, max: number}) => ScaleDataValue | NullUndefined);
+    max?: ScaleDataValue | 'dataMax' | NullUndefined
+        | ((extent: {min: number, max: number}) => ScaleDataValue | NullUndefined);
     /**
      * This is the start value of shape, such as bar. 0 by default.
      * `startValue` will be included in axis scale extent union.

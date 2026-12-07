@@ -115,7 +115,7 @@ function getGroupId(data: SeriesData, dataIndex: number, dataGroupId: string, is
     return (dataGroupId || data.getId(dataIndex));
 }
 
-// flatten all data items from different serieses into one arrary
+// flatten all data items from different series into one array
 function flattenDataDiffItems(list: TransitionSeries[]) {
     const items: DiffItem[] = [];
 
@@ -252,10 +252,10 @@ function transitionBetween(
      *
      * When we `setOption(optionB)` from optionA, we choose childGroupId of dataItemA and groupId of
      * dataItemB as keys so the two keys are matched (both are 'animals'), then universalTransition
-     * will work. This derection is "parent -> child".
+     * will work. This direction is "parent -> child".
      *
      * If we `setOption(optionA)` from optionB, we also choose groupId of dataItemB and childGroupId
-     * of dataItemA as keys and universalTransition will work. This derection is "child -> parent".
+     * of dataItemA as keys and universalTransition will work. This direction is "child -> parent".
      *
      * If there is no childGroupId specified, which means no multiLevelDrillDown/Up is needed and no
      * parent-child relationship exists. This direction is "none".

@@ -17,7 +17,7 @@
 * under the License.
 */
 
-import {clone, defaults, each, map} from 'zrender/src/core/util';
+import {clone, createHashMap, defaults, each, map} from 'zrender/src/core/util';
 import {
     asc, getAcceptableTickPrecision, linearMap, mathAbs, mathCeil, mathFloor, mathMax, mathMin, round
 } from '../../util/number';
@@ -25,7 +25,7 @@ import sliderMove from '../helper/sliderMove';
 import GlobalModel from '../../model/Global';
 import SeriesModel from '../../model/Series';
 import ExtensionAPI from '../../core/ExtensionAPI';
-import { Dictionary, NullUndefined } from '../../util/types';
+import { DimensionName, NullUndefined } from '../../util/types';
 // TODO Polar?
 import DataZoomModel from './DataZoomModel';
 import { AxisBaseModel } from '../../coord/AxisBaseModel';
@@ -451,8 +451,8 @@ class AxisProxy {
                         );
                     }
                     else {
-                        const range: Dictionary<[number, number]> = {};
-                        range[dim] = valueWindow as [number, number];
+                        const range = createHashMap<[number, number], DimensionName>();
+                        range.set(dim, valueWindow as [number, number]);
 
                         // console.time('AxisProxy_selectRange');
                         seriesData.selectRange(range);
@@ -462,7 +462,7 @@ class AxisProxy {
             }
 
             each(dataDims, function (dim) {
-                seriesData.setApproximateExtent(valueWindow as [number, number], dim);
+                seriesData.setApproximateExtent(valueWindow, dim);
             });
         });
 

@@ -24,7 +24,6 @@ import type Polar from '../coord/polar/Polar';
 import AngleAxis from '../coord/polar/AngleAxis';
 import RadiusAxis from '../coord/polar/RadiusAxis';
 import GlobalModel from '../model/Global';
-import { Dictionary } from '../util/types';
 import { calcBandWidth } from '../coord/axisBand';
 import { createBandWidthBasedAxisContainShapeHandler, makeAxisStatKey2 } from '../chart/helper/axisSnippets';
 import { createSimpleOverallStageHandler, makeCallOnlyOnce } from '../util/model';
@@ -34,7 +33,7 @@ import { getStartValue, requireAxisStatisticsForBaseBar, SERIES_TYPE_BAR } from 
 import { eachAxisOnKey, eachSeriesOnAxisOnKey } from '../coord/axisStatistics';
 import { COORD_SYS_TYPE_POLAR } from '../coord/polar/PolarModel';
 import type Axis from '../coord/Axis';
-import { assert, each } from 'zrender/src/core/util';
+import { assert, createHashMap, HashMap } from 'zrender/src/core/util';
 
 
 const callOnlyOnce = makeCallOnlyOnce();
@@ -53,13 +52,15 @@ interface BarWidthAndOffset {
 
 type StackId = string;
 
-type BarWidthAndOffsetOnAxis = Record<StackId, BarWidthAndOffset>;
+type BarWidthAndOffsetOnAxis = HashMap<BarWidthAndOffset, StackId>;
 
-type LastStackCoords = Record<StackId, {p: number, n: number}[]>;
+type LastStackCoords = HashMap<{p: number, n: number}[], StackId>;
 
-function getSeriesStackId(seriesModel: BarSeriesModel) {
-    return seriesModel.get('stack')
-        || '__ec_stack_' + seriesModel.seriesIndex;
+function getSeriesStackId(seriesModel: BarSeriesModel): string {
+    return (
+        seriesModel.get('stack')
+        || '__ec_stack_' + seriesModel.seriesIndex
+    ) + '';
 }
 
 export const barLayoutPolarStageHandler = createSimpleOverallStageHandler(SERIES_TYPE_BAR, barLayoutPolar);
@@ -74,7 +75,7 @@ function barLayoutPolar(ecModel: GlobalModel) {
 
         const barWidthAndOffset = calcRadialBar(axis, SERIES_TYPE_BAR);
 
-        const lastStackCoords: LastStackCoords = {};
+        const lastStackCoords: LastStackCoords = createHashMap();
         eachSeriesOnAxisOnKey(axis, axisStatKey, function (seriesModel: BarSeriesModel) {
             layoutPerAxisPerSeries(axis, seriesModel, barWidthAndOffset, lastStackCoords);
         });
@@ -89,7 +90,7 @@ function layoutPerAxisPerSeries(
 ) {
     const data = seriesModel.getData();
     const stackId = getSeriesStackId(seriesModel);
-    const columnLayoutInfo = barWidthAndOffset[stackId];
+    const columnLayoutInfo = barWidthAndOffset.get(stackId);
     const columnOffset = columnLayoutInfo.offset;
     const columnWidth = columnLayoutInfo.width;
     const polar = seriesModel.coordinateSystem as Polar;
@@ -104,7 +105,7 @@ function layoutPerAxisPerSeries(
     const barMinHeight = seriesModel.get('barMinHeight') || 0;
     const barMinAngle = seriesModel.get('barMinAngle') || 0;
 
-    lastStackCoords[stackId] = lastStackCoords[stackId] || [];
+    const lastStackCoordItem = lastStackCoords.get(stackId) || lastStackCoords.set(stackId, []);
 
     const valueDim = data.mapDimension(valueAxis.dim);
     const baseDim = data.mapDimension(baseAxis.dim);
@@ -126,14 +127,14 @@ function layoutPerAxisPerSeries(
         if (stacked) {
             // FIXME: follow the same logic in `barGrid.ts`:
             //  Use stackResultDimension, and lastStackCoords is not needed.
-            if (!lastStackCoords[stackId][baseValue]) {
-                lastStackCoords[stackId][baseValue] = {
+            if (!lastStackCoordItem[baseValue]) {
+                lastStackCoordItem[baseValue] = {
                     p: valueAxisStart, // Positive stack
                     n: valueAxisStart  // Negative stack
                 };
             }
             // Should also consider #4243
-            baseCoord = lastStackCoords[stackId][baseValue][sign];
+            baseCoord = lastStackCoordItem[baseValue][sign];
         }
 
         let r0;
@@ -155,7 +156,7 @@ function layoutPerAxisPerSeries(
             startAngle = angle - columnOffset;
             endAngle = startAngle - columnWidth;
 
-            stacked && (lastStackCoords[stackId][baseValue][sign] = r);
+            stacked && (lastStackCoordItem[baseValue][sign] = r);
         }
         // tangential sector
         else {
@@ -181,7 +182,7 @@ function layoutPerAxisPerSeries(
             // else if (stackCoord === extent[1] && value < 0) {
             //     stackCoord = extent[0];
             // }
-            stacked && (lastStackCoords[stackId][baseValue][sign] = endAngle);
+            stacked && (lastStackCoordItem[baseValue][sign] = endAngle);
         }
 
         data.setItemLayout(idx, {
@@ -221,18 +222,18 @@ function calcRadialBar(axis: Axis, seriesType: 'bar'): BarWidthAndOffsetOnAxis {
     let autoWidthCount: number = 0;
     let categoryGapOption: string | number = '20%';
     let gapOption: string | number = '30%';
-    const stacks: Dictionary<StackInfo> = {};
+    const stacks: HashMap<StackInfo, string> = createHashMap();
 
     eachSeriesOnAxisOnKey(axis, axisStatKey, function (seriesModel: BarSeriesModel) {
         const stackId = getSeriesStackId(seriesModel);
 
-        if (!stacks[stackId]) {
+        if (!stacks.get(stackId)) {
             autoWidthCount++;
         }
-        stacks[stackId] = stacks[stackId] || {
+        const stackFrame = stacks.get(stackId) || stacks.set(stackId, {
             width: 0,
             maxWidth: 0
-        };
+        });
 
         let barWidth = parsePercent(
             seriesModel.get('barWidth'),
@@ -245,19 +246,19 @@ function calcRadialBar(axis: Axis, seriesType: 'bar'): BarWidthAndOffsetOnAxis {
         const barGapOption = seriesModel.get('barGap');
         const barCategoryGapOption = seriesModel.get('barCategoryGap');
 
-        if (barWidth && !stacks[stackId].width) {
+        if (barWidth && !stackFrame.width) {
             barWidth = mathMin(remainedWidth, barWidth);
-            stacks[stackId].width = barWidth;
+            stackFrame.width = barWidth;
             remainedWidth -= barWidth;
         }
 
-        barMaxWidth && (stacks[stackId].maxWidth = barMaxWidth);
+        barMaxWidth && (stackFrame.maxWidth = barMaxWidth);
         // For historical design, use the last series declared that.
         (barGapOption != null) && (gapOption = barGapOption);
         (barCategoryGapOption != null) && (categoryGapOption = barCategoryGapOption);
     });
 
-    const result: BarWidthAndOffsetOnAxis = {};
+    const result: BarWidthAndOffsetOnAxis = createHashMap();
 
     const categoryGap = parsePercent(categoryGapOption, bandWidth);
     const barGapPercent = parsePercent(gapOption, 1);
@@ -267,7 +268,7 @@ function calcRadialBar(axis: Axis, seriesType: 'bar'): BarWidthAndOffsetOnAxis {
     autoWidth = mathMax(autoWidth, 0);
 
     // Find if any auto calculated bar exceeded maxBarWidth
-    each(stacks, function (column, stack) {
+    stacks.each(function (column) {
         let maxWidth = column.maxWidth;
         if (maxWidth && maxWidth < autoWidth) {
             maxWidth = mathMin(maxWidth, remainedWidth);
@@ -287,7 +288,7 @@ function calcRadialBar(axis: Axis, seriesType: 'bar'): BarWidthAndOffsetOnAxis {
 
     let widthSum = 0;
     let lastColumn: StackInfo;
-    each(stacks, function (column, idx) {
+    stacks.each(function (column) {
         if (!column.width) {
             column.width = autoWidth;
         }
@@ -299,11 +300,11 @@ function calcRadialBar(axis: Axis, seriesType: 'bar'): BarWidthAndOffsetOnAxis {
     }
 
     let offset = -widthSum / 2;
-    each(stacks, function (column, stackId) {
-        result[stackId] = result[stackId] || {
+    stacks.each(function (column, stackId) {
+        result.get(stackId) || result.set(stackId, {
             offset: offset,
             width: column.width
-        };
+        });
 
         offset += column.width * (1 + barGapPercent);
     });

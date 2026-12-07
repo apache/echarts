@@ -279,7 +279,7 @@ function applyPropsDirectly(
             //     to update the value to `val2` and no animation declared, should be terminate
             //     the previous animation or just modify the target of the animation?
             //     Therotically That will happen not only on `style` but also on `shape` and
-            //     `transfrom` props. But we haven't handle this case at present yet.
+            //     `transform` props. But we haven't handle this case at present yet.
             // (3) PENDING: Is it proper to visit `animators` and `targetName`?
             const animators = el.animators;
             for (let i = 0; i < animators.length; i++) {

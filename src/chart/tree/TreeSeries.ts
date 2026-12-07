@@ -100,7 +100,7 @@ export interface TreeSeriesOption extends
     edgeForkPosition?: string | number
 
     /**
-     * The orient of orthoginal layout, can be setted to 'LR', 'TB', 'RL', 'BT'.
+     * The orient of orthogonal layout, can be set to 'LR', 'TB', 'RL', 'BT'.
      * and the backward compatibility configuration 'horizontal = LR', 'vertical = TB'.
      */
     orient?: 'LR' | 'TB' | 'RL' | 'BT' | 'horizontal' | 'vertical'
