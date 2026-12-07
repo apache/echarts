@@ -38,6 +38,27 @@ describe('api/getVisual', function () {
         chart.dispose();
     });
 
+    it.each(['hasOwnProperty', '__proto__'])('reuses palette colors for series named %s', name => {
+        chart.setOption({
+            xAxis: {type: 'category', data: ['A']},
+            yAxis: {},
+            color: ['#123456', '#abcdef', '#654321'],
+            series: [
+                {type: 'bar', name, data: [10]},
+                {type: 'bar', name: 'Other', data: [15]},
+                {type: 'bar', name, data: [20]}
+            ]
+        });
+
+        expect(chart.getVisual({seriesIndex: 0}, 'color')).toBe('#123456');
+        expect(chart.getVisual({seriesIndex: 1}, 'color')).toBe('#abcdef');
+        expect(chart.getVisual({seriesIndex: 2}, 'color')).toBe('#123456');
+
+        chart.setOption({color: ['#111111', '#222222', '#333333']});
+        expect(chart.getVisual({seriesIndex: 0}, 'color')).toBe('#111111');
+        expect(chart.getVisual({seriesIndex: 2}, 'color')).toBe('#111111');
+    });
+
     it('scatter', function () {
         chart.setOption({
             xAxis: {},
