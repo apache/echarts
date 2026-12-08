@@ -74,7 +74,7 @@ function handleSeriesLegacySelectEvents(
             deprecateLog(`event ${legacyEventName} is deprecated.`);
         }
         ecModel.eachComponent({
-            mainType: 'series', subType: 'pie'
+            mainType: 'series', subType: type
         }, function (seriesModel: SeriesModel) {
             const seriesIndex = seriesModel.seriesIndex;
             const selectedMap = seriesModel.option.selectedMap;
