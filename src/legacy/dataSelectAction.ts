@@ -73,24 +73,20 @@ function handleSeriesLegacySelectEvents(
         if (__DEV__) {
             deprecateLog(`event ${legacyEventName} is deprecated.`);
         }
+        // Use the series the action was dispatched to, rather than the series that still
+        // have selected items, so that unselecting the last selected item triggers events too.
         ecModel.eachComponent({
-            mainType: 'series', subType: type
+            mainType: 'series', subType: type, query: payload.fromActionPayload
         }, function (seriesModel: SeriesModel) {
-            const seriesIndex = seriesModel.seriesIndex;
             const selectedMap = seriesModel.option.selectedMap;
-            const selected = payload.selected;
-            for (let i = 0; i < selected.length; i++) {
-                if (selected[i].seriesIndex === seriesIndex) {
-                    const data = seriesModel.getData();
-                    const dataIndex = queryDataIndex(data, payload.fromActionPayload);
-                    ecIns.trigger(legacyEventName, {
-                        type: legacyEventName,
-                        seriesId: seriesModel.id,
-                        name: isArray(dataIndex) ? data.getName(dataIndex[0]) : data.getName(dataIndex),
-                        selected: isString(selectedMap) ? selectedMap : extend({}, selectedMap)
-                    });
-                }
-            }
+            const data = seriesModel.getData();
+            const dataIndex = queryDataIndex(data, payload.fromActionPayload);
+            ecIns.trigger(legacyEventName, {
+                type: legacyEventName,
+                seriesId: seriesModel.id,
+                name: isArray(dataIndex) ? data.getName(dataIndex[0]) : data.getName(dataIndex),
+                selected: isString(selectedMap) ? selectedMap : extend({}, selectedMap)
+            });
         });
     }
 }
