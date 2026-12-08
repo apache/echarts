@@ -17,7 +17,7 @@
 * under the License.
 */
 
-import {Dictionary} from 'zrender/src/core/types';
+import {createHashMap, HashMap} from 'zrender/src/core/util';
 import {makeInner, normalizeToArray} from '../../util/model';
 import Model from '../Model';
 import {ZRColor, PaletteOptionMixin, DecalObject, AriaOptionMixin} from '../../util/types';
@@ -25,17 +25,17 @@ import GlobalModel from '../Global';
 
 type Inner<T> = (hostObj: PaletteMixin<PaletteOptionMixin>) => {
     paletteIdx: number;
-    paletteNameMap: Dictionary<T>;
+    paletteNameMap: HashMap<T>;
 };
 
 const innerColor: Inner<ZRColor> = makeInner<{
     paletteIdx: number
-    paletteNameMap: Dictionary<ZRColor>
+    paletteNameMap: HashMap<ZRColor>
 }, PaletteMixin>();
 
 const innerDecal: Inner<DecalObject> = makeInner<{
     paletteIdx: number
-    paletteNameMap: Dictionary<DecalObject>
+    paletteNameMap: HashMap<DecalObject>
 }, PaletteMixin>();
 
 
@@ -102,10 +102,9 @@ function getFromPalette<T>(
     scope = scope || that;
     const scopeFields = inner(scope);
     const paletteIdx = scopeFields.paletteIdx || 0;
-    const paletteNameMap = scopeFields.paletteNameMap = scopeFields.paletteNameMap || {};
-    // Use `hasOwnProperty` to avoid conflict with Object.prototype.
-    if (paletteNameMap.hasOwnProperty(name)) {
-        return paletteNameMap[name];
+    const paletteNameMap = scopeFields.paletteNameMap = scopeFields.paletteNameMap || createHashMap<T>();
+    if (paletteNameMap.hasKey(name)) {
+        return paletteNameMap.get(name);
     }
     let palette = ((requestNum == null || !layeredPalette)
         ? defaultPalette : getNearestPalette(layeredPalette, requestNum));
@@ -119,7 +118,7 @@ function getFromPalette<T>(
 
     const pickedPaletteItem = palette[paletteIdx];
     if (name) {
-        paletteNameMap[name] = pickedPaletteItem;
+        paletteNameMap.set(name, pickedPaletteItem);
     }
     scopeFields.paletteIdx = (paletteIdx + 1) % palette.length;
 
@@ -128,7 +127,7 @@ function getFromPalette<T>(
 
 function clearPalette<T>(that: PaletteMixin, inner: Inner<T>) {
     inner(that).paletteIdx = 0;
-    inner(that).paletteNameMap = {};
+    inner(that).paletteNameMap = createHashMap<T>();
 }
 
 export {PaletteMixin};
