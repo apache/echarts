@@ -301,31 +301,32 @@ export function format(
     const dayOfWeek = timeModel.get('dayOfWeek');
     const dayOfWeekAbbr = timeModel.get('dayOfWeekAbbr');
 
-    return (template || '')
-        .replace(/{a}/g, a + '')
-        .replace(/{A}/g, A + '')
-        .replace(/{yyyy}/g, y + '')
-        .replace(/{yy}/g, pad(y % 100 + '', 2))
-        .replace(/{Q}/g, q + '')
-        .replace(/{MMMM}/g, month[M - 1])
-        .replace(/{MMM}/g, monthAbbr[M - 1])
-        .replace(/{MM}/g, pad(M, 2))
-        .replace(/{M}/g, M + '')
-        .replace(/{dd}/g, pad(d, 2))
-        .replace(/{d}/g, d + '')
-        .replace(/{eeee}/g, dayOfWeek[e])
-        .replace(/{ee}/g, dayOfWeekAbbr[e])
-        .replace(/{e}/g, e + '')
-        .replace(/{HH}/g, pad(H, 2))
-        .replace(/{H}/g, H + '')
-        .replace(/{hh}/g, pad(h + '', 2))
-        .replace(/{h}/g, h + '')
-        .replace(/{mm}/g, pad(m, 2))
-        .replace(/{m}/g, m + '')
-        .replace(/{ss}/g, pad(s, 2))
-        .replace(/{s}/g, s + '')
-        .replace(/{SSS}/g, pad(S, 3))
-        .replace(/{S}/g, S + '');
+    template = template || '';
+    template = zrUtil.stringReplace(template, /{a}/g, a + '');
+    template = zrUtil.stringReplace(template, /{A}/g, A + '');
+    template = zrUtil.stringReplace(template, /{yyyy}/g, y + '');
+    template = zrUtil.stringReplace(template, /{yy}/g, pad(y % 100 + '', 2));
+    template = zrUtil.stringReplace(template, /{Q}/g, q + '');
+    template = zrUtil.stringReplace(template, /{MMMM}/g, month[M - 1]);
+    template = zrUtil.stringReplace(template, /{MMM}/g, monthAbbr[M - 1]);
+    template = zrUtil.stringReplace(template, /{MM}/g, pad(M, 2));
+    template = zrUtil.stringReplace(template, /{M}/g, M + '');
+    template = zrUtil.stringReplace(template, /{dd}/g, pad(d, 2));
+    template = zrUtil.stringReplace(template, /{d}/g, d + '');
+    template = zrUtil.stringReplace(template, /{eeee}/g, dayOfWeek[e]);
+    template = zrUtil.stringReplace(template, /{ee}/g, dayOfWeekAbbr[e]);
+    template = zrUtil.stringReplace(template, /{e}/g, e + '');
+    template = zrUtil.stringReplace(template, /{HH}/g, pad(H, 2));
+    template = zrUtil.stringReplace(template, /{H}/g, H + '');
+    template = zrUtil.stringReplace(template, /{hh}/g, pad(h + '', 2));
+    template = zrUtil.stringReplace(template, /{h}/g, h + '');
+    template = zrUtil.stringReplace(template, /{mm}/g, pad(m, 2));
+    template = zrUtil.stringReplace(template, /{m}/g, m + '');
+    template = zrUtil.stringReplace(template, /{ss}/g, pad(s, 2));
+    template = zrUtil.stringReplace(template, /{s}/g, s + '');
+    template = zrUtil.stringReplace(template, /{SSS}/g, pad(S, 3));
+    template = zrUtil.stringReplace(template, /{S}/g, S + '');
+    return template;
 }
 
 export function leveledFormat(

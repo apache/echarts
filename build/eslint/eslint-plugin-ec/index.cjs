@@ -72,7 +72,7 @@ const _callExpressionReceiverDetectors = {
 };
 
 /**
- * Configuartion is like:
+ * Configuration is like:
  *  ```js
  *  rules: {
  *      "@echarts/ec/no-props-polyfill-uncertain": [

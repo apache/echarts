@@ -24,14 +24,14 @@ import * as zrUtil from 'zrender/src/core/util';
 import GlobalModel from '../../../model/Global';
 import SeriesModel from '../../../model/Series';
 import { ToolboxFeature, ToolboxFeatureOption } from '../featureManager';
-import { ColorString, ECUnitOption, SeriesOption, Payload, Dictionary } from '../../../util/types';
+import { ColorString, ECUnitOption, SeriesOption, Payload } from '../../../util/types';
 import ExtensionAPI from '../../../core/ExtensionAPI';
 import { addEventListener } from 'zrender/src/core/event';
 import Axis from '../../../coord/Axis';
 import Cartesian2D from '../../../coord/cartesian/Cartesian2D';
 import { warn } from '../../../util/log';
 import tokens from '../../../visual/tokens';
-import { getCartesianAxisHashKey } from '../../../coord/cartesian/cartesianAxisHelper';
+import { CartesianAxisHashKey, getCartesianAxisHashKey } from '../../../coord/cartesian/cartesianAxisHelper';
 
 /* global document */
 
@@ -68,7 +68,7 @@ interface SeriesGroup {
  *  2. others, like scatter, pie
  */
 function groupSeries(ecModel: GlobalModel) {
-    const seriesGroupByCategoryAxis: Dictionary<SeriesGroup> = {};
+    const seriesGroupByCategoryAxis: zrUtil.HashMap<SeriesGroup, CartesianAxisHashKey> = zrUtil.createHashMap();
     const otherSeries: SeriesModel[] = [];
     const meta: SeriesGroupMeta[] = [];
     ecModel.eachRawSeries(function (seriesModel) {
@@ -79,18 +79,18 @@ function groupSeries(ecModel: GlobalModel) {
             const baseAxis = (coordSys as Cartesian2D).getBaseAxis();
             if (baseAxis.type === 'category') {
                 const key = getCartesianAxisHashKey(baseAxis);
-                if (!seriesGroupByCategoryAxis[key]) {
-                    seriesGroupByCategoryAxis[key] = {
+                if (!seriesGroupByCategoryAxis.get(key)) {
+                    seriesGroupByCategoryAxis.set(key, {
                         categoryAxis: baseAxis,
                         valueAxis: coordSys.getOtherAxis(baseAxis),
                         series: []
-                    };
+                    });
                     meta.push({
                         axisDim: baseAxis.dim,
                         axisIndex: baseAxis.index
                     });
                 }
-                seriesGroupByCategoryAxis[key].series.push(seriesModel);
+                seriesGroupByCategoryAxis.get(key).series.push(seriesModel);
             }
             else {
                 otherSeries.push(seriesModel);
@@ -112,9 +112,9 @@ function groupSeries(ecModel: GlobalModel) {
  * Assemble content of series on cateogory axis
  * @inner
  */
-function assembleSeriesWithCategoryAxis(groups: Dictionary<SeriesGroup>): string {
+function assembleSeriesWithCategoryAxis(groups: zrUtil.HashMap<SeriesGroup, CartesianAxisHashKey>): string {
     const tables: string[] = [];
-    zrUtil.each(groups, function (group, key) {
+    groups.each(function (group) {
         const categoryAxis = group.categoryAxis;
         const valueAxis = group.valueAxis;
         const valueAxisDim = valueAxis.dim;
@@ -380,12 +380,16 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
         buttonContainer.style.cssText = 'position:absolute;bottom:5px;left:0;right:0';
 
         // eslint-disable-next-line max-len
-        let buttonStyle = 'float:right;margin-right:20px;border:none;cursor:pointer;padding:2px 5px;font-size:12px;border-radius:3px';
+        const buttonStyle = 'float:right;margin-right:20px;border:none;cursor:pointer;padding:2px 5px;font-size:12px;border-radius:3px';
         const closeButton = document.createElement('div');
         const refreshButton = document.createElement('div');
 
-        buttonStyle += ';background-color:' + model.get('buttonColor');
-        buttonStyle += ';color:' + model.get('buttonTextColor');
+        function setButtonStyleFromUser(buttonEl: HTMLElement): void {
+            // Use CSSOM API rather than `.cssText` to avoid declaration injection.
+            const buttonCSSStyle = buttonEl.style;
+            buttonCSSStyle.backgroundColor = model.get('buttonColor');
+            buttonCSSStyle.color = model.get('buttonTextColor');
+        }
 
         const self = this;
 
@@ -433,6 +437,8 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
         refreshButton.innerHTML = lang[2];
         refreshButton.style.cssText =
         closeButton.style.cssText = buttonStyle;
+        setButtonStyleFromUser(refreshButton);
+        setButtonStyleFromUser(closeButton);
 
         !model.get('readOnly') && buttonContainer.appendChild(refreshButton);
         buttonContainer.appendChild(closeButton);

@@ -254,9 +254,10 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
 
         let result = str;
         zrUtil.each(keyValues, function (value: string, key: string) {
-            result = result.replace(
+            result = zrUtil.stringReplace(
+                result,
                 new RegExp('\\{\\s*' + key + '\\s*\\}', 'g'),
-                () => value
+                value
             );
         });
         return result;

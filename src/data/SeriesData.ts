@@ -37,7 +37,7 @@ import {
     OrdinalNumber,
     OrdinalRawValue
 } from '../util/types';
-import {convertOptionIdName, isDataItemOption} from '../util/model';
+import {convertOptionIdName, convertOptionIdNameLoose, isDataItemOption} from '../util/model';
 import { setCommonECData } from '../util/innerStore';
 import type Graph from './Graph';
 import type Tree from './Tree';
@@ -92,15 +92,13 @@ type SeriesDimensionName = DimensionName;
 
 
 const TRANSFERABLE_PROPERTIES = [
-    'hasItemOption', '_nameList', '_idList', '_invertedIndicesMap',
+    'hasItemOption', '_nameList', '_idList', '_invIdxMap',
     '_dimSummary', 'userOutput',
     '_rawData', '_dimValueGetter',
     '_nameDimIdx', '_idDimIdx', '_nameRepeatCount'
 ];
+// NOTICE: These properties should be cloned: '_apExtt'
 
-const CLONE_PROPERTIES = [
-    '_approximateExtent'
-];
 
 export interface DefaultDataVisual {
     style: PathStyleProps
@@ -165,9 +163,17 @@ class SeriesData<
      */
     readonly dimensions: SeriesDimensionName[];
 
-    // Information of each data dimension, like data type.
-    private _dimInfos: Record<SeriesDimensionName, SeriesDimensionDefine>;
+    /**
+     * Information of each data dimension that used by this series, like data type, `ordinalMeta`, etc.
+     * @see DIMENSION_OMITTED
+     *
+     * TODO: Simplify the impl - remove `_dDefs` and use `SeriesDataSchema['dimensions']` instead.
+     */
+    private _dDefs: zrUtil.HashMap<SeriesDimensionDefine, SeriesDimensionName>;
 
+    /**
+     * @see DIMENSION_OMITTED
+     */
     private _dimOmitted = false;
     private _schema?: SeriesDataSchema;
     /**
@@ -199,7 +205,9 @@ class SeriesData<
 
     private _store: DataStore;
 
+    // Ensure that it contains only null | undefined | string.
     private _nameList: string[] = [];
+    // Ensure that it contains only null | undefined | string.
     private _idList: string[] = [];
 
     // Models of data option is stored sparse for optimizing memory cost
@@ -221,12 +229,14 @@ class SeriesData<
     // Graphic elements
     private _graphicEls: Element[] = [];
 
-    // key: dim, value: extent
-    private _approximateExtent: Record<SeriesDimensionName, [number, number]> = {};
+    // Approximate extent.
+    // key: dim, value: extent [number, number]
+    private _apExtt: zrUtil.HashMap<number[], SeriesDimensionName> = zrUtil.createHashMap();
 
     private _dimSummary: DimensionSummary;
 
-    private _invertedIndicesMap: Record<SeriesDimensionName, ArrayLike<number>>;
+    // Inverted indices map.
+    private _invIdxMap: zrUtil.HashMap<ArrayLike<number>, SeriesDimensionName>;
 
     private _calculationInfo: DataCalculationInfo<HostModel> = {} as DataCalculationInfo<HostModel>;
 
@@ -260,12 +270,11 @@ class SeriesData<
     CHANGABLE_METHODS = ['filterSelf', 'selectRange'] as const;
     DOWNSAMPLE_METHODS = ['downSample', 'minmaxDownSample', 'lttbDownSample'] as const;
 
-    /**
-     * @param dimensionsInput.dimensions
-     *        For example, ['someDimName', {name: 'someDimName', type: 'someDimType'}, ...].
-     *        Dimensions should be concrete names like x, y, z, lng, lat, angle, radius
-     */
     constructor(
+        /**
+         * NOTICE: `SeriesDimensionDefineLoose[]` input must has dimension name specified:
+         *  be string and not null/undefined, otherwise the behavior is undefined.
+         */
         dimensionsInput: SeriesDataSchema | SeriesDimensionDefineLoose[],
         hostModel: HostModel
     ) {
@@ -283,11 +292,9 @@ class SeriesData<
 
         dimensions = dimensions || ['x', 'y'];
 
-        const dimensionInfos: Dictionary<SeriesDimensionDefine> = {};
+        const dimensionInfos: SeriesData['_dDefs'] = zrUtil.createHashMap();
         const dimensionNames = [];
-        const invertedIndicesMap: Dictionary<number[]> = {};
-        let needsHasOwn = false;
-        const emptyObj = {};
+        const invertedIndicesMap: SeriesData['_invIdxMap'] = zrUtil.createHashMap();
 
         for (let i = 0; i < dimensions.length; i++) {
             // Use the original dimensions[i], where other flag props may exists.
@@ -309,13 +316,10 @@ class SeriesData<
 
             const otherDims = dimensionInfo.otherDims = dimensionInfo.otherDims || {};
             dimensionNames.push(dimensionName);
-            dimensionInfos[dimensionName] = dimensionInfo;
-            if ((emptyObj as any)[dimensionName] != null) {
-                needsHasOwn = true;
-            }
+            dimensionInfos.set(dimensionName, dimensionInfo);
 
             if (dimensionInfo.createInvertedIndices) {
-                invertedIndicesMap[dimensionName] = [];
+                invertedIndicesMap.set(dimensionName, []);
             }
 
             if (__DEV__) {
@@ -334,23 +338,21 @@ class SeriesData<
         }
 
         this.dimensions = dimensionNames;
-        this._dimInfos = dimensionInfos;
-        this._initGetDimensionInfo(needsHasOwn);
+        this._dDefs = dimensionInfos;
 
         this.hostModel = hostModel;
 
-        this._invertedIndicesMap = invertedIndicesMap;
+        this._invIdxMap = invertedIndicesMap;
 
         if (this._dimOmitted) {
             const dimIdxToName = this._dimIdxToName = zrUtil.createHashMap<DimensionName, DimensionIndex>();
             zrUtil.each(dimensionNames, dimName => {
-                dimIdxToName.set(dimensionInfos[dimName].storeDimIndex, dimName);
+                dimIdxToName.set(dimensionInfos.get(dimName).storeDimIndex, dimName);
             });
         }
     }
 
     /**
-     *
      * Get concrete dimension name by dimension name or dimension index.
      * If input a dimension name, do not validate whether the dimension name exits.
      *
@@ -404,7 +406,7 @@ class SeriesData<
             return -1;
         }
 
-        const dimInfo = this._getDimInfo(dim as DimensionName);
+        const dimInfo = this._dDefs.get(dim as DimensionName);
         return dimInfo
             ? dimInfo.storeDimIndex
             : this._dimOmitted
@@ -437,7 +439,7 @@ class SeriesData<
             || (
                 dim != null
                 && !isNaN(dim as any)
-                && !this._getDimInfo(dim)
+                && !this._dDefs.get(dim)
                 && (!this._dimOmitted || this._schema.getSourceDimensionIndex(dim) < 0)
             )
         ) {
@@ -463,20 +465,11 @@ class SeriesData<
      */
     getDimensionInfo(dim: SeriesDimensionLoose): SeriesDimensionDefine {
         // Do not clone, because there may be categories in dimInfo.
-        return this._getDimInfo(this.getDimension(dim));
+        return this._dDefs.get(this.getDimension(dim));
     }
 
-    /**
-     * If `dimName` if from outside of `SeriesData`,
-     * use this method other than visit `this._dimInfos` directly.
-     */
-    private _getDimInfo: (dimName: SeriesDimensionName) => SeriesDimensionDefine;
-
-    private _initGetDimensionInfo(needsHasOwn: boolean): void {
-        const dimensionInfos = this._dimInfos;
-        this._getDimInfo = needsHasOwn
-            ? dimName => (dimensionInfos.hasOwnProperty(dimName) ? dimensionInfos[dimName] : undefined)
-            : dimName => dimensionInfos[dimName];
+    private _getDimInfo(dimName: SeriesDimensionName): SeriesDimensionDefine {
+        return this._dDefs.get(dimName);
     }
 
     /**
@@ -491,6 +484,8 @@ class SeriesData<
      * @param idx A coordDim may map to more than one data dim.
      *        If not specified, return the first dim not extra.
      * @return concrete data dim. If not found, return null/undefined
+     *
+     * @see mapDimensionIndex
      */
     mapDimension(coordDim: SeriesDimensionName): SeriesDimensionName;
     mapDimension(coordDim: SeriesDimensionName, idx: number): SeriesDimensionName;
@@ -518,7 +513,7 @@ class SeriesData<
     /**
      * Initialize from data
      * @param data source or data or data store.
-     * @param nameList The name of a datum is used on data diff and
+     * @param rawNameList The name of a datum is used on data diff and
      *        default label/tooltip.
      *        A name can be specified in encode.itemName,
      *        or dataItem.name (only for series option data),
@@ -526,7 +521,7 @@ class SeriesData<
      */
     initData(
         data: Source | OptionSourceData | DataStore | DataProvider,
-        nameList?: string[],
+        rawNameList?: string[],
         dimValueGetter?: DimValueGetter
     ): void {
         let store: DataStore;
@@ -541,7 +536,7 @@ class SeriesData<
                 : data as DataProvider;
             store = new DataStore();
             const dimensionInfos: DataStoreDimensionDefine[] = map(dimensions, dimName => ({
-                type: this._dimInfos[dimName].type,
+                type: this._dDefs.get(dimName).type,
                 property: dimName
             }));
             store.initData(provider, dimensionInfos, dimValueGetter);
@@ -549,8 +544,12 @@ class SeriesData<
 
         this._store = store;
 
-        // Reset
-        this._nameList = (nameList || []).slice();
+        const nameList: SeriesData['_nameList'] = this._nameList = [];
+        if (rawNameList) {
+            for (let idx = 0; idx < rawNameList.length; idx++) {
+                nameList[idx] = convertOptionIdNameLoose(rawNameList[idx]);
+            }
+        }
         this._idList = [];
         this._nameRepeatCount = {};
 
@@ -593,7 +592,7 @@ class SeriesData<
         if (names) {
             for (let idx = start; idx < end; idx++) {
                 const sourceIdx = idx - start;
-                this._nameList[idx] = names[sourceIdx];
+                this._nameList[idx] = convertOptionIdNameLoose(names[sourceIdx]);
                 if (shouldMakeIdFromName) {
                     makeIdFromName(this, idx);
                 }
@@ -605,7 +604,7 @@ class SeriesData<
         const store = this._store;
         const dimensions = this.dimensions;
         for (let i = 0; i < dimensions.length; i++) {
-            const dimInfo = this._dimInfos[dimensions[i]];
+            const dimInfo = this._dDefs.get(dimensions[i]);
             if (dimInfo.ordinalMeta) {
                 store.collectOrdinalMeta(dimInfo.storeDimIndex, dimInfo.ordinalMeta);
             }
@@ -681,20 +680,21 @@ class SeriesData<
     getApproximateExtent(
         dim: SeriesDimensionLoose,
         filter: DataSanitizationFilter | NullUndefined
-    ): [number, number] {
-        return this._approximateExtent[dim] || this._store.getDataExtent(this._getStoreDimIndex(dim), filter);
+    ): number[] {
+        dim = this.getDimension(dim);
+        return this._apExtt.get(dim) || this._store.getDataExtent(this._getStoreDimIndex(dim), filter);
     }
 
     /**
-     * NOTICE: `_approximateExtent` does not support filter. Callers must ensure the input extent
+     * NOTICE: `_apExtt` does not support filter. Callers must ensure the input extent
      * to be handled by `scale.sanitizeExtent`.
      *
      * Calculate extent on a filtered data might be time consuming.
      * Approximate extent is only used for: calculate extent of filtered data outside.
      */
-    setApproximateExtent(extent: [number, number], dim: SeriesDimensionLoose): void {
+    setApproximateExtent(extent: number[], dim: SeriesDimensionLoose): void {
         dim = this.getDimension(dim);
-        this._approximateExtent[dim] = extent.slice() as [number, number];
+        this._apExtt.set(dim, extent.slice());
     }
 
     getCalculationInfo<CALC_INFO_KEY extends keyof DataCalculationInfo<HostModel>>(
@@ -750,6 +750,7 @@ class SeriesData<
     }
 
     /**
+     * @tutorial [SERIES_DATA_GET_ID]
      * @return Never null/undefined. `number` will be converted to string. Because:
      * In all cases having encountered at present, id is used in making diff comparison, which
      * are usually based on hash map. We can keep the rule that the internal id are always string
@@ -766,22 +767,46 @@ class SeriesData<
     /**
      * Get value. Return NaN if idx is out of range.
      *
-     * @notice Should better to use `data.getStore().get(dimIndex, dataIdx)` instead.
+     * If a dimension may not be used by coord sys and not be declared in `series.encode`, do not
+     * use this method. @see DIMENSION_OMITTED
+     *
+     * @deprecated Use the code below instead for better performance:
+     *  ```js
+     *  const dimIndex = data.getDimensionIndex(seriesDimensionName);
+     *  // or:
+     *  // const dimIndex = mapDimensionIndex(coordDimensionName);
+     *  const dataStore = data.getStore();
+     *  for (...) {
+     *      const val = dataStore.get(dimIndex, dataIdx);
+     *  }
+     *  ```
      */
     get(dim: SeriesDimensionName, idx: number): ParsedValue {
         const store = this._store;
-        const dimInfo = this._dimInfos[dim];
+        const dimInfo = this._dDefs.get(dim);
         if (dimInfo) {
             return store.get(dimInfo.storeDimIndex, idx);
         }
     }
 
     /**
-     * @notice Should better to use `data.getStore().getByRawIndex(dimIndex, dataIdx)` instead.
+     * If a dimension may not be used by coord sys and not be declared in `series.encode`, do not
+     * use this method. @see DIMENSION_OMITTED
+     *
+     * @deprecated Use the code below instead for better performance:
+     *  ```js
+     *  const dimIndex = data.getDimensionIndex(seriesDimensionName);
+     *  // or:
+     *  // const dimIndex = mapDimensionIndex(coordDimensionName);
+     *  const dataStore = data.getStore();
+     *  for (...) {
+     *      const val = dataStore.getByRawIndex(dimIndex, rawIdx);
+     *  }
+     *  ```
      */
     getByRawIndex(dim: SeriesDimensionName, rawIdx: number): ParsedValue {
         const store = this._store;
-        const dimInfo = this._dimInfos[dim];
+        const dimInfo = this._dDefs.get(dim);
         if (dimInfo) {
             return store.getByRawIndex(dimInfo.storeDimIndex, rawIdx);
         }
@@ -860,7 +885,7 @@ class SeriesData<
      * @return rawIndex
      */
     rawIndexOf(dim: SeriesDimensionName, value: OrdinalNumber): number {
-        const invertedIndices = dim && this._invertedIndicesMap[dim];
+        const invertedIndices = dim && this._invIdxMap.get(dim);
         if (__DEV__) {
             if (!invertedIndices) {
                 throw new Error('Do not supported yet');
@@ -946,20 +971,13 @@ class SeriesData<
     }
 
     /**
-     * Select data in range. (For optimization of filter)
-     * (Manually inline code, support 5 million data filtering in data zoom.)
+     * @see DataStore['selectRange']
      */
-    selectRange(range: Record<string, [number, number]>): SeriesData {
-        'use strict';
-
+    selectRange(range: zrUtil.HashMap<[number, number], SeriesDimensionName>): SeriesData {
         const innerRange: Record<number, [number, number]> = {};
-        const dims = zrUtil.keys(range);
-        const dimIndices: number[] = [];
-        zrUtil.each(dims, (dim) => {
-            const dimIdx = this._getStoreDimIndex(dim);
-            innerRange[dimIdx] = range[dim];
-            dimIndices.push(dimIdx);
-        });
+        range.each(function (rangeItem, dimName) {
+            innerRange[this._getStoreDimIndex(dimName)] = rangeItem;
+        }, this);
 
         this._store = this._store.selectRange(innerRange);
         return this;
@@ -1385,16 +1403,16 @@ class SeriesData<
     private static internalField = (function () {
 
         prepareInvertedIndex = function (data: SeriesData): void {
-            const invertedIndicesMap = data._invertedIndicesMap;
-            zrUtil.each(invertedIndicesMap, function (invertedIndices, dim) {
-                const dimInfo = data._dimInfos[dim];
+            const invertedIndicesMap = data._invIdxMap;
+            invertedIndicesMap.each(function (invertedIndices, dim) {
+                const dimInfo = data._dDefs.get(dim);
                 // Currently, only dimensions that has ordinalMeta can create inverted indices.
                 const ordinalMeta = dimInfo.ordinalMeta;
                 const store = data._store;
                 if (ordinalMeta) {
-                    invertedIndices = invertedIndicesMap[dim] = new CtorInt32Array(
+                    invertedIndices = invertedIndicesMap.set(dim, new CtorInt32Array(
                         ordinalMeta.categories.length
-                    );
+                    ));
                     // The default value of TypedArray is 0. To avoid miss
                     // mapping to 0, we should set it as INDEX_NOT_FOUND.
                     for (let i = 0; i < invertedIndices.length; i++) {
@@ -1415,7 +1433,7 @@ class SeriesData<
         };
 
         /**
-         * @see the comment of `List['getId']`.
+         * @see SERIES_DATA_GET_ID
          */
         getId = function (data: SeriesData, rawIndex: number): string {
             let id = data._idList[rawIndex];
@@ -1456,7 +1474,7 @@ class SeriesData<
             zrUtil.each(
                 TRANSFERABLE_PROPERTIES.concat(source.__wrappedMethods || []),
                 function (propName) {
-                    if (source.hasOwnProperty(propName)) {
+                    if (zrUtil.hasOwn(source, propName)) {
                         (target as any)[propName] = (source as any)[propName];
                     }
                 }
@@ -1464,9 +1482,8 @@ class SeriesData<
 
             target.__wrappedMethods = source.__wrappedMethods;
 
-            zrUtil.each(CLONE_PROPERTIES, function (propName) {
-                (target as any)[propName] = zrUtil.clone((source as any)[propName]);
-            });
+            // Clone props.
+            target._apExtt = zrUtil.createHashMap(source._apExtt);
 
             target._calculationInfo = zrUtil.extend({}, source._calculationInfo);
         };
@@ -1502,6 +1519,15 @@ class SeriesData<
 interface SeriesData {
     getLinkedData(dataType?: SeriesDataType): SeriesData;
     getLinkedDataAll(): { data: SeriesData, type?: SeriesDataType }[];
+}
+
+/**
+ * @see SeriesData['mapDimension']
+ */
+export function mapDimensionIndex(data: SeriesData, coordDim: SeriesDimensionName): DimensionIndex;
+export function mapDimensionIndex(data: SeriesData, coordDim: SeriesDimensionName, idx: number): DimensionIndex;
+export function mapDimensionIndex(data: SeriesData, coordDim: SeriesDimensionName, idx?: number): DimensionIndex {
+    return data.getDimensionIndex(data.mapDimension(coordDim, idx));
 }
 
 export default SeriesData;

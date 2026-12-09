@@ -18,7 +18,7 @@
 */
 
 
-import {curry, each, map, bind, merge, clone, defaults, assert} from 'zrender/src/core/util';
+import {curry, each, map, bind, merge, clone, defaults, assert, HashMap, createHashMap} from 'zrender/src/core/util';
 import Eventful from 'zrender/src/core/Eventful';
 import * as graphic from '../../util/graphic';
 import * as interactionMutex from './interactionMutex';
@@ -72,7 +72,9 @@ export interface BrushCoverConfig {
     panelId?: string;
 
     brushMode?: BrushMode;
-    // `brushStyle`, `transformable` is not mandatory, use DEFAULT_BRUSH_OPT by default.
+    // `brushStyle`, `transformable` is not mandatory. When the controller is enabled,
+    // `updateCovers` inherits from the current brush option first, and then falls back
+    // to `DEFAULT_BRUSH_OPT`.
     brushStyle?: Pick<PathStyleProps, BrushStyleKey>;
     transformable?: boolean;
     removeOnClick?: boolean;
@@ -211,9 +213,8 @@ class BrushController extends Eventful<{
 
     /**
      * @internal
-     * Key: panelId
      */
-    _panels: Dictionary<BrushPanelConfig>;
+    _panels: HashMap<BrushPanelConfig, BrushPanelConfig['panelId']>;
 
     /**
      * @internal
@@ -325,9 +326,9 @@ class BrushController extends Eventful<{
      */
     setPanels(panelOpts?: BrushPanelConfig[]): BrushController {
         if (panelOpts && panelOpts.length) {
-            const panels = this._panels = {} as Dictionary<BrushPanelConfig>;
+            const panels = this._panels = createHashMap();
             each(panelOpts, function (panelOpts) {
-                panels[panelOpts.panelId] = clone(panelOpts);
+                panels.set(panelOpts.panelId, clone(panelOpts));
             });
         }
         else {
@@ -381,8 +382,9 @@ class BrushController extends Eventful<{
             assert(this._mounted);
         }
 
+        const baseBrushOption = this._brushOption || DEFAULT_BRUSH_OPT;
         coverConfigList = map(coverConfigList, function (coverConfig) {
-            return merge(clone(DEFAULT_BRUSH_OPT), coverConfig, true);
+            return merge(clone(baseBrushOption), coverConfig, true);
         }) as BrushCoverConfig[];
 
         const tmpIdPrefix = '\0-brush-index-';
@@ -514,7 +516,7 @@ function getPanelByPoint(
     }
     let panel;
     const transform = controller._transform;
-    each(panels, function (pn) {
+    panels.each(function (pn) {
         pn.isTargetByCursor(e, localCursorPoint, transform) && (panel = pn);
     });
     return panel;
@@ -529,7 +531,7 @@ function getPanelByCover(controller: BrushController, cover: BrushCover): BrushP
     const panelId = cover.__brushOption.panelId;
     // User may give cover without coord sys info,
     // which is then treated as global panel.
-    return panelId != null ? panels[panelId] : BRUSH_PANEL_GLOBAL;
+    return panelId != null ? panels.get(panelId) : BRUSH_PANEL_GLOBAL;
 }
 
 function clearCovers(controller: BrushController): boolean {

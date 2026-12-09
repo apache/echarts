@@ -58,7 +58,7 @@ export interface ISymbolDraw {
     eachRendered(cb: (el: Element) => boolean | void): void;
 
     /**
-     * It is typicall called on `ChartView['remove']` or `ChartView['dispose']`.
+     * It is typically called on `ChartView['remove']` or `ChartView['dispose']`.
      */
     remove(enableAnimation?: boolean): void;
 }
@@ -139,7 +139,7 @@ export interface ILineDraw {
     eachRendered(cb: (el: Element) => boolean | void): void;
 
     /**
-     * It is typicall called on `ChartView['remove']` or `ChartView['dispose']`.
+     * It is typically called on `ChartView['remove']` or `ChartView['dispose']`.
      */
     remove(): void
 }

@@ -38,7 +38,6 @@ import {
     LineStyleOption,
     SymbolOptionMixin,
     BoxLayoutOptionMixin,
-    Dictionary,
     SeriesLineLabelOption,
     StatesOptionMixin,
     GraphEdgeItemObject,
@@ -245,8 +244,9 @@ class GraphSeriesModel extends SeriesModel<GraphSeriesOption> implements RoamHos
 
     /**
      * Preserved points during layouting
+     * For backward compatibility, id 1 and '1' are treated as identical.
      */
-    preservedPoints?: Dictionary<VectorArray>;
+    preservedPoints?: zrUtil.HashMap<VectorArray, string>;
 
     forceLayout?: ForceLayoutInstance;
 

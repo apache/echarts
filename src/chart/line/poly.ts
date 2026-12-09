@@ -169,7 +169,7 @@ function drawSegment(
                         nextCpy0 = mathMin(nextCpy0, mathMax(nextY, y));
                         nextCpx0 = mathMax(nextCpx0, mathMin(nextX, x));
                         nextCpy0 = mathMax(nextCpy0, mathMin(nextY, y));
-                        // Reclaculate cp1 based on the adjusted cp0 of next seg.
+                        // Recalculate cp1 based on the adjusted cp0 of next seg.
                         vx = nextCpx0 - x;
                         vy = nextCpy0 - y;
 

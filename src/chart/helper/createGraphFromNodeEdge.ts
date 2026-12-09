@@ -76,7 +76,7 @@ export default function createGraphFromNodeEdge(
         const coordSysCtor = CoordinateSystem.get(coordSys);
         const coordDimensions = coordSysCtor
             ? (coordSysCtor.dimensions || []) : [];
-        // FIXME: Some geo do not need `value` dimenson, whereas `calendar` needs
+        // FIXME: Some geo do not need `value` dimension, whereas `calendar` needs
         // `value` dimension, but graph need `value` dimension. It's better to
         // uniform this behavior.
         if (zrUtil.indexOf(coordDimensions, 'value') < 0) {

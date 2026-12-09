@@ -44,7 +44,8 @@ function graphForceLayout(ecModel: GlobalModel) {
             return;
         }
         if (graphSeries.get('layout') === 'force') {
-            const preservedPoints = graphSeries.preservedPoints || {};
+            const preservedPoints: GraphSeriesModel['preservedPoints'] =
+                graphSeries.preservedPoints || zrUtil.createHashMap();
             const graph = graphSeries.getGraph();
             const nodeData = graph.data;
             const edgeData = graph.edgeData;
@@ -53,7 +54,7 @@ function graphForceLayout(ecModel: GlobalModel) {
             if (graphSeries.preservedPoints) {
                 nodeData.each(function (idx) {
                     const id = nodeData.getId(idx);
-                    nodeData.setItemLayout(idx, preservedPoints[id] || [NaN, NaN]);
+                    nodeData.setItemLayout(idx, preservedPoints.get(id) || [NaN, NaN]);
                 });
             }
             else if (!initLayout || initLayout === 'none') {
@@ -133,7 +134,7 @@ function graphForceLayout(ecModel: GlobalModel) {
                     if (!nodes[i].fixed) {
                         graph.getNodeByIndex(i).setLayout(nodes[i].p);
                     }
-                    preservedPoints[nodeData.getId(i)] = nodes[i].p;
+                    preservedPoints.set(nodeData.getId(i), nodes[i].p);
                 }
                 for (let i = 0, l = edges.length; i < l; i++) {
                     const e = edges[i];

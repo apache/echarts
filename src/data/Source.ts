@@ -19,7 +19,7 @@
 
 import {
     isTypedArray, HashMap, clone, createHashMap, isArray, isObject, isArrayLike,
-    hasOwn, assert, each, map, isNumber, isString, keys
+    hasOwn, assert, each, map, isNumber, isString
 } from 'zrender/src/core/util';
 import {
     SourceFormat, SeriesLayoutBy, DimensionDefinition,
@@ -116,6 +116,9 @@ class SourceImpl {
      * (2) detected from option data. See `determineSourceDimensions`.
      * If can not be detected (e.g., there is only pure data `[[11, 33], ...]`
      * `dimensionsDefine` will be null/undefined.
+     *
+     * `dimensionsDefine[i].name` may be still null/undefined, but otherwise
+     * it should have been converted to a string.
      */
     readonly dimensionsDefine: DimensionDefinition[];
 
@@ -175,10 +178,8 @@ class SourceImpl {
         if (dimensionsDefine) {
             for (let i = 0; i < dimensionsDefine.length; i++) {
                 const dim = dimensionsDefine[i];
-                if (dim.type == null) {
-                    if (guessOrdinal(this, i) === BE_ORDINAL.Must) {
-                        dim.type = 'ordinal';
-                    }
+                if (dim.type == null && guessOrdinal(this, i) === BE_ORDINAL.Must) {
+                    dim.type = 'ordinal';
                 }
             }
         }
@@ -358,6 +359,10 @@ function determineSourceDimensions(
         if (!dimensionsDefine && startIndex === 1) {
             dimensionsDefine = [];
             arrayRowsTravelFirst(function (val, index) {
+                // PENDING: This historically established behavior, converting null/undefined to '', is
+                // inconsistent with `normalizeDimensionsOption`, where null/undefined are retained.
+                // And '' name may cause duplicate dimension name.
+                // @see DIMENSION_NAME_NORMALIZATION .
                 dimensionsDefine[index] = (val != null ? val + '' : '') as DimensionName;
             }, seriesLayoutBy, dataArrayRows, Infinity);
         }
@@ -401,12 +406,23 @@ function determineSourceDimensions(
 }
 
 function objectRowsCollectDimensions(data: OptionSourceDataObjectRows): DimensionDefinitionLoose[] {
-    let firstIndex = 0;
-    let obj;
-    while (firstIndex < data.length && !(obj = data[firstIndex++])) {} // jshint ignore: line
-    if (obj) {
-        return keys(obj);
+    const dimensionNameMap = createHashMap<true, DimensionName>();
+    const dimensionsDefine: DimensionDefinitionLoose[] = [];
+
+    for (let i = 0; i < data.length; i++) {
+        const obj = data[i];
+        if (!obj) {
+            continue;
+        }
+        for (const name in obj) {
+            if (hasOwn(obj, name) && !dimensionNameMap.get(name)) {
+                dimensionNameMap.set(name, true);
+                dimensionsDefine.push(name);
+            }
+        }
     }
+
+    return dimensionsDefine.length ? dimensionsDefine : void 0;
 }
 
 // Consider dimensions defined like ['A', 'price', 'B', 'price', 'C', 'price'],
@@ -418,7 +434,7 @@ function normalizeDimensionsOption(dimensionsDefine: DimensionDefinitionLoose[])
         return;
     }
     const nameMap = createHashMap<{ count: number }, string>();
-    return map(dimensionsDefine, function (rawItem, index) {
+    return map(dimensionsDefine, function (rawItem) {
         rawItem = isObject(rawItem) ? rawItem : { name: rawItem };
         // Other fields will be discarded.
         const item: DimensionDefinition = {

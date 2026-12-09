@@ -20,9 +20,8 @@
 
 import GlobalModel from '../../model/Global';
 import { buildAllMapSeriesGroups, getMainMapSeries, mapSeriesGroupHasOwnGeo, SERIES_TYPE_MAP } from './MapSeries';
-import { Dictionary } from '../../util/types';
 import { createSimpleOverallStageHandler } from '../../util/model';
-import { each } from 'zrender/src/core/util';
+import { createHashMap, each, HashMap } from 'zrender/src/core/util';
 
 
 export const mapSymbolLayoutStageHandler = createSimpleOverallStageHandler(SERIES_TYPE_MAP, mapSymbolLayout);
@@ -35,7 +34,7 @@ function mapSymbolLayout(ecModel: GlobalModel) {
             return;
         }
 
-        const mapSymbolOffsets = {} as Dictionary<number>;
+        const mapSymbolOffsets: HashMap<number, string> = createHashMap();
 
         each(mapSeriesGroup.f, function (subMapSeries) {
             const geo = subMapSeries.coordinateSystem;
@@ -53,11 +52,11 @@ function mapSymbolLayout(ecModel: GlobalModel) {
                         return;
                     }
 
-                    const offset = mapSymbolOffsets[name] || 0;
+                    const offset = mapSymbolOffsets.get(name) || 0;
 
                     const point = geo.dataToPoint(region.getCenter());
 
-                    mapSymbolOffsets[name] = offset + 1;
+                    mapSymbolOffsets.set(name, offset + 1);
 
                     data.setItemLayout(idx, {
                         point: point,
@@ -72,7 +71,7 @@ function mapSymbolLayout(ecModel: GlobalModel) {
         data.each(function (idx) {
             const name = data.getName(idx);
             const layout = data.getItemLayout(idx) || {};
-            layout.showLabel = !mapSymbolOffsets[name];
+            layout.showLabel = !mapSymbolOffsets.get(name);
             data.setItemLayout(idx, layout);
         });
 

@@ -142,6 +142,7 @@ import {
 import { resetCachePerECFullUpdate, resetCachePerECPrepare } from '../util/cycleCache';
 import globalDefault from '../model/globalDefault';
 import { decalVisualStageHandler } from '../visual/decal';
+import { getDevicePixelRatio } from 'zrender/src/config';
 
 declare let global: any;
 
@@ -312,6 +313,7 @@ export interface SetOptionOpts {
 export interface ResizeOpts {
     width?: number | 'auto', // Can be 'auto' (the same as null/undefined)
     height?: number | 'auto', // Can be 'auto' (the same as null/undefined)
+    devicePixelRatio?: number,
     animation?: AnimationOption
     silent?: boolean // by default false.
 };
@@ -903,9 +905,7 @@ class ECharts extends Eventful<ECEventDefinition> {
     }
 
     getDevicePixelRatio(): number {
-        return (this._zr.painter as CanvasPainter).dpr
-            /* eslint-disable-next-line */
-            || (env.hasGlobalWindow && window.devicePixelRatio) || 1;
+        return (this._zr.painter as CanvasPainter).dpr || getDevicePixelRatio();
     }
 
     /**

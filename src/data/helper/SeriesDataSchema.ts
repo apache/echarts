@@ -38,19 +38,17 @@ const dimTypeShort = {
 /**
  * Represents the dimension requirement of a series.
  *
- * NOTICE:
- * When there are too many dimensions in dataset and many series, only the used dimensions
- * (i.e., used by coord sys and declared in `series.encode`) are add to `dimensionDefineList`.
- * But users may query data by other unused dimension names.
- * In this case, users can only query data if and only if they have defined dimension names
- * via ec option, so we provide `getDimensionIndexFromSource`, which only query them from
- * `source` dimensions.
+ * @tutorial [DIMENSION_OMITTED]
+ *  For performence consideration, `SeriesData` does not necessarily prepare `SeriesDimensionDefine` for all
+ *  dimensions. When there are too many dimensions in dataset, or after dataStack adding computed dimensions,
+ *  `SeriesDataSchema['dimensions']` (and consequently `SeriesData['_dDefs']`) only constains the dimensions
+ *  that are acutually used (i.e., those used by coord sys and declared in `series.encode`). Other dimensions
+ *  can be queried via `getSourceDimensionIndex`. `_dimOmitted` is `true` if and only if in this case.
  */
 export class SeriesDataSchema {
 
     /**
-     * When there are too many dimensions, `dimensionDefineList` might only contain
-     * used dimensions.
+     * @see DIMENSION_OMITTED
      *
      * CAUTION:
      * Should have been sorted by `storeDimIndex` asc.
@@ -124,7 +122,6 @@ export class SeriesDataSchema {
     } {
         const dimCount = this._fullDimCount;
         const willRetrieveDataByName = shouldRetrieveDataByName(this.source);
-        const makeHashStrict = !shouldOmitUnusedDimensions(dimCount);
 
         // If source don't have dimensions or series don't omit unsed dimensions.
         // Generate from seriesDimList directly
@@ -167,12 +164,8 @@ export class SeriesDataSchema {
                 // So we do not add property to hash to make sure they can share this store.
                 && (!seriesDimDef || !seriesDimDef.isCalculationCoord)
             ) {
-                dimHash += (makeHashStrict
-                    // Use escape character '`' in case that property name contains '$'.
-                    ? property.replace(/\`/g, '`1').replace(/\$/g, '`2')
-                    // For better performance, when there are large dimensions, tolerant this defects that hardly meet.
-                    : property
-                );
+                // Use escape character '`' in case that property name contains '$'.
+                dimHash += property.replace(/\`/g, '`1').replace(/\$/g, '`2');
             }
             dimHash += '$';
             dimHash += dimTypeShort[type] || 'f';
