@@ -237,6 +237,16 @@ describe('util/number', function () {
     });
 
     describe('parseDate', function () {
+        it.each([
+            '0079-08-24T12:30:00',
+            '0000-02-29T12:30:00',
+            '0099-12-31T23:30:00Z',
+            '0001-01-01T00:30:00+01:00',
+            '0099-12-31T23:30:00-01:00'
+        ])('preserves the year in %s', function (input) {
+            expect(parseDate(input).toISOString()).toEqual(new Date(input).toISOString());
+        });
+
         it('parseDate', function () {
 
             // Invalid Date
