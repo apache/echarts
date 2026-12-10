@@ -38,6 +38,7 @@ import View, {
     getOwnRoamViewCoordSys,
     VIEW_COORD_SYS_TRANS_OVERALL,
     viewCoordSysCopyOverallMatrix,
+    viewCoordSysCopyTrans,
 } from '../../coord/View';
 import Symbol from '../helper/Symbol';
 import SeriesData from '../../data/SeriesData';
@@ -51,6 +52,12 @@ import ECLinePath from '../helper/LinePath';
 import { NullUndefined, RoamHostView, RoamPayload } from '../../util/types';
 import { getThumbnailBridge, ThumbnailBridge } from '../../component/helper/thumbnailBridge';
 import { ListForSymbolDraw } from '../helper/baseDraw';
+
+const mathAbs = Math.abs;
+
+function isNumberNearlyEqual(a: number, b: number): boolean {
+    return mathAbs(a - b) <= 1e-6 * Math.max(mathAbs(a), mathAbs(b));
+}
 
 
 class GraphView extends ChartView implements RoamHostView {
@@ -76,6 +83,23 @@ class GraphView extends ChartView implements RoamHostView {
     private _mainGroup: graphic.Group;
 
     private _active: boolean;
+
+    /**
+     * The scale that is currently set on node elements to compensate the scale of `_mainGroup`.
+     * @see calcCompensationScaleToPreserveNodeSize
+     */
+    private _nodeScale: number;
+
+    /**
+     * Only exists while the transform of `_mainGroup` is being animated (e.g., `center` or `zoom` is
+     * changed via `setOption`). `from` and `to` are the node scale relative to the canvas (i.e.,
+     * `_mainGroup.scaleX * _nodeScale`) before and after the animation.
+     */
+    private _nodeScaleAnim: {
+        from: number;
+        to: number;
+        percent: number;
+    } | NullUndefined;
 
     init(ecModel: GlobalModel, api: ExtensionAPI) {
         const symbolDraw = new SymbolDraw();
@@ -112,12 +136,40 @@ class GraphView extends ChartView implements RoamHostView {
 
         const symbolDraw = this._symbolDraw;
         const lineDraw = this._lineDraw;
+        this._nodeScaleAnim = null;
         if (ownCoordSys) {
+            const animatableModel = this._firstRender ? null : seriesModel;
+            let during: ((percent: number) => void) | NullUndefined;
+            if (animatableModel) {
+                // The node scale compensates the scale of `mainGroup`. If the latter is animated, the
+                // compensation should follow it per frame. Otherwise, nodes and labels jump to the final
+                // size at the beginning of the animation (see #21894).
+                const groupScaleFrom = mainGroup.scaleX;
+                const groupScaleTo = viewCoordSysCopyTrans(null, ownCoordSys, VIEW_COORD_SYS_TRANS_OVERALL).scaleX;
+                const from = groupScaleFrom * this._nodeScale;
+                const to = getNodeGlobalScale(seriesModel) * groupScaleTo;
+                if (isFinite(from) && (
+                    // Even if the node size relative to the canvas does not change (e.g.,
+                    // `nodeScaleRatio` is near 0), the compensation must follow the group scale.
+                    !isNumberNearlyEqual(groupScaleFrom, groupScaleTo)
+                    || !isNumberNearlyEqual(from, to)
+                )) {
+                    const nodeScaleAnim = this._nodeScaleAnim = {from, to, percent: 0};
+                    during = (percent) => {
+                        // Ignore if outdated, e.g., interrupted by roaming or another `setOption`.
+                        if (this._nodeScaleAnim === nodeScaleAnim) {
+                            nodeScaleAnim.percent = percent;
+                            this._updateNodeAndLinkScale();
+                        }
+                    };
+                }
+            }
             applyViewCoordSysTransToElement(
                 mainGroup,
                 VIEW_COORD_SYS_TRANS_OVERALL,
                 ownCoordSys,
-                this._firstRender ? null : seriesModel,
+                animatableModel,
+                during
             );
         }
         // Fix edge contact point with node
@@ -280,6 +332,8 @@ class GraphView extends ChartView implements RoamHostView {
             return;
         }
 
+        // The animation of `_mainGroup`, if any, has been stopped.
+        this._nodeScaleAnim = null;
         applyViewCoordSysTransToElement(
             this._mainGroup,
             VIEW_COORD_SYS_TRANS_OVERALL,
@@ -301,7 +355,19 @@ class GraphView extends ChartView implements RoamHostView {
         const seriesModel = this._model;
         const data = seriesModel.getData();
 
-        const nodeScale = getNodeGlobalScale(seriesModel);
+        let nodeScale = getNodeGlobalScale(seriesModel);
+        const nodeScaleAnim = this._nodeScaleAnim;
+        if (nodeScaleAnim) {
+            // `_mainGroup.scaleX` is the current (animated) value. Interpolate the node scale relative
+            // to the canvas using the same (eased) percent as the transform animation.
+            const groupScale = this._mainGroup.scaleX;
+            if (groupScale) {
+                nodeScale = (
+                    nodeScaleAnim.from + (nodeScaleAnim.to - nodeScaleAnim.from) * nodeScaleAnim.percent
+                ) / groupScale;
+            }
+        }
+        this._nodeScale = nodeScale;
 
         data.eachItemGraphicEl(function (el: Symbol, idx) {
             el && el.setSymbolScale(nodeScale);
@@ -321,6 +387,7 @@ class GraphView extends ChartView implements RoamHostView {
 
     remove() {
         this._active = false;
+        this._nodeScaleAnim = null;
         clearTimeout(this._layoutTimeout);
         this._layouting = false;
         this._layoutTimeout = null;
