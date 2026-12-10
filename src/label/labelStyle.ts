@@ -699,6 +699,7 @@ export function getFont(
 }
 
 export const labelInner = makeInner<{
+    dragged?: boolean
     /**
      * Previous target value stored used for label.
      * It's mainly for text animation
