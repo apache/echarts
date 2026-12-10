@@ -62,4 +62,44 @@ describe('bar', function () {
         }
     });
 
+    it('should redraw polar bars as sectors when the category axis moves from radius to angle with roundCap', function () {
+        const chart = createChart({width: 400, height: 300});
+
+        try {
+            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+            const totals = [3.2, 2.1, 4.0, 2.8, 3.6];
+            const makeOption = function (layout: 'rings' | 'rays') {
+                const dayAxis = { type: 'category', data: days };
+                const valueAxis = { type: 'value', max: 5 };
+                return {
+                    animation: false,
+                    polar: { radius: [20, '80%'] },
+                    angleAxis: layout === 'rays' ? dayAxis : valueAxis,
+                    radiusAxis: layout === 'rays' ? valueAxis : dayAxis,
+                    series: [{ type: 'bar', coordinateSystem: 'polar', roundCap: true, data: totals }]
+                };
+            };
+            const getTypes = function () {
+                const data = (chart as any).getModel().getSeriesByIndex(0).getData();
+                const types: string[] = [];
+                data.each(function (idx: number) {
+                    types.push(data.getItemGraphicEl(idx).type);
+                });
+                return types;
+            };
+
+            chart.setOption(makeOption('rings') as any);
+            expect(getTypes()).toEqual(days.map(() => 'sausage'));
+
+            chart.setOption(makeOption('rays') as any);
+            expect(getTypes()).toEqual(days.map(() => 'sector'));
+
+            chart.setOption(makeOption('rings') as any);
+            expect(getTypes()).toEqual(days.map(() => 'sausage'));
+        }
+        finally {
+            chart.dispose();
+        }
+    });
+
 });
