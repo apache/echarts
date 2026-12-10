@@ -17,13 +17,14 @@
 * under the License.
 */
 
-import {createHashMap, each} from 'zrender/src/core/util';
+import {createHashMap, each, find} from 'zrender/src/core/util';
 import GlobalModel from '../model/Global';
 import SeriesModel from '../model/Series';
 import { SeriesOption, SeriesStackOptionMixin } from '../util/types';
 import SeriesData, { DataCalculationInfo } from '../data/SeriesData';
 import { addSafe } from '../util/number';
 import { createSimpleOverallStageHandler2 } from '../util/model';
+import type BarSeriesModel from '../chart/bar/BarSeries';
 
 type StackInfo = Pick<
     DataCalculationInfo<SeriesOption & SeriesStackOptionMixin>,
@@ -103,11 +104,21 @@ function dataStack(ecModel: GlobalModel) {
 }
 
 function calculateStack(stackInfoList: StackInfo[]) {
+    const hasBarMinHeight = find(stackInfoList, ({ seriesModel }) =>
+        seriesModel.subType === 'bar' && (seriesModel as BarSeriesModel).get('barMinHeight') > 0
+    );
     each(stackInfoList, function (targetStackInfo, idxInStack) {
         const resultVal: number[] = [];
         const resultNaN = [NaN, NaN];
         const dims: [string, string] = [targetStackInfo.stackResultDimension, targetStackInfo.stackedOverDimension];
         const targetData = targetStackInfo.data;
+        const barStackLayout: DataCalculationInfo<SeriesModel>['barStackLayout'] =
+            hasBarMinHeight && targetStackInfo.seriesModel.subType === 'bar'
+                ? { order: idxInStack, predecessors: [] }
+                : undefined;
+        if (barStackLayout || targetData.getCalculationInfo('barStackLayout')) {
+            targetData.setCalculationInfo('barStackLayout', barStackLayout);
+        }
         const isStackedByIndex = targetStackInfo.isStackedByIndex;
         const stackStrategy = targetStackInfo.seriesModel.get('stackStrategy') || 'samesign';
 
@@ -165,6 +176,12 @@ function calculateStack(stackInfoList: StackInfo[]) {
                         // cause axis min/max to be filtered incorrectly.
                         sum = addSafe(sum, val);
                         stackedOver = val;
+                        if (barStackLayout && stackInfo.seriesModel.subType === 'bar') {
+                            barStackLayout.predecessors[targetData.getRawIndex(dataIndex)] = {
+                                series: stackInfo.seriesModel,
+                                rawIndex: stackedDataRawIndex
+                            };
+                        }
                         break;
                     }
                 }
