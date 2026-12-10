@@ -398,7 +398,12 @@ export function createProgressiveLayout(seriesType: string): StageHandler {
             const drawBackground = (seriesModel as BarSeriesModel).get('showBackground', true);
             const valueDim = data.mapDimension(valueAxis.dim);
             const stackResultDim = data.getCalculationInfo('stackResultDimension');
-            const stacked = isDimensionStacked(data, valueDim) && !!data.getCalculationInfo('stackedOnSeries');
+            const stackedOnSeries = data.getCalculationInfo('stackedOnSeries') as BaseBarSeriesModel;
+            const stacked = isDimensionStacked(data, valueDim) && !!stackedOnSeries;
+            const stackedByDimension = data.getCalculationInfo('stackedByDimension') as string;
+            const stackedOnData = stackedOnSeries && stackedOnSeries.getData();
+            const stackedOnByDimension = stackedOnData
+                && stackedOnData.getCalculationInfo('stackedByDimension') as string;
             const isValueAxisH = valueAxis.isHorizontal();
 
             const valueAxisStart = valueAxis.toGlobalCoord(valueAxis.dataToCoord(getStartValue(valueAxis)));
@@ -431,6 +436,19 @@ export function createProgressiveLayout(seriesType: string): StageHandler {
                         const baseValue = store.get(baseDimIdx, dataIndex) as number;
                         let baseCoord = valueAxisStart;
                         let stackStartValue;
+                        let stackStartCoord = NaN;
+
+                        let stackedOnDataIndex = dataIndex;
+                        if (stackedByDimension && stackedOnData && stackedOnByDimension) {
+                            const stackByValue = data.get(stackedByDimension, dataIndex) as number;
+                            const stackedOnRawIndex = stackedOnData.rawIndexOf(stackedOnByDimension, stackByValue);
+                            stackedOnDataIndex = stackedOnRawIndex >= 0
+                                ? stackedOnData.indexOfRawIndex(stackedOnRawIndex)
+                                : -1;
+                        }
+                        const stackedOnLayout = stackedOnDataIndex >= 0 && stackedOnData
+                            ? stackedOnData.getItemLayout(stackedOnDataIndex)
+                            : null;
 
                         // Because of the barMinHeight, we can not use the value in
                         // stackResultDimension directly.
@@ -446,16 +464,19 @@ export function createProgressiveLayout(seriesType: string): StageHandler {
                         if (isValueAxisH) {
                             const coord = cartesian.dataToPoint([value, baseValue]);
                             if (stacked) {
-                                const stackStartCoord = cartesian.dataToPoint([stackStartValue, baseValue])[0];
+                                stackStartCoord = cartesian.dataToPoint([stackStartValue, baseValue])[0];
                                 // On a log axis, a `stackStartValue` that is out of the log domain
                                 // (e.g., 0, resulting from stacking over a null value) maps to a
                                 // non-finite coordinate. Draw the bar from the axis start in that
                                 // case, as if it were the first bar in the stack.
                                 baseCoord = isFinite(stackStartCoord) ? stackStartCoord : valueAxisStart;
+                                if (stackedOnLayout && isFinite(stackStartCoord)) {
+                                    baseCoord = stackedOnLayout.x + stackedOnLayout.width;
+                                }
                             }
                             x = baseCoord;
                             y = coord[1] + columnOffset;
-                            width = coord[0] - baseCoord;
+                            width = coord[0] - (isFinite(stackStartCoord) ? stackStartCoord : baseCoord);
                             height = columnWidth;
 
                             if (mathAbs(width) < barMinHeight) {
@@ -465,14 +486,17 @@ export function createProgressiveLayout(seriesType: string): StageHandler {
                         else {
                             const coord = cartesian.dataToPoint([baseValue, value]);
                             if (stacked) {
-                                const stackStartCoord = cartesian.dataToPoint([baseValue, stackStartValue])[1];
+                                stackStartCoord = cartesian.dataToPoint([baseValue, stackStartValue])[1];
                                 // See the comment in the horizontal case above.
                                 baseCoord = isFinite(stackStartCoord) ? stackStartCoord : valueAxisStart;
+                                if (stackedOnLayout && isFinite(stackStartCoord)) {
+                                    baseCoord = stackedOnLayout.y + stackedOnLayout.height;
+                                }
                             }
                             x = coord[0] + columnOffset;
                             y = baseCoord;
                             width = columnWidth;
-                            height = coord[1] - baseCoord;
+                            height = coord[1] - (isFinite(stackStartCoord) ? stackStartCoord : baseCoord);
 
                             if (mathAbs(height) < barMinHeight) {
                                 // Include zero to has a positive bar

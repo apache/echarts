@@ -17,10 +17,48 @@
 * under the License.
 */
 
-import { createChart } from '../../core/utHelper';
+import { createChart, getECModel } from '../../core/utHelper';
+import SeriesModel from '@/src/model/Series';
+import CartesianAxisModel from '@/src/coord/cartesian/AxisModel';
 
 
 describe('bar', function () {
+
+    it('should account for barMinHeight when laying out stacked bars', function () {
+        const chart = createChart({width: 400, height: 300});
+
+        try {
+            chart.setOption({
+                animation: false,
+                xAxis: {type: 'category', data: ['A']},
+                yAxis: {type: 'value', min: 0, max: 10},
+                series: [{
+                    type: 'bar', stack: 'total', barMinHeight: 20, data: [0.1]
+                }, {
+                    type: 'bar', stack: 'total', barMinHeight: 20, data: [0.2]
+                }, {
+                    type: 'bar', stack: 'total', data: [3]
+                }]
+            });
+
+            const getItemLayout = (seriesIndex: number) => {
+                const series = getECModel(chart).getSeriesByIndex(seriesIndex) as SeriesModel;
+                return series.getData().getItemLayout(0);
+            };
+            const first = getItemLayout(0);
+            const second = getItemLayout(1);
+            const third = getItemLayout(2);
+
+            expect(second.y).toBeCloseTo(first.y + first.height);
+            expect(third.y).toBeCloseTo(second.y + second.height);
+            const yAxis = getECModel(chart).getComponent('yAxis') as CartesianAxisModel;
+            const expectedThirdHeight = yAxis.axis.dataToCoord(0) - yAxis.axis.dataToCoord(3);
+            expect(Math.abs(third.height)).toBeCloseTo(Math.abs(expectedThirdHeight));
+        }
+        finally {
+            chart.dispose();
+        }
+    });
 
     it('should respect encoded object-row dimensions missing from earlier rows', function () {
         const chart = createChart({width: 400, height: 300});
