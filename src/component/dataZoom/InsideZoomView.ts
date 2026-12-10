@@ -135,7 +135,7 @@ const getRangeHandlers: {
         );
 
         return directionInfo.signal
-            * (range[1] - range[0])
+            * getPanSpan(range, axisModel)
             * directionInfo.pixel / directionInfo.pixelLength;
     }),
 
@@ -150,6 +150,21 @@ const getRangeHandlers: {
 };
 
 export type DataZoomGetRangeHandlers = typeof getRangeHandlers;
+
+/**
+ * With one category shown, `startValue === endValue` makes the percent span 0,
+ * so use one category step as the minimum span to keep panning possible.
+ */
+function getPanSpan(range: number[], axisModel: AxisBaseModel): number {
+    const span = range[1] - range[0];
+    if (axisModel.axis.type === 'category') {
+        const count = axisModel.getCategories().length;
+        if (count > 1) {
+            return Math.max(span, 100 / (count - 1));
+        }
+    }
+    return span;
+}
 
 function makeMover(
     getPercentDelta: (
