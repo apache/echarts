@@ -117,7 +117,7 @@ export default {
       series: {
         single: {
           prefix: '',
-          withName: ' med typnamn {name}.',
+          withName: ' med typ {seriesType} och namn {seriesName}.',
           withoutName: ' med typ {seriesType}.',
         },
         multiple: {
