@@ -376,6 +376,51 @@ export function createCrossSeriesLayoutHandler(seriesType: BaseBarSeriesSubType)
 };
 
 
+// Normal-mode item layouts are complete here, even when stackOrder is seriesDesc.
+export function createBarStackLayoutHandler(seriesType: string): StageHandler {
+    return {
+        seriesType,
+        overallReset(ecModel) {
+            const stacks: Array<{ series: BarSeriesModel; order: number }> = [];
+            ecModel.eachSeriesByType(seriesType, (series: BarSeriesModel) => {
+                const layout = series.getData().getCalculationInfo('barStackLayout');
+                if (layout && series.coordinateSystem?.type === 'cartesian2d' && !isInLargeMode(series)) {
+                    stacks.push({ series, order: layout.order });
+                }
+            });
+            stacks.sort((a, b) => a.order - b.order);
+            each(stacks, ({ series }) => {
+                const data = series.getData();
+                const { predecessors } = data.getCalculationInfo('barStackLayout');
+                const cartesian = series.coordinateSystem as Cartesian2D;
+                const horizontal = cartesian.getOtherAxis(cartesian.getBaseAxis()).isHorizontal();
+
+                for (let i = 0; i < data.count(); i++) {
+                    const predecessor = predecessors[data.getRawIndex(i)];
+                    if (!predecessor) {
+                        continue;
+                    }
+                    const previousSeries = predecessor.series as BarSeriesModel;
+                    if (previousSeries.coordinateSystem !== cartesian || isInLargeMode(previousSeries)) {
+                        continue;
+                    }
+                    const previousData = previousSeries.getData();
+                    const previousIndex = previousData.indexOfRawIndex(predecessor.rawIndex);
+                    const previous = previousIndex >= 0 && previousData.getItemLayout(previousIndex);
+                    const current = data.getItemLayout(i);
+                    if (current && previous) {
+                        const end = horizontal ? previous.x + previous.width : previous.y + previous.height;
+                        if (isFinite(end)) {
+                            // The first layout pass already calculated the natural length and applied barMinHeight.
+                            current[horizontal ? 'x' : 'y'] = end;
+                        }
+                    }
+                }
+            });
+        }
+    };
+}
+
 // TODO: Do not support stack in large mode yet.
 export function createProgressiveLayout(seriesType: string): StageHandler {
     return {
