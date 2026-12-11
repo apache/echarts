@@ -57,7 +57,18 @@ function pieLayout(
             !isNaN(value) && validDataCount++;
         });
 
-        const sum = data.getSum(valueDim);
+        let sum = data.getSum(valueDim);
+        // Each value can be finite while the sum overflows to Infinity (e.g. [1e308, 1e308]).
+        // Angles only depend on the ratios, so scale the values by the largest one.
+        let valueScale = 1;
+        if (!isFinite(sum)) {
+            const valueExtent = data.getDataExtent(valueDim);
+            valueScale = Math.max(Math.abs(valueExtent[0]), Math.abs(valueExtent[1]));
+            sum = 0;
+            data.each(valueDim, function (value: number) {
+                !isNaN(value) && (sum += value / valueScale);
+            });
+        }
         // Sum may be 0
         let unitRadian = Math.PI / (sum || validDataCount) * 2;
 
@@ -118,7 +129,7 @@ function pieLayout(
             // FIXME 兼容 2.0 但是 roseType 是 area 的时候才是这样？
             if (roseType !== 'area') {
                 angle = (sum === 0 && stillShowZeroSum)
-                    ? unitRadian : (value * unitRadian);
+                    ? unitRadian : (value / valueScale * unitRadian);
             }
             else {
                 angle = angleRange / validDataCount;
@@ -130,7 +141,7 @@ function pieLayout(
                 restAngle -= minAndPadAngle;
             }
             else {
-                valueSumLargerThanMinAngle += value;
+                valueSumLargerThanMinAngle += value / valueScale;
             }
 
             const endAngle = currentAngle + dir * angle;
@@ -200,7 +211,7 @@ function pieLayout(
                     if (!isNaN(value)) {
                         const layout = data.getItemLayout(idx);
                         const angle = layout.angle === minAndPadAngle
-                            ? minAndPadAngle : value * unitRadian;
+                            ? minAndPadAngle : value / valueScale * unitRadian;
 
                         let actualStartAngle = 0;
                         let actualEndAngle = 0;

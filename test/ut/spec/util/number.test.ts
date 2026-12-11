@@ -882,6 +882,16 @@ describe('util/number', function () {
             expect(getPercentWithPrecision([0, undefined, '-' as any, null, NaN], 3, 0)).toEqual(0);
             expect(getPercentWithPrecision([0, undefined, '-' as any, null, NaN], 4, 0)).toEqual(0);
         });
+
+        it('sum overflow', function () {
+            expect(getPercentWithPrecision([1e308, 1e308], 0, 0)).toEqual(50);
+            expect(getPercentWithPrecision([1e308, 1e308], 1, 0)).toEqual(50);
+
+            expect(getPercentWithPrecision([1.5e308, 1e308, 0.5e308, '-' as any], 0, 2)).toEqual(50);
+            expect(getPercentWithPrecision([1.5e308, 1e308, 0.5e308, '-' as any], 1, 2)).toEqual(33.33);
+            expect(getPercentWithPrecision([1.5e308, 1e308, 0.5e308, '-' as any], 2, 2)).toEqual(16.67);
+            expect(getPercentWithPrecision([1.5e308, 1e308, 0.5e308, '-' as any], 3, 2)).toEqual(0);
+        });
     });
 
     describe('quantityExponent', function () {

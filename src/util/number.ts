@@ -400,16 +400,23 @@ export function getPercentWithPrecision(valueList: number[], idx: number, precis
  * @return {Array<number>}
  */
 export function getPercentSeats(valueList: number[], precision: number): number[] {
-    const sum = zrUtil.reduce(valueList, function (acc, val) {
-        return acc + (isNaN(val) ? 0 : val);
-    }, 0);
+    let scale = 1;
+    let sum = sumScaled(valueList, scale);
+    // Each value can be finite while the sum overflows to Infinity (e.g. [1e308, 1e308]).
+    // Percentages only depend on the ratios, so scale the values by the largest one.
+    if (!isFinite(sum)) {
+        scale = zrUtil.reduce(valueList, function (acc, val) {
+            return isNaN(val) ? acc : mathMax(acc, mathAbs(val));
+        }, 0);
+        sum = sumScaled(valueList, scale);
+    }
     if (sum === 0) {
         return [];
     }
 
     const digits = mathPow(10, precision);
     const votesPerQuota = zrUtil.map(valueList, function (val) {
-        return (isNaN(val) ? 0 : val) / sum * digits * 100;
+        return (isNaN(val) ? 0 : val / scale) / sum * digits * 100;
     });
     const targetSeats = digits * 100;
 
@@ -445,6 +452,12 @@ export function getPercentSeats(valueList: number[], precision: number): number[
     return zrUtil.map(seats, function (seat) {
         return seat / digits;
     });
+}
+
+function sumScaled(valueList: number[], scale: number): number {
+    return zrUtil.reduce(valueList, function (acc, val) {
+        return acc + (isNaN(val) ? 0 : val / scale);
+    }, 0);
 }
 
 /**
