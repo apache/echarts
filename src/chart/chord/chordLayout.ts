@@ -25,6 +25,8 @@ import { getCircleLayout } from '../../util/layout';
 import SeriesModel from '../../model/Series';
 import { CircleLayoutOptionMixin, SeriesOption } from '../../util/types';
 import { createSimpleOverallStageHandler } from '../../util/model';
+import { GraphEdge } from '../../data/Graph';
+import SeriesData from '../../data/SeriesData';
 
 const RADIAN = Math.PI / 180;
 
@@ -64,14 +66,15 @@ function chordLayout(seriesModel: ChordSeriesModel, api: ExtensionAPI) {
     const [normalizedStartAngle, normalizedEndAngle] = angles;
     const totalAngle = normalizedEndAngle - normalizedStartAngle;
 
-    const allZero = nodeData.getSum('value') === 0 && edgeData.getSum('value') === 0;
+    // Negative values cannot be drawn as an arc or a ribbon, so they count as 0.
+    const allZero = getPositiveSum(nodeData) === 0 && getPositiveSum(edgeData) === 0;
 
     // Sum of each node's edge values
     const nodeValues: number[] = [];
     let renderedNodeCount = 0;
     nodeGraph.eachEdge(function (edge) {
         // All links use the same value 1 when allZero is true
-        const value = allZero ? 1 : edge.getValue('value') as number;
+        const value = allZero ? 1 : getEdgeValue(edge);
         if (allZero && (value > 0 || minAngle)) {
             // When allZero is true, angle is in direct proportion to number
             // of links both in and out of the node.
@@ -221,7 +224,7 @@ function chordLayout(seriesModel: ChordSeriesModel, api: ExtensionAPI) {
     });
 
     nodeGraph.eachEdge(edge => {
-        const value = allZero ? 1 : edge.getValue('value') as number;
+        const value = allZero ? 1 : getEdgeValue(edge);
         const spanAngle = unitAngle * (nodeValueSum ? value : 1) * dir;
 
         const node1Index = edge.node1.dataIndex;
@@ -269,4 +272,18 @@ function chordLayout(seriesModel: ChordSeriesModel, api: ExtensionAPI) {
         edgeAccAngle[node1Index] = sEndAngle;
         edgeAccAngle[node2Index] = tEndAngle;
     });
+}
+
+function getEdgeValue(edge: GraphEdge): number {
+    return Math.max(edge.getValue('value') as number, 0);
+}
+
+function getPositiveSum(data: SeriesData): number {
+    let sum = 0;
+    data.each('value', function (val: number) {
+        if (val > 0) {
+            sum += val;
+        }
+    });
+    return sum;
 }
