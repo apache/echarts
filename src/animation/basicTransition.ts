@@ -189,7 +189,9 @@ function animateOrSetProps<Props>(
             : el.animateTo(props, animateConfig);
     }
     else {
-        el.stopAnimation();
+        // Forward the interrupted animation to its final props, otherwise an
+        // in-flight state transition stopped here keeps its last frame value.
+        el.stopAnimation(null, !isFrom);
         // If `isFrom`, the props is the "from" props.
         !isFrom && el.attr(props);
         // Call during at least once.
