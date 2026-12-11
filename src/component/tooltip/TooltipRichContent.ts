@@ -95,7 +95,8 @@ class TooltipRichContent {
             style: {
                 rich: markupStyleCreator.richTextStyles,
                 text: content as string,
-                lineHeight: 22,
+                font: textStyleModel.getFont(),
+                lineHeight: zrUtil.retrieve2(textStyleModel.get('lineHeight'), 22),
                 borderWidth: 1,
                 borderColor: borderColor as string,
                 textShadowColor: textStyleModel.get('textShadowColor'),
