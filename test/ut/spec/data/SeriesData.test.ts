@@ -276,6 +276,22 @@ describe('SeriesData', function () {
             const data2 = data.cloneShallow();
             expect(data2.getStore()).toBe(data.getStore());
         });
+
+        it('lttbDownSample should use the previously selected point as point A', function () {
+            const values = [0, 9, 9, 4, 7, 9, 2, 3];
+            const store = new DataStore();
+            store.initData(
+                new DefaultDataProvider(values.map((y, x) => [x, y])),
+                [{type: 'float'}, {type: 'float'}]
+            );
+            const sampled = store.lttbDownSample(1, 1 / 3);
+            const indices = [];
+            for (let i = 0; i < sampled.count(); i++) {
+                indices.push(sampled.getRawIndex(i));
+            }
+            // Largest-Triangle-Three-Buckets keeps the peak at index 5 in the second bucket.
+            expect(indices).toEqual([0, 1, 5, 7]);
+        });
     });
 
     describe('id_and_name', function () {
