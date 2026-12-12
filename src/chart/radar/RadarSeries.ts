@@ -155,7 +155,6 @@ class RadarSeriesModel extends SeriesModel<RadarSeriesOption> {
         colorBy: 'data',
         coordinateSystem: 'radar',
         legendHoverLink: true,
-        radarIndex: 0,
         lineStyle: {
             width: 2,
             type: 'solid',
