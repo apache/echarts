@@ -198,7 +198,8 @@ class TimeScale extends Scale<TimeScale> {
             useUTC,
             extent,
             getScaleLinearSpanEffective(this),
-            brk
+            brk,
+            opt.expandToNicedExtent
         );
 
         let upperUnitIndex = primaryTimeUnits.length - 1;
@@ -476,6 +477,7 @@ function createIntervalTicks(
     extent: number[],
     innermostSpan: number,
     brk: BreakScaleMapper | NullUndefined,
+    expandToNicedExtent?: boolean
 ): TimeScaleTick[] {
     // A fail-safe is required since `interval` can be user specified, or for the case
     // that using dataZoom toolbox and zoom repeatedly.
@@ -485,7 +487,6 @@ function createIntervalTicks(
 
     interface InnerTimeTick {
         value: TimeScaleTick['value']
-        notAdd?: boolean
     }
 
     let iter = 0;
@@ -532,12 +533,8 @@ function createIntervalTicks(
             }
         }
 
-        // This extra tick is for calculating ticks of next level. Will not been added to the final result
-        out.push({
-            value: dateTime,
-            // extent[1] should be added; deduplication will be performed later.
-            notAdd: dateTime > extent[1]
-        });
+        // Keep the next boundary for finer levels and for spacing minor ticks.
+        out.push({value: dateTime});
     }
 
     function addLevelTicks(
@@ -688,8 +685,27 @@ function createIntervalTicks(
 
     }
 
+    if (expandToNicedExtent) {
+        // Subdivide complete calendar intervals before clipping minor ticks to the visible range.
+        // Use the generated boundaries because months and local days can vary in length.
+        let start = -Infinity;
+        let end = Infinity;
+        for (const level of levelsTicks) {
+            for (const tick of level) {
+                if (tick.value <= extent[0]) {
+                    start = Math.max(start, tick.value);
+                }
+                if (tick.value >= extent[1]) {
+                    end = Math.min(end, tick.value);
+                    break;
+                }
+            }
+        }
+        extent = [isFinite(start) ? start : extent[0], isFinite(end) ? end : extent[1]];
+    }
+
     const levelsTicksInExtent = filter(map(levelsTicks, levelTicks => {
-        return filter(levelTicks, tick => tick.value >= extent[0] && tick.value <= extent[1] && !tick.notAdd);
+        return filter(levelTicks, tick => tick.value >= extent[0] && tick.value <= extent[1]);
     }), levelTicks => levelTicks.length > 0);
 
     const maxLevel = levelsTicksInExtent.length - 1;
