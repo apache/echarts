@@ -884,9 +884,12 @@ class DataStore {
         const frameSize = Math.floor(1 / rate);
 
         let currentRawIndex = this.getRawIndex(0);
+        // Index of the previously selected point, used as its x value.
+        let currentIndex = 0;
         let maxArea;
         let area;
         let nextRawIndex;
+        let nextIndex;
 
         const newIndices = new (getIndicesCtor(this._rawCount))(Math.min((Math.ceil(len / frameSize) + 2) * 2, len));
 
@@ -896,7 +899,8 @@ class DataStore {
             const nextFrameStart = Math.min(i + frameSize, len - 1);
             const nextFrameEnd = Math.min(i + frameSize * 2, len);
 
-            const avgX = (nextFrameEnd + nextFrameStart) / 2;
+            // Mean of the indices nextFrameStart, ..., nextFrameEnd - 1
+            const avgX = (nextFrameEnd - 1 + nextFrameStart) / 2;
             let avgY = 0;
 
             for (let idx = nextFrameStart; idx < nextFrameEnd; idx++) {
@@ -912,14 +916,17 @@ class DataStore {
             const frameStart = i;
             const frameEnd = Math.min(i + frameSize, len);
 
-            const pointAX = i - 1;
+            // Point A is the point selected in the previous frame.
+            const pointAX = currentIndex;
             const pointAY = dimStore[currentRawIndex] as number;
 
             maxArea = -1;
 
             nextRawIndex = frameStart;
+            nextIndex = frameStart;
 
             let firstNaNIndex = -1;
+            let firstNaNIdx = -1;
             let countNaN = 0;
             // Find a point from current frame that construct a triangle with largest area with previous selected point
             // And the average of next frame.
@@ -930,6 +937,7 @@ class DataStore {
                     countNaN++;
                     if (firstNaNIndex < 0) {
                         firstNaNIndex = rawIndex;
+                        firstNaNIdx = idx;
                     }
                     continue;
                 }
@@ -940,6 +948,7 @@ class DataStore {
                 if (area > maxArea) {
                     maxArea = area;
                     nextRawIndex = rawIndex; // Next a is this b
+                    nextIndex = idx;
                 }
             }
 
@@ -948,11 +957,13 @@ class DataStore {
                 // It is necessary to ensure the correct order of indices.
                 newIndices[sampledIndex++] = Math.min(firstNaNIndex, nextRawIndex);
                 nextRawIndex = Math.max(firstNaNIndex, nextRawIndex);
+                nextIndex = Math.max(firstNaNIdx, nextIndex);
             }
 
             newIndices[sampledIndex++] = nextRawIndex;
 
             currentRawIndex = nextRawIndex; // This a is the next a (chosen b)
+            currentIndex = nextIndex;
         }
 
         // First frame use the last data.
