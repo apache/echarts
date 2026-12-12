@@ -181,5 +181,41 @@ describe('dataTransform', function () {
     });
 
 
+    it('print_transform_result_with_inherited_dimensions', function () {
+        const logs: string[] = [];
+        const logSpy = jest.spyOn(console, 'log').mockImplementation((msg: string) => {
+            logs.push(msg);
+        });
+        try {
+            chart.setOption({
+                dataset: [{
+                    source: makeDatasetSourceDetection()
+                }, {
+                    transform: {
+                        type: 'filter',
+                        config: { dimension: 'product', '!=': 'BBB' },
+                        print: true
+                    }
+                }],
+                xAxis: { type: 'category' },
+                yAxis: {},
+                series: { type: 'bar', datasetIndex: 1 }
+            });
+        }
+        finally {
+            logSpy.mockRestore();
+        }
+
+        const printed = logs.join('\n');
+        expect(printed).toContain(
+            '- transform result data:\n'
+            + '[["product","2012","2013","2014","2015"],'
+            + '["AAA",41.1,30.4,65.1,53.3],["CCC",24.1,67.2,79.5,86.4]]'
+        );
+        expect(printed).toContain(
+            '- transform result dimensions:\n["product","2012","2013","2014","2015"]'
+        );
+    });
+
 });
 
