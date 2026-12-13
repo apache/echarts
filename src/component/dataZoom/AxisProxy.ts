@@ -145,6 +145,10 @@ class AxisProxy {
         return clone(this._minMaxSpan);
     }
 
+    getExtent(): ScaleRawExtentResultForZoom {
+        return this._extent ? this._extent.slice() : null;
+    }
+
     /**
      * [CAVEAT] Keep this method pure, so that it can be called multiple times.
      */
