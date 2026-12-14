@@ -18,9 +18,10 @@
 */
 
 import { EChartsType } from '@/src/echarts';
-import { createChart } from '../../core/utHelper';
+import Rect from 'zrender/src/graphic/shape/Rect';
+import { createChart, getECModel } from '../../core/utHelper';
 import { ZRColor } from '@/src/util/types';
-import { CustomSeriesRenderItemAPI, CustomSeriesRenderItemParams } from '@/src/chart/custom/CustomSeries';
+import { CustomPathOption, CustomSeriesRenderItemAPI, CustomSeriesRenderItemParams } from '@/src/chart/custom/CustomSeries';
 
 
 describe('custom_series', function () {
@@ -34,6 +35,36 @@ describe('custom_series', function () {
         chart.dispose();
     });
 
+
+    function renderPath(item: CustomPathOption, universalTransition = false) {
+        chart.setOption({
+            animation: false,
+            series: [{
+                type: 'custom',
+                coordinateSystem: 'none',
+                universalTransition,
+                data: [1],
+                renderItem: () => item
+            }]
+        });
+        return getECModel(chart).getSeriesByIndex(0).getData().getItemGraphicEl(0);
+    }
+
+    it('does not use a circle radius as the corner radius of a replacement rect', () => {
+        renderPath({type: 'circle', shape: {cx: 20, cy: 20, r: 10}});
+        const rect = renderPath({type: 'rect', shape: {x: 0, y: 0, width: 40, height: 40}}) as Rect;
+
+        expect(rect.type).toBe('rect');
+        expect(rect.shape.r).toBeUndefined();
+    });
+
+    it('preserves shape properties when universal transition recreates the same type', () => {
+        const first = renderPath({type: 'rect', shape: {width: 40, height: 40, r: 5}}, true);
+        const next = renderPath({type: 'rect', shape: {width: 60}}, true) as Rect;
+
+        expect(next).not.toBe(first);
+        expect(next.shape).toMatchObject({width: 60, height: 40, r: 5});
+    });
 
     it('visual_palette', function () {
         const colors = ['#111111', '#222222', '#333333'];
