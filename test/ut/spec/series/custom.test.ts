@@ -21,7 +21,11 @@ import { EChartsType } from '@/src/echarts';
 import Rect from 'zrender/src/graphic/shape/Rect';
 import { createChart, getECModel } from '../../core/utHelper';
 import { ZRColor } from '@/src/util/types';
-import { CustomPathOption, CustomSeriesRenderItemAPI, CustomSeriesRenderItemParams } from '@/src/chart/custom/CustomSeries';
+import {
+    CustomPathOption,
+    CustomSeriesRenderItemAPI,
+    CustomSeriesRenderItemParams
+} from '@/src/chart/custom/CustomSeries';
 
 
 describe('custom_series', function () {
