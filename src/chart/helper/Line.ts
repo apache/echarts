@@ -23,7 +23,7 @@ import * as symbolUtil from '../../util/symbol';
 import ECLinePath from './LinePath';
 import * as graphic from '../../util/graphic';
 import { toggleHoverEmphasis, enterEmphasis, leaveEmphasis, SPECIAL_STATES } from '../../util/states';
-import {getLabelStatesModels, setLabelStyle} from '../../label/labelStyle';
+import {getLabelStatesModels, labelInner, setLabelStyle} from '../../label/labelStyle';
 import {round} from '../../util/number';
 import SeriesData from '../../data/SeriesData';
 import {
@@ -314,6 +314,9 @@ class Line extends graphic.Group {
         // Always set `textStyle` even if `normalStyle.text` is null, because default
         // values have to be set on `normalStyle`.
         if (label) {
+            if (label.draggable) {
+                labelInner(label).dragged = false;
+            }
             const labelNormalModel = labelStatesModels.normal as unknown as Model<LineLabelOption>;
             label.__align = label.style.align;
             label.__verticalAlign = label.style.verticalAlign;
@@ -419,6 +422,10 @@ class Line extends graphic.Group {
         }
 
         if (label && !label.ignore) {
+            label.scaleX = label.scaleY = invScale;
+            if (label.draggable && labelInner(label).dragged) {
+                return;
+            }
             label.x = label.y = 0;
             label.originX = label.originY = 0;
 
@@ -514,7 +521,6 @@ class Line extends graphic.Group {
                     break;
             }
 
-            label.scaleX = label.scaleY = invScale;
             label.setStyle({
                 // Use the user specified text align and baseline first
                 verticalAlign: label.__verticalAlign || textVerticalAlign,
