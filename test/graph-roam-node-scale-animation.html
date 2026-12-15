@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script src="lib/simpleRequire.js"></script>
+        <script src="lib/config.js"></script>
+        <script src="lib/jquery.min.js"></script>
+        <script src="lib/facePrint.js"></script>
+        <script src="lib/testHelper.js"></script>
+        <link rel="stylesheet" href="lib/reset.css" />
+    </head>
+    <body>
+        <style>
+            html {
+                /* Fix the line-height to integer to avoid it varying across clients and
+                   causing visual test failures. Some clients may not support fractional px. */
+                line-height: 18px;
+            }
+        </style>
+
+        <div id="main_zoom"></div>
+        <div id="main_layout_and_center"></div>
+
+
+        <script>
+
+            /**
+             * Watch the scale of the first node relative to the canvas (1 means the original
+             * `symbolSize`) on every zrender frame, and report the max relative change between
+             * two consecutive frames. A jump at the start of a roam animation shows up as a big
+             * change in a single frame.
+             */
+            function watchNodeScale(chart) {
+                var last;
+                var maxChange = 0;
+                var startScale;
+
+                function getNodeScaleOnCanvas() {
+                    var data = chart.getModel().getSeriesByIndex(0).getData();
+                    var el = data.getItemGraphicEl(0);
+                    var scale = 1;
+                    while (el) {
+                        scale *= el.scaleX;
+                        el = el.parent;
+                    }
+                    return scale;
+                }
+
+                startScale = getNodeScaleOnCanvas();
+
+                chart.getZr().animation.on('frame', function () {
+                    var scale = getNodeScaleOnCanvas();
+                    if (last != null) {
+                        maxChange = Math.max(maxChange, Math.abs(scale / last - 1));
+                    }
+                    last = scale;
+                });
+
+                function report() {
+                    chart.__testHelper.updateInfo({
+                        nodeScaleOnCanvasBefore: +startScale.toFixed(4),
+                        nodeScaleOnCanvasAfter: +getNodeScaleOnCanvas().toFixed(4),
+                        maxChangeBetweenFrames: +(maxChange * 100).toFixed(2) + '%'
+                    }, 'nodeScale');
+                }
+
+                chart.on('finished', report);
+
+                return {
+                    // Call before `setOption`.
+                    reset: function () {
+                        maxChange = 0;
+                        last = startScale = getNodeScaleOnCanvas();
+                    }
+                };
+            }
+
+        </script>
+
+
+        <script>
+
+            require([
+                'echarts',
+            ], function (echarts) {
+
+                var _ctx = {
+                    nodeScaleRatio: 0.0001,
+                    zoom: 1,
+                    animation: true,
+                };
+
+                var NODE_SIZE = 20;
+
+                var option = {
+                    animationDurationUpdate: 1500,
+                    animationEasingUpdate: 'cubicInOut',
+                    series: [{
+                        id: 'graph',
+                        type: 'graph',
+                        layout: 'none',
+                        roam: true,
+                        nodeScaleRatio: _ctx.nodeScaleRatio,
+                        symbolSize: NODE_SIZE,
+                        // Keep node 'A' in the center of the view, where the ring is drawn.
+                        center: [0, 0],
+                        zoom: _ctx.zoom,
+                        label: {show: true, position: 'right', fontSize: 16},
+                        edgeSymbol: ['none', 'arrow'],
+                        data: [
+                            {name: 'A', x: 0, y: 0},
+                            {name: 'B', x: 100, y: 50},
+                            {name: 'C', x: 100, y: -50},
+                            {name: 'D', x: -100, y: 30}
+                        ],
+                        links: [
+                            {source: 'A', target: 'B'},
+                            {source: 'A', target: 'C'},
+                            {source: 'D', target: 'A'}
+                        ]
+                    }]
+                };
+
+                var chart = testHelper.create(echarts, 'main_zoom', {
+                    title: [
+                        'Node scale should follow the roam animation of `zoom` via `setOption` (#21894).',
+                        'The **red ring** is the expected node size at the end of the animation.',
+                        'nodeScaleRatio 0.0001: node **A** should **fill the ring during the whole animation**, '
+                            + 'and labels should keep their size.',
+                        'Other nodeScaleRatio: node size should change **gradually**, **no jump at the start**.',
+                        '`maxChangeBetweenFrames` should be small (it was about 67% for zoom 1 -> 3 before the fix).',
+                    ],
+                    option: option,
+                    height: 350,
+                    info: {},
+                    infoKey: 'nodeScale',
+                    inputsStyle: 'compact',
+                    inputs: [
+                        {
+                            type: 'select',
+                            text: 'nodeScaleRatio:',
+                            values: [0.0001, 0.6, 1],
+                            onchange: function () {
+                                _ctx.nodeScaleRatio = this.value;
+                                setZoom(_ctx.zoom);
+                            }
+                        },
+                        {
+                            type: 'select',
+                            text: 'animation:',
+                            values: [true, false],
+                            onchange: function () {
+                                _ctx.animation = this.value;
+                                chart.setOption({animation: _ctx.animation});
+                            }
+                        },
+                        {
+                            type: 'select',
+                            text: 'easing:',
+                            values: ['cubicInOut', 'linear', 'backOut', 'elasticOut'],
+                            onchange: function () {
+                                chart.setOption({animationEasingUpdate: this.value});
+                            }
+                        },
+                        {type: 'br'},
+                        {text: 'zoom: 3', onclick: function () { setZoom(3); }},
+                        {text: 'zoom: 1', onclick: function () { setZoom(1); }},
+                        {text: 'zoom: 0.3', onclick: function () { setZoom(0.3); }},
+                        {
+                            text: 'zoom: 3 and then 1 before finished',
+                            onclick: function () {
+                                setZoom(3);
+                                setTimeout(function () {
+                                    setZoom(1);
+                                }, 600);
+                            }
+                        },
+                    ]
+                });
+
+                var watcher = watchNodeScale(chart);
+
+                function setZoom(zoom) {
+                    _ctx.zoom = zoom;
+                    watcher.reset();
+                    chart.setOption({
+                        series: [{
+                            id: 'graph',
+                            zoom: zoom,
+                            nodeScaleRatio: _ctx.nodeScaleRatio
+                        }]
+                    });
+                    renderRing();
+                }
+
+                function renderRing() {
+                    // `(zoom - 1) * nodeScaleRatio + 1` is the node scale relative to the canvas.
+                    var nodeScale = (_ctx.zoom - 1) * _ctx.nodeScaleRatio + 1;
+                    var center = chart.convertToPixel({seriesId: 'graph'}, [0, 0]);
+                    chart.setOption({
+                        graphic: [{
+                            id: 'ring',
+                            type: 'circle',
+                            silent: true,
+                            z: 100,
+                            x: center[0],
+                            y: center[1],
+                            shape: {r: NODE_SIZE / 2 * nodeScale + 1.5},
+                            style: {fill: null, stroke: 'red', lineWidth: 2}
+                        }]
+                    });
+                }
+
+                renderRing();
+
+            });
+
+        </script>
+
+
+        <script>
+
+            require([
+                'echarts',
+            ], function (echarts) {
+
+                // Switch the layout (which changes the data extent, and therefore the transform
+                // from the data space to the view) and focus on a node at the same time,
+                // like moving to a selected node in a new layout.
+                var _layouts = {
+                    wide: [[0, 0], [400, 0], [800, 0], [400, 100], [800, 100]],
+                    tall: [[0, 0], [0, 150], [0, 300], [100, 150], [100, 300]],
+                };
+                var _names = ['A', 'B', 'C', 'D', 'E'];
+
+                function makeSeries(layoutName, focusIndex, zoom) {
+                    var points = _layouts[layoutName];
+                    return {
+                        id: 'graph',
+                        data: _names.map(function (name, idx) {
+                            return {name: name, x: points[idx][0], y: points[idx][1]};
+                        }),
+                        center: focusIndex == null ? null : points[focusIndex].slice(),
+                        zoom: zoom
+                    };
+                }
+
+                var option = {
+                    animationDurationUpdate: 1500,
+                    animationEasingUpdate: 'cubicInOut',
+                    series: [Object.assign({
+                        type: 'graph',
+                        layout: 'none',
+                        roam: true,
+                        nodeScaleRatio: 0.0001,
+                        symbolSize: 20,
+                        label: {show: true, position: 'right', fontSize: 16},
+                        links: [
+                            {source: 'A', target: 'B'},
+                            {source: 'B', target: 'C'},
+                            {source: 'B', target: 'D'},
+                            {source: 'D', target: 'E'}
+                        ]
+                    }, makeSeries('wide', null, 1))]
+                };
+
+                var chart = testHelper.create(echarts, 'main_layout_and_center', {
+                    title: [
+                        'Change the layout and `center`/`zoom` in one `setOption` (nodeScaleRatio: 0.0001).',
+                        'Nodes and labels should **keep their size** during the animation.',
+                    ],
+                    option: option,
+                    height: 300,
+                    info: {},
+                    infoKey: 'nodeScale',
+                    inputsStyle: 'compact',
+                    inputs: [
+                        {text: 'wide, fit', onclick: function () { update('wide', null, 1); }},
+                        {text: 'tall, fit', onclick: function () { update('tall', null, 1); }},
+                        {text: 'wide, focus C, zoom 2', onclick: function () { update('wide', 2, 2); }},
+                        {text: 'tall, focus E, zoom 3', onclick: function () { update('tall', 4, 3); }},
+                    ]
+                });
+
+                var watcher = watchNodeScale(chart);
+
+                function update(layoutName, focusIndex, zoom) {
+                    watcher.reset();
+                    chart.setOption({series: [makeSeries(layoutName, focusIndex, zoom)]});
+                }
+
+            });
+
+        </script>
+
+
+    </body>
+</html>

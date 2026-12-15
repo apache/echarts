@@ -617,7 +617,12 @@ export function applyViewCoordSysTransToElement(
     viewCoordSys: View,
     // If NullUndefined, no animation.
     // Typically, there should be no animation in the first render and in `__updateOnOwnRoam`.
-    animatableModel: Model<AnimationOptionMixin> | NullUndefined
+    animatableModel: Model<AnimationOptionMixin> | NullUndefined,
+    // Only used when `animatableModel` is provided. Called on each frame of the animation with
+    // the animation percent, or called once with `1` if animation is not performed (e.g., disabled).
+    // It can be used to keep other elements (e.g., node size compensation, see
+    // `calcCompensationScaleToPreserveNodeSize`) in sync with the animated `syncBackEl`.
+    during?: (percent: number) => void
 ): void {
     const viewInner = inner(viewCoordSys);
     viewInner.syncBackEl = syncBackEl;
@@ -631,7 +636,8 @@ export function applyViewCoordSysTransToElement(
         updateProps(
             syncBackEl,
             viewCoordSysCopyTrans(null, viewCoordSys, syncBackType),
-            animatableModel
+            animatableModel,
+            during ? {during} : null
         );
     }
 }
