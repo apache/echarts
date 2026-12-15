@@ -246,7 +246,6 @@ class SankeyView extends ChartView implements RoamHostView {
                     defaultText: defaultEdgeLabelText
                 }
             );
-            curve.setTextConfig({ position: 'inside' });
 
             const emphasisModel = edgeModel.getModel('emphasis');
 

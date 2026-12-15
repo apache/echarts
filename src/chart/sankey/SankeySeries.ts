@@ -153,9 +153,7 @@ export interface SankeySeriesOption
 
     levels?: SankeyLevelOption[]
 
-    edgeLabel?: SeriesLabelOption & {
-        position?: 'inside'
-    }
+    edgeLabel?: SeriesLabelOption
 }
 
 export const SERIES_TYPE_SANKEY = 'sankey';
