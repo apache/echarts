@@ -23,11 +23,45 @@ import {
     getPercentWithPrecision, quantityExponent, quantity, nice,
     isNumeric, numericToNumber, addSafe,
     getPixelPrecision,
-    getAcceptableTickPrecision
+    getAcceptableTickPrecision,
+    getGreatestCommonDividor,
+    getLeastCommonMultiple
 } from '@/src/util/number';
 
 
 describe('util/number', function () {
+
+    describe('getGreatestCommonDividor', function () {
+
+        it('calculates the greatest common divisor', function () {
+            expect(getGreatestCommonDividor(12, 18)).toBe(6);
+            expect(getGreatestCommonDividor(18, 12)).toBe(6);
+            expect(getGreatestCommonDividor(7, 13)).toBe(1);
+            expect(getGreatestCommonDividor(5, 5)).toBe(5);
+        });
+
+        it('handles zero operands', function () {
+            expect(getGreatestCommonDividor(10, 0)).toBe(10);
+            expect(getGreatestCommonDividor(0, 10)).toBe(10);
+        });
+
+    });
+
+    describe('getLeastCommonMultiple', function () {
+
+        it('calculates the least common multiple', function () {
+            expect(getLeastCommonMultiple(4, 6)).toBe(12);
+            expect(getLeastCommonMultiple(6, 4)).toBe(12);
+            expect(getLeastCommonMultiple(7, 13)).toBe(91);
+            expect(getLeastCommonMultiple(5, 5)).toBe(5);
+        });
+
+        it('handles a zero operand', function () {
+            expect(getLeastCommonMultiple(0, 5)).toBe(0);
+            expect(getLeastCommonMultiple(5, 0)).toBe(0);
+        });
+
+    });
 
     describe('linearMap', function () {
 
