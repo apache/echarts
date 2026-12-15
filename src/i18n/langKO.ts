@@ -56,8 +56,8 @@ export default {
             }
         },
         dataView: {
-            title: '날짜 보기',
-            lang: ['날짜 보기', '닫기', '새로 고침']
+            title: '데이터 보기',
+            lang: ['데이터 보기', '닫기', '새로 고침']
         },
         dataZoom: {
             title: {
@@ -67,7 +67,7 @@ export default {
         },
         magicType: {
             title: {
-                line: '꺽은선 그래프로 변경',
+                line: '꺾은선 그래프로 변경',
                 bar: '막대 그래프로 변경',
                 stack: '스택',
                 tiled: '타일'
@@ -85,7 +85,7 @@ export default {
         typeNames: {
             pie: '원 그래프',
             bar: '막대 그래프',
-            line: '꺽은선 그래프',
+            line: '꺾은선 그래프',
             scatter: '산점도',
             effectScatter: '물결 효과 산점도',
             radar: '방사형 그래프',
@@ -101,7 +101,7 @@ export default {
             graph: '관계 그래프',
             sankey: '산키 다이어그램',
             funnel: '깔때기형 그래프',
-            gauge: '계기',
+            gauge: '게이지',
             pictorialBar: '픽토그램 차트',
             themeRiver: '스트림 그래프',
             sunburst: '선버스트 차트',
@@ -121,8 +121,8 @@ export default {
                 withoutName: ' 차트 유형은 {seriesType}입니다.'
             },
             multiple: {
-                prefix: '. {seriesCount} 하나의 차트 시리즈로 구성됩니다.',
-                withName: ' {seriesId}번째 시리즈는 {seriesName}을 나타내는 {seriesType} representing.',
+                prefix: ' {seriesCount}개의 시리즈로 구성되어 있습니다.',
+                withName: ' {seriesId}번째 시리즈는 {seriesName}을 나타내는 {seriesType}입니다.',
                 withoutName: ' {seriesId}번째 시리즈는 {seriesType}입니다.',
                 separator: {
                     middle: '',
@@ -131,8 +131,8 @@ export default {
             }
         },
         data: {
-            allData: '데이터: ',
-            partialData: '첫번째 {displayCnt} 아이템: ',
+            allData: ' 데이터: ',
+            partialData: ' 처음 {displayCnt}개 항목: ',
             withName: '{name}의 데이터는 {value}',
             withoutName: '{value}',
             separator: {
