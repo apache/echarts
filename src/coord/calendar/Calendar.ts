@@ -20,6 +20,7 @@
 import * as zrUtil from 'zrender/src/core/util';
 import * as layout from '../../util/layout';
 import * as numberUtil from '../../util/number';
+import { pad } from '../../util/time';
 import BoundingRect, {RectLike} from 'zrender/src/core/BoundingRect';
 import CalendarModel from './CalendarModel';
 import GlobalModel from '../../model/Global';
@@ -171,6 +172,7 @@ class Calendar implements CoordinateSystem, CoordinateSystemMaster {
         date = numberUtil.parseDate(date);
 
         const y = date.getFullYear();
+        const yStr = y >= 0 && y < 1000 ? pad(y, 4) : '' + y;
 
         const m = date.getMonth() + 1;
         const mStr = m < 10 ? '0' + m : '' + m;
@@ -183,12 +185,12 @@ class Calendar implements CoordinateSystem, CoordinateSystemMaster {
         day = Math.abs((day + 7 - this.getFirstDayOfWeek()) % 7);
 
         return {
-            y: y + '',
+            y: yStr,
             m: mStr,
             d: dStr,
             day: day,
             time: date.getTime(),
-            formatedDate: y + '-' + mStr + '-' + dStr,
+            formatedDate: yStr + '-' + mStr + '-' + dStr,
             date: date
         };
     }
