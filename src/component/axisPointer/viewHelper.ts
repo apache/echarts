@@ -31,6 +31,7 @@ import {
 import { VectorArray } from 'zrender/src/core/vector';
 import GlobalModel from '../../model/Global';
 import IntervalScale from '../../scale/Interval';
+import OrdinalScale from '../../scale/Ordinal';
 import Axis2D from '../../coord/cartesian/Axis2D';
 import { AxisPointerElementOptions } from './BaseAxisPointer';
 import { AxisBaseModel } from '../../coord/AxisBaseModel';
@@ -155,6 +156,10 @@ export function getValueLabel(
     }
 ): string {
     value = axis.scale.parse(value);
+    if (axis.type === 'category') {
+        // `value` is a raw ordinal number; convert to tick number for `OrdinalScale.getLabel`.
+        value = (axis.scale as OrdinalScale).getTickNumber(value);
+    }
     let text = (axis.scale as IntervalScale).getLabel(
         {
             value
