@@ -445,6 +445,11 @@ class TreemapSeriesModel extends SeriesModel<TreemapSeriesOption> {
         const params = super.getDataParams.apply(this, arguments as any) as TreemapSeriesCallbackDataParams;
 
         const node = this.getData().tree.getNodeByDataIndex(dataIndex);
+        const layout = node && node.getLayout();
+        if (layout && layout.upperLabelHeight && node.viewChildren.length) {
+            // TreemapView paints the parent background behind the upper label with the border color.
+            params.color = params.borderColor;
+        }
         params.treeAncestors = wrapTreePathInfo(node, this);
         // compatitable the previous code.
         params.treePathInfo = params.treeAncestors;
