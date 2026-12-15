@@ -199,7 +199,10 @@ function copyElement(sourceEl: Element, targetEl: Element) {
         targetEl.invisible = sourceEl.invisible;
         targetEl.ignore = sourceEl.ignore;
 
-        if (isPath(targetEl) && isPath(sourceEl)) {
+        // Different shapes can use the same property for different purposes (e.g., circle and rect radii).
+        if (isPath(targetEl) && isPath(sourceEl)
+            && customInnerStore(targetEl).customGraphicType === customInnerStore(sourceEl).customGraphicType
+        ) {
             targetEl.setShape(sourceEl.shape);
         }
     }
