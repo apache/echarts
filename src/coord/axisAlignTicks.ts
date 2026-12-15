@@ -262,6 +262,12 @@ export function scaleCalcAlign(
         interval = isTargetLogScale
             ? mathMax(quantity(targetSpan), 1)
             : nice(targetSpan / alignToNiceSegCount, NICE_MODE_MIN);
+        const minInterval = (targetAxisModel as unknown as {
+            get(key: 'minInterval'): number | undefined
+        }).get('minInterval');
+        if (minInterval != null && interval < minInterval) {
+            interval = minInterval;
+        }
         intervalPrecision = getIntervalPrecision(interval);
 
         if (targetMinMaxFixed[0]) {
