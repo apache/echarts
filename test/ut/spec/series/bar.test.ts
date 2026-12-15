@@ -62,4 +62,42 @@ describe('bar', function () {
         }
     });
 
+    it('should not mix adjacent bar groups on a narrow category axis', function () {
+        const chart = createChart({width: 100, height: 200});
+        const seriesCount = 15;
+        const series = [];
+        for (let i = 0; i < seriesCount; i++) {
+            series.push({
+                type: 'bar',
+                data: [10, 20, 30, 40]
+            });
+        }
+
+        try {
+            chart.setOption({
+                animation: false,
+                grid: { left: 10, right: 10 },
+                xAxis: { type: 'category', data: ['A', 'B', 'C', 'D'] },
+                yAxis: { type: 'value' },
+                series
+            });
+
+            const model = (chart as any).getModel();
+            const firstData = model.getSeriesByIndex(0).getData();
+            const lastData = model.getSeriesByIndex(seriesCount - 1).getData();
+            const bandWidth = firstData.getLayout('bandWidth');
+            const firstOffset = firstData.getLayout('offset');
+            const firstSize = firstData.getLayout('size');
+            const lastOffset = lastData.getLayout('offset');
+            const lastSize = lastData.getLayout('size');
+            const groupSpan = (lastOffset + lastSize) - firstOffset;
+
+            expect(groupSpan).toBeLessThanOrEqual(bandWidth);
+            expect(firstSize).toBeGreaterThan(0);
+        }
+        finally {
+            chart.dispose();
+        }
+    });
+
 });
