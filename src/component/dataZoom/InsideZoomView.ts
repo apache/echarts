@@ -135,7 +135,7 @@ const getRangeHandlers: {
         );
 
         return directionInfo.signal
-            * (range[1] - range[0])
+            * getRangeSpan(range, axisModel)
             * directionInfo.pixel / directionInfo.pixelLength;
     }),
 
@@ -145,9 +145,24 @@ const getRangeHandlers: {
         const directionInfo = getDirectionInfo[coordSysMainType](
             [0, 0], [e.scrollDelta, e.scrollDelta], axisModel, controller, coordSysInfo
         );
-        return directionInfo.signal * (range[1] - range[0]) * e.scrollDelta;
+        return directionInfo.signal * getRangeSpan(range, axisModel) * e.scrollDelta;
     })
 };
+
+function getRangeSpan(range: [number, number], axisModel: AxisBaseModel): number {
+    let span = range[1] - range[0];
+    const axis = axisModel.axis;
+    // A category axis with boundaryGap draws N bands over N - 1 percent steps,
+    // so a single-category window has range[1] === range[0] and needs +1 step to pan.
+    if (axis.type === 'category' && axis.onBand) {
+        const categories = (axisModel as AxisBaseModel & { getCategories?: () => unknown[] }).getCategories?.();
+        const stepCount = categories ? categories.length - 1 : 0;
+        if (stepCount > 0) {
+            span += 100 / stepCount;
+        }
+    }
+    return span;
+}
 
 export type DataZoomGetRangeHandlers = typeof getRangeHandlers;
 
