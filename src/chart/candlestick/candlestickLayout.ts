@@ -20,7 +20,7 @@
 import {subPixelOptimize} from '../../util/graphic';
 import createRenderPlanner from '../helper/createRenderPlanner';
 import {mathMax, mathMin, parsePercent} from '../../util/number';
-import {map, retrieve2} from 'zrender/src/core/util';
+import {map} from 'zrender/src/core/util';
 import { DimensionIndex, StageHandler, StageHandlerProgressParams } from '../../util/types';
 import CandlestickSeriesModel, { SERIES_TYPE_CANDLESTICK, CandlestickDataItemOption } from './CandlestickSeries';
 import SeriesData from '../../data/SeriesData';
@@ -261,20 +261,35 @@ function calculateCandleWidth(seriesModel: CandlestickSeriesModel, data: SeriesD
         {fromStat: {key: makeAxisStatKey(SERIES_TYPE_CANDLESTICK)}, min: 1}
     ).w;
 
-    const barMaxWidth = parsePercent(
-        retrieve2(seriesModel.get('barMaxWidth'), bandWidth),
-        bandWidth
-    );
-    const barMinWidth = parsePercent(
-        retrieve2(seriesModel.get('barMinWidth'), 1),
-        bandWidth
-    );
-    const barWidth = seriesModel.get('barWidth');
+    const rawBarWidth = seriesModel.get('barWidth');
+    const rawBarMaxWidth = seriesModel.get('barMaxWidth');
+    const rawBarMinWidth = seriesModel.get('barMinWidth');
 
-    return barWidth != null
-        ? parsePercent(barWidth, bandWidth)
+    const barWidth = rawBarWidth != null ? parsePercent(rawBarWidth, bandWidth) : NaN;
+    const barMaxWidth = rawBarMaxWidth != null ? parsePercent(rawBarMaxWidth, bandWidth) : NaN;
+    const barMinWidth = rawBarMinWidth != null ? parsePercent(rawBarMinWidth, bandWidth) : NaN;
+
+    let width: number;
+    if (!isNaN(barWidth)) {
+        width = barWidth;
+        // `barMinWidth/barMaxWidth` has higher priority than `barWidth`, as CSS does.
+        if (!isNaN(barMaxWidth)) {
+            width = mathMin(width, barMaxWidth);
+        }
         // Put max outer to ensure bar visible in spite of overlap.
-        : mathMax(mathMin(bandWidth / 2, barMaxWidth), barMinWidth);
+        if (!isNaN(barMinWidth)) {
+            width = mathMax(width, barMinWidth);
+        }
+    }
+    else {
+        // Put max outer to ensure bar visible in spite of overlap.
+        width = mathMax(
+            mathMin(bandWidth / 2, !isNaN(barMaxWidth) ? barMaxWidth : bandWidth),
+            !isNaN(barMinWidth) ? barMinWidth : 1
+        );
+    }
+
+    return mathMax(width, 0);
 }
 
 export function registerCandlestickAxisHandlers(registers: EChartsExtensionInstallRegisters) {
