@@ -199,6 +199,21 @@ class ChordSeriesModel extends SeriesModel<ChordSeriesOption> {
         const nodes = option.data || option.nodes || [];
 
         if (nodes && edges) {
+            const nodeIdMap: Record<string, boolean> = {};
+            for (let i = 0; i < nodes.length; i++) {
+                const node = nodes[i] as ChordNodeItemOption;
+                const nodeId = node && typeof node === 'object'
+                    ? zrUtil.retrieve(node.id, node.name, i)
+                    : i;
+                if (nodeId == null || nodeId === '') {
+                    throw new Error('Chord series: node name or id must not be empty.');
+                }
+                const key = String(nodeId);
+                if (nodeIdMap[key]) {
+                    throw new Error(`Chord series: duplicate node name or id "${key}" is not supported.`);
+                }
+                nodeIdMap[key] = true;
+            }
             const graph = createGraphFromNodeEdge(nodes as ChordNodeItemOption[], edges, this, true, beforeLink);
             return graph.data;
         }
