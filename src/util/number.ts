@@ -516,13 +516,19 @@ export function parseDate(value: unknown): Date {
             return new Date(NaN);
         }
 
+        const year = +match[1];
+        // Date and Date.UTC interpret years 0-99 as 1900-1999. Anchor those years at
+        // 100 and let month normalization reach the requested year before applying the day and time.
+        const baseYear = mathMax(100, year);
+        const month = +(match[2] || 1) - 1 + (year - baseYear) * 12;
+
         // Use local time when no timezone offset is specified.
         if (!match[8]) {
             // match[n] can only be string or undefined.
             // But take care of '12' + 1 => '121'.
             return new Date(
-                +match[1],
-                +(match[2] || 1) - 1,
+                baseYear,
+                month,
                 +match[3] || 1,
                 +match[4] || 0,
                 +(match[5] || 0),
@@ -543,8 +549,8 @@ export function parseDate(value: unknown): Date {
                 hour -= +match[8].slice(0, 3);
             }
             return new Date(Date.UTC(
-                +match[1],
-                +(match[2] || 1) - 1,
+                baseYear,
+                month,
                 +match[3] || 1,
                 hour,
                 +(match[5] || 0),
