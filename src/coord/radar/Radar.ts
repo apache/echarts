@@ -27,7 +27,7 @@ import RadarModel, {
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import { ScaleDataValue } from '../../util/types';
-import { ParsedModelFinder } from '../../util/model';
+import { ParsedModelFinder, SINGLE_REFERRING } from '../../util/model';
 import { map, each, isString, isNumber } from 'zrender/src/core/util';
 import { scaleCalcAlign } from '../axisAlignTicks';
 import { createBoxLayoutReference } from '../../util/layout';
@@ -198,9 +198,10 @@ class Radar implements CoordinateSystem, CoordinateSystemMaster {
         });
         ecModel.eachSeriesByType(SERIES_TYPE_RADAR, function (radarSeries) {
             if (radarSeries.get('coordinateSystem') === COORD_SYS_TYPE_RADAR) {
-                // Inject coordinate system
-                // @ts-ignore
-                const radar = radarSeries.coordinateSystem = radarList[radarSeries.get('radarIndex') || 0];
+                const radarModel = radarSeries.getReferringComponents(
+                    COMPONENT_TYPE_RADAR, SINGLE_REFERRING
+                ).models[0] as RadarModel;
+                const radar = radarSeries.coordinateSystem = radarModel && radarModel.coordinateSystem;
                 if (radar) {
                     each(radar.getIndicatorAxes(), function (indicatorAxis) {
                         associateSeriesWithAxis(indicatorAxis, radarSeries, COORD_SYS_TYPE_RADAR);
