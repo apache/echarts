@@ -129,6 +129,11 @@ class GraphView extends ChartView implements RoamHostView {
         const edgeData = seriesModel.getEdgeData();
         // TODO: TYPE
         lineDraw.updateData(edgeData as SeriesData);
+        edgeData.eachItemGraphicEl(function (el: Line) {
+            // The view transform scales graph coordinates into pixels. Rounding
+            // them before that transform can move or collapse nearby edges.
+            el.getLinePath().subPixelOptimize = !ownCoordSys;
+        });
 
         this._updateNodeAndLinkScale();
 
