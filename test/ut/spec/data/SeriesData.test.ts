@@ -133,6 +133,23 @@ describe('SeriesData', function () {
             expect(data.getDataExtent('y')).toEqual([1, 3]);
         });
 
+        it('getMedian', function () {
+            function median(values: OptionDataValue[]) {
+                const data = new SeriesData(['x', 'y'], new Model());
+                data.initData(values.map((val, idx) => [idx, val]));
+                return data.getMedian('y');
+            }
+            expect(median([])).toEqual(0);
+            expect(median([7])).toEqual(7);
+            expect(median([3, 1, 2])).toEqual(2);
+            expect(median([1, 2, 3, 4])).toEqual(2.5);
+            // Missing values are not counted.
+            expect(median([1, 2, 3, null])).toEqual(2);
+            expect(median([1, 2, null, null])).toEqual(1.5);
+            expect(median([5, 1, '-', 3, 9])).toEqual(4);
+            expect(median([null, null])).toBeNaN();
+        });
+
         it('Data types', function () {
             const data = new SeriesData([{
                 name: 'x',
