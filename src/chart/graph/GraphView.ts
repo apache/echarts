@@ -46,7 +46,7 @@ import { getECData } from '../../util/innerStore';
 
 import { simpleLayoutEdge } from './simpleLayoutHelper';
 import { circularLayout, rotateNodeLabel } from './circularLayoutHelper';
-import { clone, extend } from 'zrender/src/core/util';
+import { clone, createHashMap, extend, HashMap } from 'zrender/src/core/util';
 import ECLinePath from '../helper/LinePath';
 import { NullUndefined, RoamHostView, RoamPayload } from '../../util/types';
 import { getThumbnailBridge, ThumbnailBridge } from '../../component/helper/thumbnailBridge';
@@ -123,6 +123,15 @@ class GraphView extends ChartView implements RoamHostView {
         // Fix edge contact point with node
         adjustEdge(seriesModel.getGraph(), getNodeGlobalScale(seriesModel));
 
+        const prevScales = !this._firstRender && ownCoordSys
+            ? createHashMap<[number, number]>()
+            : null;
+        if (prevScales) {
+            symbolDraw.group.eachChild(function (el: Symbol) {
+                prevScales.set(el.id, [el.scaleX, el.scaleY]);
+            });
+        }
+
         const data = seriesModel.getData();
         symbolDraw.updateData(data as ListForSymbolDraw);
 
@@ -130,7 +139,7 @@ class GraphView extends ChartView implements RoamHostView {
         // TODO: TYPE
         lineDraw.updateData(edgeData as SeriesData);
 
-        this._updateNodeAndLinkScale();
+        this._updateNodeAndLinkScale(prevScales);
 
         if (ownCoordSys) {
             updateRoamControllerSimply(
@@ -297,14 +306,28 @@ class GraphView extends ChartView implements RoamHostView {
         this._updateThumbnailWindow();
     }
 
-    private _updateNodeAndLinkScale() {
+    private _updateNodeAndLinkScale(prevScales?: HashMap<[number, number]> | null) {
         const seriesModel = this._model;
         const data = seriesModel.getData();
 
         const nodeScale = getNodeGlobalScale(seriesModel);
 
         data.eachItemGraphicEl(function (el: Symbol, idx) {
-            el && el.setSymbolScale(nodeScale);
+            if (!el) {
+                return;
+            }
+            const prev = prevScales && prevScales.get(el.id);
+            if (prev) {
+                el.scaleX = prev[0];
+                el.scaleY = prev[1];
+                graphic.updateProps(el, {
+                    scaleX: nodeScale,
+                    scaleY: nodeScale
+                }, seriesModel, idx);
+            }
+            else {
+                el.setSymbolScale(nodeScale);
+            }
         });
     }
 
