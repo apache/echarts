@@ -45,6 +45,7 @@ under the License.
     <div id="main1"></div>
     <div id="main2"></div>
     <div id="main3"></div>
+    <div id="main_inside_pan_one_category"></div>
 
 
     <script>
@@ -283,6 +284,68 @@ under the License.
                 option.dataZoom[0].type = 'inside';
                 chart.setOption(option);
             }, 3000);
+        });
+
+    </script>
+
+
+    <script>
+
+        require([
+            'echarts'
+        ], function (echarts) {
+
+            var categories = [];
+            for (var i = 0; i < 30; i++) {
+                categories.push('c' + i);
+            }
+
+            var option = {
+                animation: false,
+                xAxis: {
+                    type: 'category',
+                    data: categories
+                },
+                yAxis: {
+                },
+                dataZoom: [{
+                    type: 'inside',
+                    startValue: 0,
+                    endValue: 0
+                }],
+                series: [{
+                    type: 'bar',
+                    data: categories.map(function (name, idx) {
+                        return idx + 1;
+                    })
+                }]
+            };
+
+            function getWindowInfo() {
+                var dataZoom = chart.getOption().dataZoom[0];
+                return {
+                    startValue: dataZoom.startValue,
+                    endValue: dataZoom.endValue
+                };
+            }
+
+            var chart = testHelper.create(echarts, 'main_inside_pan_one_category', {
+                title: [
+                    'Inside dataZoom on a category axis with **only one category** shown (startValue === endValue).',
+                    'Drag the plot left or right: it should **move to the next or previous category**.',
+                    'Dragging across the whole plot should move by one category.'
+                ],
+                option: option,
+                width: 600,
+                height: 300,
+                infoKey: 'window',
+                info: {}
+            });
+
+            chart.__testHelper.updateInfo(getWindowInfo(), 'window');
+            chart.on('datazoom', function () {
+                chart.__testHelper.updateInfo(getWindowInfo(), 'window');
+            });
         });
 
     </script>
