@@ -41,6 +41,7 @@ under the License.
 
         <div id="main0"></div>
         <div id="main1"></div>
+        <div id="main2"></div>
 
 
         <script>
@@ -155,6 +156,17 @@ under the License.
                 chart = myChart = testHelper.create(echarts, 'main1', {
                     title: 'Check label color and correct when dataZoomed',
                     option: option
+                });
+
+                testHelper.create(echarts, 'main2', {
+                    title: 'Horizontal bars should meet one continuous axis line at zero.',
+                    height: 240,
+                    option: {
+                        grid: {left: 60},
+                        xAxis: {},
+                        yAxis: {data: ['A', 'B', 'C']},
+                        series: {type: 'bar', data: [3, 2, 4]}
+                    }
                 });
             });
 
