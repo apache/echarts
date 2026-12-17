@@ -207,6 +207,12 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
     // Props about data selection
     // ---------------------------------------
     private _selectedDataIndicesMap: Dictionary<number> = {};
+    private _nearestDimAscendingCache?: {
+        store: unknown;
+        dimIdx: number;
+        count: number;
+        isAscending: boolean;
+    };
     readonly preventUsingHoverLayer: boolean;
 
     static protoInitialize = (function () {
@@ -490,7 +496,9 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
         // Performance-sensitive on large data (triggered by `tooltip`/`axisPointer` frequently).
         const dimIdx = data.getDimensionIndex(dim);
         const store = data.getStore();
-        for (let idx = 0, len = store.count(); idx < len; idx++) {
+        const len = store.count();
+
+        const checkCandidate = (idx: number) => {
             const dimValue = store.get(dimIdx, idx);
             const dataCoord = axis.dataToCoord(dimValue);
             const diff = targetCoord - dataCoord;
@@ -513,6 +521,71 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
                     nearestIndices[nearestIndicesLen++] = idx;
                 }
             }
+        };
+
+        if (len > 0 && dimIdx >= 0 && axis.type !== 'log'
+            && typeof value === 'number' && isFinite(value)
+        ) {
+            let cache = this._nearestDimAscendingCache;
+            if (!cache || cache.store !== store || cache.dimIdx !== dimIdx || cache.count !== len) {
+                let isAscending = true;
+                let prev = -Infinity;
+                for (let i = 0; i < len; i++) {
+                    const v = store.get(dimIdx, i);
+                    if (typeof v !== 'number' || !isFinite(v) || v < prev) {
+                        isAscending = false;
+                        break;
+                    }
+                    prev = v;
+                }
+                cache = { store, dimIdx, count: len, isAscending };
+                this._nearestDimAscendingCache = cache;
+            }
+
+            if (cache.isAscending) {
+                let low = 0;
+                let high = len;
+                while (low < high) {
+                    const mid = (low + high) >>> 1;
+                    if ((store.get(dimIdx, mid) as number) < value) {
+                        low = mid + 1;
+                    }
+                    else {
+                        high = mid;
+                    }
+                }
+
+                // Check the run of equal values immediately to the left of `low`.
+                if (low > 0) {
+                    const leftVal = store.get(dimIdx, low - 1);
+                    let leftStart = low - 1;
+                    while (leftStart > 0 && store.get(dimIdx, leftStart - 1) === leftVal) {
+                        leftStart--;
+                    }
+                    for (let idx = leftStart; idx < low; idx++) {
+                        checkCandidate(idx);
+                    }
+                }
+
+                // Check the run of equal values starting at `low`.
+                if (low < len) {
+                    const rightVal = store.get(dimIdx, low);
+                    let rightEnd = low;
+                    while (rightEnd + 1 < len && store.get(dimIdx, rightEnd + 1) === rightVal) {
+                        rightEnd++;
+                    }
+                    for (let idx = low; idx <= rightEnd; idx++) {
+                        checkCandidate(idx);
+                    }
+                }
+
+                nearestIndices.length = nearestIndicesLen;
+                return nearestIndices;
+            }
+        }
+
+        for (let idx = 0; idx < len; idx++) {
+            checkCandidate(idx);
         }
 
         nearestIndices.length = nearestIndicesLen;
