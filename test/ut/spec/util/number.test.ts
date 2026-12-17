@@ -307,6 +307,10 @@ describe('util/number', function () {
             expect(+parseDate('2012-03-04T05:06:07.123-0700')).toEqual(1330862767123);
             expect(+parseDate('2012-03-04T05:06:07.123-07:00')).toEqual(1330862767123);
             expect(+parseDate('2012-03-04T5:6:7.123-07:00')).toEqual(1330862767123);
+            expect(+parseDate('2012-03-01T12:22:33+05:30')).toEqual(+new Date('2012-03-01T06:52:33Z'));
+            expect(+parseDate('2012-03-01T12:22:33+0530')).toEqual(+new Date('2012-03-01T06:52:33Z'));
+            expect(+parseDate('2012-03-01T12:22:33-05:30')).toEqual(+new Date('2012-03-01T17:52:33Z'));
+            expect(+parseDate('2012-03-01T12:22:33-0530')).toEqual(+new Date('2012-03-01T17:52:33Z'));
             expect(+parseDate('2012-03-04T05:06:07.123000Z')).toEqual(+new Date('2012-03-04T05:06:07.123Z'));
 
             // Other string
