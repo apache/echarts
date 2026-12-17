@@ -989,7 +989,7 @@ function createOrUpdateAxesView(
                 axis.axisBuilder.build({axisName: true}, {nameMarginLevel: nameMarginLevelMap[xy]});
             }
             if (isDetermine) {
-                axis.axisBuilder.build({axisLine: true});
+                axis.axisBuilder.build({axisLine: true}, axis.type === 'category' ? {gridRect} : undefined);
             }
         }
     }));
