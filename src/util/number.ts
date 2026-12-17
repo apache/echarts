@@ -539,15 +539,18 @@ export function parseDate(value: unknown): Date {
         // So we should not use `new Date`, but use `Date.UTC`.
         else {
             let hour = +match[4] || 0;
+            let minute = +(match[5] || 0);
             if (match[8].toUpperCase() !== 'Z') {
+                const sign = match[8][0] === '-' ? -1 : 1;
                 hour -= +match[8].slice(0, 3);
+                minute -= sign * (+match[8].slice(-2));
             }
             return new Date(Date.UTC(
                 +match[1],
                 +(match[2] || 1) - 1,
                 +match[3] || 1,
                 hour,
-                +(match[5] || 0),
+                minute,
                 +match[6] || 0,
                 match[7] ? +match[7].substring(0, 3) : 0
             ));
