@@ -36,6 +36,7 @@ async function installTs() {
 async function runTests() {
     const casesESM = await globby(__dirname + '/../test/types/esm/*.ts');
     const casesCJS = await globby(__dirname + '/../test/types/cjs/*.ts');
+    const casesSSRClientCJS = casesCJS.filter(file => file.endsWith('/ssr-client.ts'));
     const casesNoModule = await globby(__dirname + '/../test/types/no-module/*.ts');
 
     const tsVersions = getTypeScriptVersions();
@@ -90,6 +91,8 @@ async function runTests() {
         // await singleTest(ts, version, 'ESNext', 'node', casesESM);
         // await singleTest(ts, version, 'ESNext', 'Bundler', casesESM);
         await singleTest(ts, version, 'NodeNext', 'NodeNext', casesESM);
+        await singleTest(ts, version, 'Node16', 'Node16', casesSSRClientCJS);
+        await singleTest(ts, version, 'NodeNext', 'NodeNext', casesSSRClientCJS);
         // await singleTest(ts, version, 'NodeNext', 'NodeNext', casesCJS);
 
         console.log(`Finished test of tsVersion ${version}`);
