@@ -103,7 +103,7 @@ function doThemeRiverLayout(
 
     const base = computeBaseline(layerPoints);
     const baseLine = base.y0;
-    const ky = height / base.max;
+    const ky = base.max === 0 ? 0 : height / base.max;
 
     // set layout information for each item.
     const n = layerSeries.length;
