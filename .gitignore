@@ -202,6 +202,7 @@ todo
 /ssr/client/types
 /ssr/client/index.js
 /ssr/client/index.d.ts
+/ssr/client/index.d.cts
 /core.js
 /core.d.ts
 /charts.js
