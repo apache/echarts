@@ -175,11 +175,12 @@ function computeNodeBreadths(
     if (nodeAlign && nodeAlign !== 'left') {
         adjustNodeWithNodeAlign(nodes, nodeAlign, orient, maxDepth);
     }
-    const kx = orient === 'vertical'
-        ? (height - nodeWidth) / maxDepth
-        : (width - nodeWidth) / maxDepth;
+    const extent = (orient === 'vertical' ? height : width) - nodeWidth;
+    const singleLayer = maxDepth === 0;
+    const kx = singleLayer ? 0 : extent / maxDepth;
+    const offset = singleLayer && nodeAlign === 'right' ? extent : 0;
 
-    scaleNodeBreadths(nodes, kx, orient);
+    scaleNodeBreadths(nodes, kx, offset, orient);
 }
 
 function isNodeDepth(node: GraphNode) {
@@ -244,10 +245,11 @@ function moveSinksRight(nodes: GraphNode[], maxDepth: number) {
  *
  * @param nodes  node of sankey view
  * @param kx   multiple used to scale nodes
+ * @param offset  offset along the layout axis
  */
-function scaleNodeBreadths(nodes: GraphNode[], kx: number, orient: LayoutOrient) {
+function scaleNodeBreadths(nodes: GraphNode[], kx: number, offset: number, orient: LayoutOrient) {
     zrUtil.each(nodes, function (node) {
-        const nodeDepth = node.getLayout().depth * kx;
+        const nodeDepth = node.getLayout().depth * kx + offset;
         orient === 'vertical'
             ? node.setLayout({y: nodeDepth}, true)
             : node.setLayout({x: nodeDepth}, true);
