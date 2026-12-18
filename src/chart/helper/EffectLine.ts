@@ -76,7 +76,9 @@ class EffectLine extends graphic.Group {
         const color = effectModel.get('color') || (lineStyle && lineStyle.stroke);
         let symbol = this.childAt(1) as ECSymbolOnEffectLine;
 
-        if (this._symbolType !== symbolType) {
+        const symbolChanged = this._symbolType !== symbolType;
+
+        if (symbolChanged) {
             // Remove previous
             this.remove(symbol);
 
@@ -106,13 +108,14 @@ class EffectLine extends graphic.Group {
         this._symbolType = symbolType;
         this._symbolScale = size;
 
-        this._updateEffectAnimation(lineData, effectModel, idx);
+        this._updateEffectAnimation(lineData, effectModel, idx, symbolChanged);
     }
 
     private _updateEffectAnimation(
         lineData: SeriesData,
         effectModel: Model<LineDrawModelOption['effect']>,
-        idx: number
+        idx: number,
+        symbolChanged: boolean
     ) {
 
         const symbol = this.childAt(1) as ECSymbolOnEffectLine;
@@ -139,7 +142,7 @@ class EffectLine extends graphic.Group {
             period = this._getLineLength(symbol) / constantSpeed * 1000;
         }
 
-        if (period !== this._period || loop !== this._loop || roundTrip !== this._roundTrip) {
+        if (symbolChanged || period !== this._period || loop !== this._loop || roundTrip !== this._roundTrip) {
             symbol.stopAnimation();
             let delayNum: number;
             if (zrUtil.isFunction(delayExpr)) {
@@ -253,7 +256,7 @@ class EffectLine extends graphic.Group {
         (this.childAt(0) as Line).updateLayout(lineData, idx);
 
         const effectModel = lineData.getItemModel<LineDrawModelOption>(idx).getModel('effect');
-        this._updateEffectAnimation(lineData, effectModel, idx);
+        this._updateEffectAnimation(lineData, effectModel, idx, false);
     }
 }
 export default EffectLine;
