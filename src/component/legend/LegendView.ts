@@ -190,7 +190,16 @@ class LegendView extends ComponentView {
             !seriesModel.get('legendHoverLink') && excludeSeriesId.push(seriesModel.id);
         });
 
-        each(legendModel.getData(), function (legendItemModel, dataIndex) {
+        const legendData = legendModel.getData();
+        // Keep labels on the same baseline when icons have different heights.
+        let rowHeight = 0;
+        if (orient === 'horizontal') {
+            each(legendData, item => {
+                rowHeight = Math.max(rowHeight, item.get('itemHeight'));
+            });
+        }
+
+        each(legendData, function (legendItemModel, dataIndex) {
             const name = legendItemModel.get('name');
 
             // Use empty string or \n as a newline string
@@ -225,7 +234,7 @@ class LegendView extends ComponentView {
 
                 const itemGroup = this._createItem(
                     seriesModel, name, dataIndex,
-                    legendItemModel, legendModel, itemAlign,
+                    legendItemModel, legendModel, itemAlign, rowHeight,
                     lineVisualStyle, style, legendIcon, selectMode, api
                 );
 
@@ -280,7 +289,7 @@ class LegendView extends ComponentView {
 
                         const itemGroup = this._createItem(
                             seriesModel, name, dataIndex,
-                            legendItemModel, legendModel, itemAlign,
+                            legendItemModel, legendModel, itemAlign, rowHeight,
                             {}, style, legendIcon, selectMode, api
                         );
 
@@ -388,6 +397,7 @@ class LegendView extends ComponentView {
         legendItemModel: LegendModel['_data'][number],
         legendModel: LegendModel,
         itemAlign: LegendOption['align'],
+        rowHeight: number,
         lineVisualStyle: LineStyleProps,
         itemVisualStyle: PathStyleProps,
         legendIcon: string,
@@ -395,8 +405,8 @@ class LegendView extends ComponentView {
         api: ExtensionAPI
     ) {
         const drawType = seriesModel.visualDrawType;
-        const itemWidth = legendModel.get('itemWidth');
-        const itemHeight = legendModel.get('itemHeight');
+        const itemWidth = legendItemModel.get('itemWidth');
+        const itemHeight = legendItemModel.get('itemHeight');
         const isSelected = legendModel.isSelected(name);
 
         const iconRotate = legendItemModel.get('symbolRotate');
@@ -419,11 +429,12 @@ class LegendView extends ComponentView {
 
         const textStyleModel = legendItemModel.getModel('textStyle');
 
+        let icon: Element;
         if (zrUtil.isFunction(seriesModel.getLegendIcon)
             && (!legendIconType || legendIconType === 'inherit')
         ) {
             // Series has specific way to define legend icon
-            itemGroup.add(seriesModel.getLegendIcon({
+            icon = seriesModel.getLegendIcon({
                 itemWidth,
                 itemHeight,
                 icon: legendIcon,
@@ -431,7 +442,7 @@ class LegendView extends ComponentView {
                 itemStyle: style.itemStyle,
                 lineStyle: style.lineStyle,
                 symbolKeepAspect
-            }));
+            });
         }
         else {
             // Use default legend icon policy for most series
@@ -441,7 +452,7 @@ class LegendView extends ComponentView {
                     : iconRotate
                 )
                 : 0; // No rotation for no icon
-            itemGroup.add(getDefaultLegendIcon({
+            icon = getDefaultLegendIcon({
                 itemWidth,
                 itemHeight,
                 icon: legendIcon,
@@ -449,8 +460,13 @@ class LegendView extends ComponentView {
                 itemStyle: style.itemStyle,
                 lineStyle: style.lineStyle,
                 symbolKeepAspect
-            }));
+            });
         }
+
+        if (rowHeight > itemHeight) {
+            icon.y += (rowHeight - itemHeight) / 2;
+        }
+        itemGroup.add(icon);
 
         const textX = itemAlign === 'left' ? itemWidth + 5 : -5;
         const textAlign = itemAlign as ZRTextAlign;
@@ -471,7 +487,7 @@ class LegendView extends ComponentView {
             style: createTextStyle(textStyleModel, {
                 text: content,
                 x: textX,
-                y: itemHeight / 2,
+                y: (rowHeight || itemHeight) / 2,
                 fill: textColor,
                 align: textAlign,
                 verticalAlign: 'middle'
@@ -479,8 +495,12 @@ class LegendView extends ComponentView {
         }));
 
         // Add a invisible rect to increase the area of mouse hover
+        const hitArea = itemGroup.getBoundingRect();
+        if (rowHeight > itemHeight) {
+            hitArea.union(new graphic.BoundingRect(0, 0, itemWidth, rowHeight));
+        }
         const hitRect = new graphic.Rect({
-            shape: itemGroup.getBoundingRect(),
+            shape: hitArea,
             style: {
                 // Cannot use 'invisible' because SVG SSR will miss the node
                 fill: 'transparent'

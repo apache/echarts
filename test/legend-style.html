@@ -37,6 +37,7 @@ under the License.
         <div id="main1"></div>
         <div id="main2"></div>
         <div id="main3"></div>
+        <div id="main4"></div>
 
         <script>
             function getData(seriesId) {
@@ -331,5 +332,34 @@ under the License.
             });
         });
     </script>
+        <script>
+        require(['echarts'], function (echarts) {
+            testHelper.create(echarts, 'main4', {
+                title: [
+                    '**Per-item legend icon sizes**',
+                    'The icons should be 12 × 16, 30 × 26 and 30 × 16. The labels should line up.'
+                ],
+                option: {
+                    legend: {
+                        top: 10,
+                        itemWidth: 30,
+                        itemHeight: 16,
+                        data: [
+                            { name: 'Narrow', icon: 'rect', itemWidth: 12 },
+                            { name: 'Tall', icon: 'rect', itemHeight: 26 },
+                            'Default'
+                        ]
+                    },
+                    xAxis: { type: 'category', data: ['Mon', 'Tue', 'Wed'] },
+                    yAxis: {},
+                    series: [
+                        { name: 'Narrow', type: 'bar', data: [3, 5, 4] },
+                        { name: 'Tall', type: 'bar', data: [6, 4, 5] },
+                        { name: 'Default', type: 'line', data: [4, 3, 6] }
+                    ]
+                }
+            });
+        });
+        </script>
     </body>
 </html>

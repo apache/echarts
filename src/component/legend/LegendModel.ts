@@ -94,6 +94,15 @@ export interface LegendStyleOption {
     icon?: string
 
     /**
+     * Width of legend symbol
+     */
+    itemWidth?: number
+    /**
+     * Height of legend symbol
+     */
+    itemHeight?: number
+
+    /**
      * Color when legend item is not selected
      */
     inactiveColor?: ColorString
@@ -189,14 +198,6 @@ export interface LegendOption extends ComponentOption, LegendStyleOption,
      * @default 10
      */
     itemGap?: number
-    /**
-     * Width of legend symbol
-     */
-    itemWidth?: number
-    /**
-     * Height of legend symbol
-     */
-    itemHeight?: number
 
     selectedMode?: boolean | 'single' | 'multiple'
     /**
