@@ -22,7 +22,7 @@ import { createChart, getECModel } from '../../core/utHelper';
 import { EChartsType } from '@/src/echarts';
 import CartesianAxisModel from '@/src/coord/cartesian/AxisModel';
 import IntervalScale from '@/src/scale/Interval';
-import { intervalScaleNiceTicks } from '@/src/scale/helper';
+import { intervalScaleEnsureValidExtent, intervalScaleNiceTicks } from '@/src/scale/helper';
 import { getPrecisionSafe } from '@/src/util/number';
 import { scaleCalcNice2 } from '@/src/coord/axisNiceTicks';
 import { NumericAxisBaseOptionCommon, ValueAxisBaseOption } from '@/src/coord/axisCommonTypes';
@@ -114,6 +114,29 @@ describe('scale_interval', function () {
         });
     });
 
+
+    describe('ensureValidExtent', function () {
+        it('keeps a fixed min when all values are equal', function () {
+            expect(intervalScaleEnsureValidExtent([100, 100], [true, false]))
+                .toEqual([100, 150]);
+            expect(intervalScaleEnsureValidExtent([-100, -100], [true, false]))
+                .toEqual([-100, -50]);
+        });
+
+        it('keeps a fixed max when all values are equal', function () {
+            expect(intervalScaleEnsureValidExtent([100, 100], [false, true]))
+                .toEqual([50, 100]);
+            expect(intervalScaleEnsureValidExtent([0, 0], [false, true]))
+                .toEqual([-1, 0]);
+        });
+
+        it('still expands both sides when nothing is fixed', function () {
+            expect(intervalScaleEnsureValidExtent([100, 100], [false, false]))
+                .toEqual([50, 150]);
+            expect(intervalScaleEnsureValidExtent([0, 0], [false, false]))
+                .toEqual([0, 1]);
+        });
+    });
 
     describe('ticks', function () {
 
