@@ -83,6 +83,23 @@ describe('util/model', function () {
                 [item('3', [4, 5, 7, 8]), item('4', [4])]
             ]);
 
+            // An item repeated in B that also exists in A should stay removed,
+            // instead of being added back by the second occurrence.
+            expect(compressBatches(
+                [item(3, 4)],
+                [item(3, 4), item(3, 4)]
+            )).toEqual([
+                [],
+                []
+            ]);
+            expect(compressBatches(
+                [item(3, [4, 5])],
+                [item(3, [4, 4, 6])]
+            )).toEqual([
+                [item('3', [5])],
+                [item('3', [6])]
+            ]);
+
             // should not has empty array
             expect(compressBatches(
                 [item(3, [4, 5, 8])],

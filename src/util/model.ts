@@ -654,7 +654,7 @@ export function compressBatches(
 
     type InnerMap = {
         [seriesId: string]: {
-            [dataIndex: string]: 1
+            [dataIndex: string]: number
         }
     };
     const mapA = {} as InnerMap;
@@ -679,8 +679,11 @@ export function compressBatches(
 
                 if (otherDataIndices && otherDataIndices[dataIndex]) {
                     otherDataIndices[dataIndex] = null;
+                    // Mark the cancelled item with 0 so that a repeated item
+                    // in this batch does not add it back.
+                    (map[seriesId] || (map[seriesId] = {}))[dataIndex] = 0;
                 }
-                else {
+                else if (!(map[seriesId] && map[seriesId][dataIndex] === 0)) {
                     (map[seriesId] || (map[seriesId] = {}))[dataIndex] = 1;
                 }
             }
@@ -690,7 +693,7 @@ export function compressBatches(
     function mapToArray(map: Dictionary<any>, isData?: boolean): any[] {
         const result = [];
         for (const i in map) {
-            if (map.hasOwnProperty(i) && map[i] != null) {
+            if (map.hasOwnProperty(i) && map[i]) {
                 if (isData) {
                     result.push(+i);
                 }
