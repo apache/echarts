@@ -325,8 +325,10 @@ export function windowOpen(link: string, target: string): void {
     /* global window */
     if (target === '_blank' || target === 'blank') {
         const blank = window.open();
-        blank.opener = null;
-        blank.location.href = link;
+        if (blank) {
+            blank.opener = null;
+            blank.location.href = link;
+        }
     }
     else {
         window.open(link, target);
