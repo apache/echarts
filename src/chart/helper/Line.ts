@@ -345,7 +345,9 @@ class Line extends graphic.Group {
     }
 
     updateLayout(lineData: SeriesData, idx: number) {
-        this.childOfName('line').stopAnimation();
+        const linePath = this.childOfName('line');
+        linePath.stopAnimation('enter', true);
+        linePath.stopAnimation('update', true);
         this.setLinePoints(lineData.getItemLayout(idx));
     }
 
