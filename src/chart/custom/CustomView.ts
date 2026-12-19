@@ -78,6 +78,7 @@ import CustomSeriesModel, {
     CustomElementOption,
     CustomElementOptionOnState,
     CustomSVGPathOption,
+    CustomSVGPathShapeOption,
     CustomBaseZRPathOption,
     CustomDisplayableOption,
     CustomSeriesRenderItemAPI,
@@ -338,19 +339,20 @@ function createEl(elOption: CustomElementOption): Element {
     // overwritten by users, so do them first.
     if (graphicType === 'path') {
         const shape = (elOption as CustomSVGPathOption).shape;
-        // Using pathRect brings convenience to users sacle svg path.
-        const pathRect = (shape.width != null && shape.height != null)
-            ? {
-                x: shape.x || 0,
-                y: shape.y || 0,
-                width: shape.width,
-                height: shape.height
-            } as RectLike
-            : null;
+        // Using pathRect brings convenience to users scale svg path.
+        const pathRect = createSVGPathRect(shape);
         const pathData = getPathData(shape);
         // Path is also used for icon, so layout 'center' by default.
-        el = graphicUtil.makePath(pathData, null, pathRect, shape.layout || 'center');
-        customInnerStore(el).customPathData = pathData;
+        el = graphicUtil.makePath(pathData, null, pathRect, (shape && shape.layout) || 'center');
+        const elInner = customInnerStore(el);
+        elInner.customPathData = pathData;
+        elInner.customPathShape = shape ? {
+            x: shape.x,
+            y: shape.y,
+            width: shape.width,
+            height: shape.height,
+            layout: shape.layout
+        } : {};
     }
     else if (graphicType === 'image') {
         el = new graphicUtil.Image({});
@@ -532,6 +534,10 @@ function updateElNormal(
                 (styleOpt as PathStyleProps).decal = decalPattern;
             }
         }
+    }
+
+    if (!isInit && customInnerStore(el).customGraphicType === 'path' && graphicUtil.isSVGPath(el)) {
+        updateSVGPathShape(el, elOption as CustomSVGPathOption);
     }
 
     applyUpdateTransition(el, elOption, seriesModel, {
@@ -1112,7 +1118,6 @@ function doCreateOrUpdateEl(
 function doesElNeedRecreate(el: Element, elOption: CustomElementOption, seriesModel: CustomSeriesModel): boolean {
     const elInner = customInnerStore(el);
     const elOptionType = elOption.type;
-    const elOptionShape = (elOption as CustomBaseZRPathOption).shape;
     const elOptionStyle = (elOption as CustomDisplayableOption).style;
     return (
         // Always create new if universal transition is enabled.
@@ -1121,10 +1126,6 @@ function doesElNeedRecreate(el: Element, elOption: CustomElementOption, seriesMo
         // If `elOptionType` is `null`, follow the merge principle.
         || (elOptionType != null
             && elOptionType !== elInner.customGraphicType
-        )
-        || (elOptionType === 'path'
-            && hasOwnPathData(elOptionShape as CustomSVGPathOption['shape'])
-            && getPathData(elOptionShape as CustomSVGPathOption['shape']) !== elInner.customPathData
         )
         || (elOptionType === 'image'
             && hasOwn(elOptionStyle, 'image')
@@ -1484,11 +1485,82 @@ function processRemove(this: DataDiffer<DiffGroupContext>, oldIndex: number): vo
 /**
  * @return SVG Path data.
  */
-function getPathData(shape: CustomSVGPathOption['shape']): string {
+function getPathData(shape: CustomSVGPathOption['shape'], fallback?: string): string {
+    if (!shape) {
+        return fallback;
+    }
     // "d" follows the SVG convention.
-    return shape && (shape.pathData || shape.d);
+    if (shape.pathData != null && shape.pathData !== '') {
+        return shape.pathData;
+    }
+    if (shape.d != null && shape.d !== '') {
+        return shape.d;
+    }
+    if (shape.pathData === '' || shape.d === '') {
+        return '';
+    }
+    return fallback;
 }
 
-function hasOwnPathData(shape: CustomSVGPathOption['shape']): boolean {
-    return shape && (hasOwn(shape, 'pathData') || hasOwn(shape, 'd'));
+function createSVGPathRect(shape: CustomSVGPathShapeOption): RectLike {
+    return (shape && shape.width != null && shape.height != null)
+        ? {
+            x: shape.x || 0,
+            y: shape.y || 0,
+            width: shape.width,
+            height: shape.height
+        } as RectLike
+        : null;
+}
+
+function updateSVGPathShape(
+    el: graphicUtil.SVGPath,
+    elOption: CustomSVGPathOption
+): void {
+    const shape = elOption && elOption.shape;
+    if (!shape) {
+        return;
+    }
+    const elInner = customInnerStore(el);
+    const prevShape = elInner.customPathShape || (elInner.customPathShape = {});
+    const prevPathData = elInner.customPathData;
+
+    const nextPathData = getPathData(shape, prevPathData);
+
+    const nextX = shape.x != null ? shape.x : prevShape.x;
+    const nextY = shape.y != null ? shape.y : prevShape.y;
+    const nextWidth = shape.width != null ? shape.width : prevShape.width;
+    const nextHeight = shape.height != null ? shape.height : prevShape.height;
+    const nextLayout = shape.layout != null ? shape.layout : prevShape.layout;
+
+    const prevHasRect = prevShape.width != null && prevShape.height != null;
+    const nextHasRect = nextWidth != null && nextHeight != null;
+    const pathDataChanged = nextPathData !== prevPathData;
+    const rectChanged = prevHasRect !== nextHasRect
+        || (nextHasRect && (
+            (prevShape.x || 0) !== (nextX || 0)
+            || (prevShape.y || 0) !== (nextY || 0)
+            || prevShape.width !== nextWidth
+            || prevShape.height !== nextHeight
+            || (prevShape.layout || 'center') !== (nextLayout || 'center')
+        ));
+
+    elInner.customPathData = nextPathData;
+    prevShape.x = nextX;
+    prevShape.y = nextY;
+    prevShape.width = nextWidth;
+    prevShape.height = nextHeight;
+    prevShape.layout = nextLayout;
+
+    if (pathDataChanged || rectChanged) {
+        const newPath = graphicUtil.makePath(
+            nextPathData,
+            null,
+            createSVGPathRect(prevShape),
+            nextLayout || 'center'
+        );
+        el.buildPath = newPath.buildPath;
+        el.applyTransform = newPath.applyTransform;
+        el.dirtyShape();
+    }
 }

@@ -26,7 +26,7 @@ import { cloneValue } from 'zrender/src/animation/Animator';
 import Displayable, { DisplayableProps } from 'zrender/src/graphic/Displayable';
 import Model from '../model/Model';
 import { getAnimationConfig } from './basicTransition';
-import { Path } from '../util/graphic';
+import { Path, isSVGPath } from '../util/graphic';
 import { warn } from '../util/log';
 import { AnimationOption, AnimationOptionMixin, ZRStyleProps } from '../util/types';
 import { Dictionary } from 'zrender/src/core/types';
@@ -147,6 +147,7 @@ export function applyUpdateTransition(
 
     const transFromProps = {} as ElementProps;
     const propsToSet = {} as ElementProps;
+    const isElSVGPath = isSVGPath(el);
 
     prepareTransformAllPropsFinal(el, elOption, propsToSet);
 
@@ -164,13 +165,17 @@ export function applyUpdateTransition(
         }
     }
     else {
-        prepareShapeOrExtraAllPropsFinal('shape', elOption, propsToSet);
+        if (!isElSVGPath) {
+            prepareShapeOrExtraAllPropsFinal('shape', elOption, propsToSet);
+        }
         prepareShapeOrExtraAllPropsFinal('extra', elOption, propsToSet);
     }
 
     if (!isInit && hasAnimation) {
         prepareTransformTransitionFrom(el, elOption, transFromProps);
-        prepareShapeOrExtraTransitionFrom('shape', el, elOption, transFromProps);
+        if (!isElSVGPath) {
+            prepareShapeOrExtraTransitionFrom('shape', el, elOption, transFromProps);
+        }
         prepareShapeOrExtraTransitionFrom('extra', el, elOption, transFromProps);
         prepareStyleTransitionFrom(el, elOption, styleOpt, transFromProps);
     }
@@ -184,12 +189,27 @@ export function applyUpdateTransition(
         if (isInit) {
             const enterFromProps: ElementProps = {};
             each(ELEMENT_ANIMATABLE_PROPS, propName => {
+                if (isElSVGPath && propName === 'shape') {
+                    return;
+                }
                 const prop: TransitionOptionMixin = propName ? elOption[propName] : elOption;
                 if (prop && prop.enterFrom) {
-                    if (propName) {
-                        (enterFromProps as any)[propName] = (enterFromProps as any)[propName] || {};
+                    if (isElSVGPath && !propName) {
+                        const src = prop.enterFrom as Dictionary<unknown>;
+                        const srcKeys = keys(src);
+                        for (let k = 0; k < srcKeys.length; k++) {
+                            const key = srcKeys[k];
+                            if (key !== 'shape') {
+                                (enterFromProps as Dictionary<unknown>)[key] = src[key];
+                            }
+                        }
                     }
-                    extend(propName ? (enterFromProps as any)[propName] : enterFromProps, prop.enterFrom);
+                    else {
+                        if (propName) {
+                            (enterFromProps as any)[propName] = (enterFromProps as any)[propName] || {};
+                        }
+                        extend(propName ? (enterFromProps as any)[propName] : enterFromProps, prop.enterFrom);
+                    }
                 }
             });
             const config = getElementAnimationConfig('enter', el, elOption, animatableModel, dataIndex);
@@ -209,18 +229,37 @@ export function applyUpdateTransition(
 
 export function updateLeaveTo(el: Element, elOption: TransitionElementOption) {
     // Try merge to previous set leaveTo
+    const isElSVGPath = isSVGPath(el);
     let leaveToProps: ElementProps = transitionInnerStore(el).leaveToProps;
     for (let i = 0; i < ELEMENT_ANIMATABLE_PROPS.length; i++) {
         const propName = ELEMENT_ANIMATABLE_PROPS[i];
+        if (isElSVGPath && propName === 'shape') {
+            continue;
+        }
         const prop: TransitionOptionMixin = propName ? elOption[propName] : elOption;
         if (prop && prop.leaveTo) {
-            if (!leaveToProps) {
-                leaveToProps = transitionInnerStore(el).leaveToProps = {};
+            if (isElSVGPath && !propName) {
+                const src = prop.leaveTo as Dictionary<unknown>;
+                const srcKeys = keys(src);
+                for (let k = 0; k < srcKeys.length; k++) {
+                    const key = srcKeys[k];
+                    if (key !== 'shape') {
+                        if (!leaveToProps) {
+                            leaveToProps = transitionInnerStore(el).leaveToProps = {};
+                        }
+                        (leaveToProps as Dictionary<unknown>)[key] = src[key];
+                    }
+                }
             }
-            if (propName) {
-                (leaveToProps as any)[propName] = (leaveToProps as any)[propName] || {};
+            else {
+                if (!leaveToProps) {
+                    leaveToProps = transitionInnerStore(el).leaveToProps = {};
+                }
+                if (propName) {
+                    (leaveToProps as any)[propName] = (leaveToProps as any)[propName] || {};
+                }
+                extend(propName ? (leaveToProps as any)[propName] : leaveToProps, prop.leaveTo);
             }
-            extend(propName ? (leaveToProps as any)[propName] : leaveToProps, prop.leaveTo);
         }
     }
 }
