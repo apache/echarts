@@ -109,10 +109,6 @@ export function makeValueReadable(
 
 const TPL_VAR_ALIAS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
 
-const wrapVar = function (varName: string, seriesIdx?: number): string {
-    return '{' + varName + (seriesIdx == null ? '' : seriesIdx) + '}';
-};
-
 export interface TplFormatterParam extends Dictionary<any> {
     // Param name list for mapping `a`, `b`, `c`, `d`, `e`
     $vars: string[];
@@ -135,36 +131,35 @@ export function formatTpl(
     }
 
     const $vars = paramsList[0].$vars || [];
-    for (let i = 0; i < $vars.length; i++) {
-        const alias = TPL_VAR_ALIAS[i];
-        tpl = zrUtil.stringReplace(tpl, wrapVar(alias), wrapVar(alias, 0));
-    }
-    for (let seriesIdx = 0; seriesIdx < seriesLen; seriesIdx++) {
-        for (let k = 0; k < $vars.length; k++) {
-            const val = paramsList[seriesIdx][$vars[k]];
-            tpl = zrUtil.stringReplace(
-                tpl,
-                wrapVar(TPL_VAR_ALIAS[k], seriesIdx),
-                encode ? encodeHTML(val) : val
-            );
+    // Replace in a single pass so that a value which itself looks like a
+    // placeholder, such as a series name containing the text of another
+    // placeholder, is shown as it is instead of being replaced again.
+    return tpl.replace(/\{([a-g])(\d*)\}/g, function (match, alias, seriesIdxStr) {
+        const varIdx = TPL_VAR_ALIAS.indexOf(alias);
+        if (varIdx < 0 || varIdx >= $vars.length) {
+            return match;
         }
-    }
-
-    return tpl;
+        const seriesIdx = seriesIdxStr === '' ? 0 : +seriesIdxStr;
+        if (seriesIdx >= seriesLen || (seriesIdxStr !== '' && seriesIdxStr !== seriesIdx + '')) {
+            return match;
+        }
+        const val = paramsList[seriesIdx][$vars[varIdx]];
+        return encode ? encodeHTML(val) : val;
+    });
 }
 
 /**
  * simple Template formatter
  */
 export function formatTplSimple(tpl: string, param: Dictionary<any>, encode?: boolean) {
-    zrUtil.each(param, function (value, key) {
-        tpl = zrUtil.stringReplace(
-            tpl,
-            '{' + key + '}',
-            encode ? encodeHTML(value) : value
-        );
+    // Replace in a single pass, for the same reason as in formatTpl.
+    return tpl.replace(/\{([^{}]+)\}/g, function (match, key) {
+        if (!zrUtil.hasOwn(param, key)) {
+            return match;
+        }
+        const value = param[key];
+        return encode ? encodeHTML(value) : value;
     });
-    return tpl;
 }
 
 interface RichTextTooltipMarker {
