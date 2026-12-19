@@ -34,7 +34,7 @@ export function getSectorCornerRadius(
     if (!isArray(cornerRadius)) {
         cornerRadius = [cornerRadius, cornerRadius, cornerRadius, cornerRadius];
     }
-    const dr = Math.abs(shape.r || 0 - shape.r0 || 0);
+    const dr = Math.abs((shape.r || 0) - (shape.r0 || 0));
     return {
         cornerRadius: map(cornerRadius, cr => parsePercent(cr, dr))
     };
