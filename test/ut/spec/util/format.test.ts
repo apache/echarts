@@ -50,4 +50,17 @@ describe('template values', function () {
         ])).toBe('$$: 12; $&: 34');
         expect(formatTplSimple('{value}', {value: 12})).toBe('12');
     });
+
+    it('does not replace placeholder-like text inside values', function () {
+        expect(formatTpl('{a}: {c}', {
+            $vars: ['seriesName', 'name', 'value'], seriesName: '{c0}', value: 42
+        })).toBe('{c0}: 42');
+        expect(formatTplSimple('{name}: {value}', {name: '{value}', value: 42}))
+            .toBe('{value}: 42');
+        // Unknown placeholders are left as they are.
+        expect(formatTpl('{a} {g} {a9}', {
+            $vars: ['seriesName'], seriesName: 'S'
+        })).toBe('S {g} {a9}');
+        expect(formatTplSimple('{name} {missing}', {name: 'S'})).toBe('S {missing}');
+    });
 });
