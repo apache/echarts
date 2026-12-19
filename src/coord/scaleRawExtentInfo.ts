@@ -28,7 +28,9 @@ import {
     NumericAxisBoundaryGapOptionItemValue,
 } from './axisCommonTypes';
 import { DimensionIndex, DimensionName, NullUndefined, ScaleDataValue } from '../util/types';
-import { isIntervalScale, isLogScale, isOrdinalScale, isTimeScale } from '../scale/helper';
+import {
+    isIntervalScale, isLogScale, isOrdinalScale, isTimeScale, logScaleLogTick, logScalePowTick
+} from '../scale/helper';
 import {
     makeInner, initExtentForUnion, unionExtentFromNumber, isValidNumberForExtent,
     extentHasValue,
@@ -282,6 +284,25 @@ export class ScaleRawExtentInfo {
         }
 
         const boundaryGap = parseBoundaryGapOption(scale, model);
+
+        // On a log axis the visible span is the difference of the logarithms.
+        // Avoid a round trip for fixed or unpadded endpoints.
+        if (isLogScale(scale) && dataMM[0] > 0 && dataMM[1] > dataMM[0]
+            && (boundaryGap[0] || boundaryGap[1])
+        ) {
+            const base = scale.base;
+            const logMin = logScaleLogTick(dataMM[0], base);
+            const logMax = logScaleLogTick(dataMM[1], base);
+            const logSpan = logMax - logMin;
+            for (let i = 0; i < 2; i++) {
+                if (noZoomEffMM[i] == null && boundaryGap[i]) {
+                    const gap = boundaryGap[i] * logSpan;
+                    const padded = logScalePowTick(i === 0 ? logMin - gap : logMax + gap, base, null);
+                    // Keep the data visible if the padded bound overflows or underflows.
+                    noZoomEffMM[i] = padded > 0 && isFinite(padded) ? padded : dataMM[i];
+                }
+            }
+        }
 
         const span = !isOrdinal
             // PENDING: Historicall behavior but may not reasonable enough.
