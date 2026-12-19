@@ -245,8 +245,12 @@ export function intervalScaleEnsureValidExtent(
             //      Axis has been fixed max 100
             //      Plus data are all 100 and axis extent are [100, 100].
             // Extend to the both side will cause expanded max is larger than fixed max.
-            // So only expand to the smaller side.
-            if (!fixMinMax[1]) {
+            // So only expand to the smaller side. The same applies to a fixed min:
+            // only expand to the larger side.
+            if (fixMinMax[0] && !fixMinMax[1]) {
+                extent[1] += expandSize / 2;
+            }
+            else if (!fixMinMax[1]) {
                 extent[1] += expandSize / 2;
                 extent[0] -= expandSize / 2;
             }
@@ -256,8 +260,11 @@ export function intervalScaleEnsureValidExtent(
         }
         else {
             if (containShapeRequired) {
+                extent[0] = (fixMinMax[0] && !fixMinMax[1]) ? 0 : -1;
+                extent[1] = (fixMinMax[1] && !fixMinMax[0]) ? 0 : 1;
+            }
+            else if (fixMinMax[1] && !fixMinMax[0]) {
                 extent[0] = -1;
-                extent[1] = 1;
             }
             else {
                 extent[1] = 1;
