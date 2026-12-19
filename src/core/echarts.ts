@@ -699,8 +699,11 @@ class ECharts extends Eventful<ECEventDefinition> {
             if (!scheduler.unfinished) {
                 this._zr.flush();
             }
-            // Else, zr flushing be ensue within the same frame,
-            // because zr flushing is after onframe event.
+            else {
+                // Keep zrender awake while progressive tasks remain unfinished,
+                // even if a chunk adds no visible elements (e.g., all-empty data gap).
+                this._zr.wakeUp();
+            }
         }
     }
 
