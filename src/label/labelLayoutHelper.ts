@@ -524,7 +524,7 @@ export function hideOverlap(labelList: LabelLayoutData[]): void {
 
     // TODO, render overflow visible first, put in the displayedLabels.
     labelList.sort(function (a, b) {
-        return ((b.suggestIgnore ? 1 : 0) - (a.suggestIgnore ? 1 : 0))
+        return ((a.suggestIgnore ? 1 : 0) - (b.suggestIgnore ? 1 : 0))
             || (b.priority - a.priority);
     });
 
