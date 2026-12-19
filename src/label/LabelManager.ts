@@ -358,16 +358,31 @@ class LabelManager {
             const degreeToRadian = Math.PI / 180;
             // TODO hostEl should always exists.
             // Or label should not have parent because the x, y is all in global space.
+            // If the host el or the label is in an active state (e.g. `select`,
+            // `emphasis`), the state-applied attributes are only restored when
+            // the state changes. Restoring the normal-state defaults here
+            // (e.g. via `updateLabelLayout()` on roam) would clobber them and
+            // make the label lose its state-specific layout (#18320), so the
+            // current state values are kept instead.
+            const hostInState = !!hostEl && hostEl.currentStates.length > 0 && !!hostEl.textConfig;
+            const labelInState = label.currentStates.length > 0;
+
             if (hostEl) {
                 hostEl.setTextConfig({
                     // Force to set local false.
                     local: false,
                     // Ignore position and rotation config on the host el if x or y is changed.
                     position: (layoutOption.x != null || layoutOption.y != null)
-                        ? null : defaultLabelAttr.attachedPos,
+                        ? null
+                        : (hostInState
+                            ? hostEl.textConfig.position
+                            : defaultLabelAttr.attachedPos),
                     // Ignore rotation config on the host el if rotation is changed.
                     rotation: layoutOption.rotate != null
-                        ? layoutOption.rotate * degreeToRadian : defaultLabelAttr.attachedRot,
+                        ? layoutOption.rotate * degreeToRadian
+                        : (hostInState
+                            ? hostEl.textConfig.rotation
+                            : defaultLabelAttr.attachedRot),
                     offset: [layoutOption.dx || 0, layoutOption.dy || 0]
                 });
             }
@@ -378,7 +393,7 @@ class LabelManager {
                 label.setStyle('x', 0);  // Ignore movement in style. TODO: origin.
                 needsUpdateLabelLine = true;
             }
-            else {
+            else if (!labelInState) {
                 label.x = defaultLabelAttr.x;
                 label.setStyle('x', defaultLabelAttr.style.x);
             }
@@ -389,7 +404,7 @@ class LabelManager {
                 label.setStyle('y', 0);  // Ignore movement in style.
                 needsUpdateLabelLine = true;
             }
-            else {
+            else if (!labelInState) {
                 label.y = defaultLabelAttr.y;
                 label.setStyle('y', defaultLabelAttr.style.y);
             }
@@ -406,15 +421,26 @@ class LabelManager {
             const labelLayoutStore = labelLayoutInnerStore(label);
             labelLayoutStore.needsUpdateLabelLine = needsUpdateLabelLine;
 
-            label.rotation = layoutOption.rotate != null
-                ? layoutOption.rotate * degreeToRadian : defaultLabelAttr.rotation;
+            if (layoutOption.rotate != null) {
+                label.rotation = layoutOption.rotate * degreeToRadian;
+            }
+            else if (!labelInState) {
+                label.rotation = defaultLabelAttr.rotation;
+            }
 
-            label.scaleX = defaultLabelAttr.scaleX;
-            label.scaleY = defaultLabelAttr.scaleY;
+            if (!labelInState) {
+                label.scaleX = defaultLabelAttr.scaleX;
+                label.scaleY = defaultLabelAttr.scaleY;
+            }
 
             for (let k = 0; k < LABEL_OPTION_TO_STYLE_KEYS.length; k++) {
                 const key = LABEL_OPTION_TO_STYLE_KEYS[k];
-                label.setStyle(key, layoutOption[key] != null ? layoutOption[key] : defaultLabelAttr.style[key]);
+                if (layoutOption[key] != null) {
+                    label.setStyle(key, layoutOption[key]);
+                }
+                else if (!labelInState) {
+                    label.setStyle(key, defaultLabelAttr.style[key]);
+                }
             }
 
 
@@ -434,7 +460,9 @@ class LabelManager {
             else {
                 // TODO Other drag functions?
                 label.off('drag');
-                label.cursor = defaultLabelAttr.cursor;
+                if (!labelInState) {
+                    label.cursor = defaultLabelAttr.cursor;
+                }
             }
         }
     }
@@ -618,4 +646,3 @@ class LabelManager {
 
 
 export default LabelManager;
-
