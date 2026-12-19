@@ -1480,10 +1480,14 @@ class ECharts extends Eventful<ECEventDefinition> {
         // There is some real cases that:
         // chart.setOption(option, { lazyUpdate: true });
         // chart.resize();
+        let pendingUpdateParams: UpdateLifecycleParams;
         if (this[PENDING_UPDATE]) {
             if (silent == null) {
                 silent = (this[PENDING_UPDATE] as any).silent;
             }
+            // The pending update is performed here, so its params (e.g. `optionChanged`
+            // and `seriesTransition`) should be kept, as `setTheme` does.
+            pendingUpdateParams = this[PENDING_UPDATE].updateParams;
             needPrepare = true;
             this[PENDING_UPDATE] = null;
         }
@@ -1499,7 +1503,7 @@ class ECharts extends Eventful<ECEventDefinition> {
                     // Disable animation
                     duration: 0
                 }, opts && opts.animation)
-            });
+            }, pendingUpdateParams);
         }
         catch (e) {
             this[IN_EC_CYCLE_KEY] = false;
@@ -2222,7 +2226,8 @@ class ECharts extends Eventful<ECEventDefinition> {
                     // Still dirty
                     if (this[PENDING_UPDATE]) {
                         prepare(this);
-                        updateMethods.update.call(this, payload);
+                        // Keep the params (e.g. `optionChanged` and `seriesTransition`) of the pending update.
+                        updateMethods.update.call(this, payload, this[PENDING_UPDATE].updateParams);
                         this[PENDING_UPDATE] = null;
                     }
                     else {
