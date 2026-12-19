@@ -25,8 +25,10 @@ import ParallelModel from '../../coord/parallel/ParallelModel';
 import { EChartsExtensionInstallRegisters } from '../../extension';
 
 interface ParallelAxisAreaSelectPayload extends Payload {
-    parallelAxisId: string;
-    intervals: ParallelAxisInterval[]
+    parallelAxisId?: string;
+    parallelAxisIndex?: number | number[];
+    parallelAxisName?: string;
+    intervals?: ParallelAxisInterval[];
 }
 
 const actionInfo = {
@@ -45,7 +47,7 @@ export function installParallelActions(registers: EChartsExtensionInstallRegiste
         ecModel.eachComponent(
             {mainType: 'parallelAxis', query: payload},
             function (parallelAxisModel: ParallelAxisModel) {
-                parallelAxisModel.axis.model.setActiveIntervals(payload.intervals);
+                parallelAxisModel.axis.model.setActiveIntervals(payload.intervals || []);
             }
         );
     });
