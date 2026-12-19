@@ -421,16 +421,25 @@ class LabelManager {
             const labelLayoutStore = labelLayoutInnerStore(label);
             labelLayoutStore.needsUpdateLabelLine = needsUpdateLabelLine;
 
-            if (!labelInState) {
-                label.rotation = layoutOption.rotate != null
-                    ? layoutOption.rotate * degreeToRadian : defaultLabelAttr.rotation;
+            if (layoutOption.rotate != null) {
+                label.rotation = layoutOption.rotate * degreeToRadian;
+            }
+            else if (!labelInState) {
+                label.rotation = defaultLabelAttr.rotation;
+            }
 
+            if (!labelInState) {
                 label.scaleX = defaultLabelAttr.scaleX;
                 label.scaleY = defaultLabelAttr.scaleY;
+            }
 
-                for (let k = 0; k < LABEL_OPTION_TO_STYLE_KEYS.length; k++) {
-                    const key = LABEL_OPTION_TO_STYLE_KEYS[k];
-                    label.setStyle(key, layoutOption[key] != null ? layoutOption[key] : defaultLabelAttr.style[key]);
+            for (let k = 0; k < LABEL_OPTION_TO_STYLE_KEYS.length; k++) {
+                const key = LABEL_OPTION_TO_STYLE_KEYS[k];
+                if (layoutOption[key] != null) {
+                    label.setStyle(key, layoutOption[key]);
+                }
+                else if (!labelInState) {
+                    label.setStyle(key, defaultLabelAttr.style[key]);
                 }
             }
 
@@ -448,10 +457,12 @@ class LabelManager {
                     label.on('drag', createDragHandler(hostEl, hostModel.getModel('labelLine')));
                 }
             }
-            else if (!labelInState) {
+            else {
                 // TODO Other drag functions?
                 label.off('drag');
-                label.cursor = defaultLabelAttr.cursor;
+                if (!labelInState) {
+                    label.cursor = defaultLabelAttr.cursor;
+                }
             }
         }
     }
@@ -635,4 +646,3 @@ class LabelManager {
 
 
 export default LabelManager;
-
