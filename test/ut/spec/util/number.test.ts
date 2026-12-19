@@ -298,9 +298,12 @@ describe('util/number', function () {
             expect(+parseDate('2012-03-04T05:06:07')).toEqual(+new Date('2012-03-04T05:06:07'));
             expect(+parseDate('2012-03-04T05:06:07.123')).toEqual(+new Date('2012-03-04T05:06:07.123'));
             expect(+parseDate('2012-03-04T05:06:07,123')).toEqual(+new Date('2012-03-04T05:06:07.123'));
-            // TODO new Date('2012-03-04T05:06:07.12') is same to '2012-03-04T05:06:07.120', not '2012-03-04T05:06:07.012'
-            expect(+parseDate('2012-03-04T05:06:07.12')).toEqual(+new Date('2012-03-04T05:06:07.012'));
-            expect(+parseDate('2012-03-04T05:06:07.1')).toEqual(+new Date('2012-03-04T05:06:07.001'));
+            expect(+parseDate('2012-03-04T05:06:07.12')).toEqual(+new Date('2012-03-04T05:06:07.120'));
+            expect(+parseDate('2012-03-04T05:06:07.1')).toEqual(+new Date('2012-03-04T05:06:07.100'));
+            expect(+parseDate('2012-03-04T05:06:07.09')).toEqual(+new Date('2012-03-04T05:06:07.090'));
+            expect(+parseDate('2012-03-04T05:06:07.1Z')).toEqual(+new Date('2012-03-04T05:06:07.100Z'));
+            expect(+parseDate('2012-03-04T05:06:07.09Z')).toEqual(+new Date('2012-03-04T05:06:07.090Z'));
+            expect(+parseDate('2012-03-04T05:06:07.12+0800')).toEqual(1330808767120);
             expect(+parseDate('2012-03-04T05:06:07,123Z')).toEqual(+new Date('2012-03-04T05:06:07.123Z'));
             expect(+parseDate('2012-03-04T05:06:07.123+0800')).toEqual(1330808767123);
             expect(+parseDate('2012-03-04T05:06:07.123+08:00')).toEqual(1330808767123);
