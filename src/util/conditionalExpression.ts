@@ -176,7 +176,7 @@ class RegExpEvaluator implements FilterComparator {
     constructor(rVal: unknown) {
         // Support condVal: RegExp | string
         const condValue = this._condVal = isString(rVal) ? new RegExp(rVal)
-            : isRegExp(rVal) ? rVal as RegExp
+            : isRegExp(rVal) ? new RegExp((rVal as RegExp).source, (rVal as RegExp).flags)
             : null;
         if (condValue == null) {
             let errMsg = '';
@@ -188,10 +188,13 @@ class RegExpEvaluator implements FilterComparator {
     }
 
     evaluate(lVal: unknown): boolean {
-        const type = typeof lVal;
-        return isString(type) ? this._condVal.test(lVal as string)
-            : isNumber(type) ? this._condVal.test(lVal + '')
-            : false;
+        if (!isString(lVal) && !isNumber(lVal)) {
+            return false;
+        }
+        // A RegExp with the global or sticky flag is stateful through lastIndex,
+        // and this evaluator is reused for every row, so reset it each time.
+        this._condVal.lastIndex = 0;
+        return this._condVal.test(lVal + '');
     }
 }
 
