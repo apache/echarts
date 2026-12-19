@@ -95,6 +95,13 @@ describe('util/time', function () {
 
             expect(format(anotherTime, '{hh}', true)).toEqual('11');
             expect(format(anotherTime, '{h}', true)).toEqual('11');
+
+            const midnight = new Date('2023-01-12 00:09:01.035 UTC');
+            const noon = new Date('2023-01-12 12:09:01.035 UTC');
+            expect(format(midnight, '{hh}', true)).toEqual('12');
+            expect(format(midnight, '{h}', true)).toEqual('12');
+            expect(format(noon, '{hh}', true)).toEqual('12');
+            expect(format(noon, '{h}', true)).toEqual('12');
         });
 
         // test {mm}, {m} ...
