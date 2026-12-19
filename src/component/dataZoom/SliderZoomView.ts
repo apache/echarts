@@ -17,7 +17,7 @@
 * under the License.
 */
 
-import { bind, each, isFunction, isString, indexOf, stringReplace } from 'zrender/src/core/util';
+import { bind, each, isArray, isFunction, isString, indexOf, stringReplace } from 'zrender/src/core/util';
 import * as eventTool from 'zrender/src/core/event';
 import * as graphic from '../../util/graphic';
 import * as throttle from '../../util/throttle';
@@ -74,6 +74,7 @@ const REALTIME_ANIMATION_CONFIG = {
 
 interface Displayables {
     sliderGroup: graphic.Group;
+    contentGroup: graphic.Group;
     handles: [graphic.Path, graphic.Path];
     handleLabels: [graphic.Text, graphic.Text];
     dataShadowSegs: graphic.Group[];
@@ -212,8 +213,23 @@ class SliderZoomView extends DataZoomView {
         this._resetInterval();
 
         const barGroup = this._displayables.sliderGroup = new graphic.Group();
+        const contentGroup = this._displayables.contentGroup = new graphic.Group();
 
         this._renderBackground();
+
+        barGroup.add(contentGroup);
+        const borderRadius = this.dataZoomModel.get('borderRadius') || 0;
+        if (hasBorderRadius(borderRadius)) {
+            contentGroup.setClipPath(new Rect({
+                shape: {
+                    x: 0,
+                    y: 0,
+                    width: this._size[0],
+                    height: this._size[1],
+                    r: borderRadius
+                }
+            }));
+        }
 
         this._renderHandle();
 
@@ -316,9 +332,10 @@ class SliderZoomView extends DataZoomView {
         const dataZoomModel = this.dataZoomModel;
         const size = this._size;
         const barGroup = this._displayables.sliderGroup;
+        const contentGroup = this._displayables.contentGroup;
         const brushSelect = dataZoomModel.get('brushSelect');
 
-        barGroup.add(new Rect({
+        contentGroup.add(new Rect({
             silent: true,
             shape: {
                 x: 0, y: 0, width: size[0], height: size[1]
@@ -483,7 +500,7 @@ class SliderZoomView extends DataZoomView {
         // let dataBackgroundModel = dataZoomModel.getModel('dataBackground');
         for (let i = 0; i < 3; i++) {
             const group = createDataShadowGroup(i === 1);
-            this._displayables.sliderGroup.add(group);
+            this._displayables.contentGroup.add(group);
             this._displayables.dataShadowSegs.push(group);
         }
     }
@@ -552,6 +569,7 @@ class SliderZoomView extends DataZoomView {
         const handles: [graphic.Path, graphic.Path] = displayables.handles = [null, null];
         const handleLabels: [graphic.Text, graphic.Text] = displayables.handleLabels = [null, null];
         const sliderGroup = this._displayables.sliderGroup;
+        const contentGroup = this._displayables.contentGroup;
         const size = this._size;
         const dataZoomModel = this.dataZoomModel;
         const api = this.api;
@@ -570,7 +588,7 @@ class SliderZoomView extends DataZoomView {
             }
         });
 
-        sliderGroup.add(filler);
+        contentGroup.add(filler);
 
         // Frame border.
         sliderGroup.add(new Rect({
@@ -1063,7 +1081,7 @@ class SliderZoomView extends DataZoomView {
                 silent: true,
                 style: dataZoomModel.getModel('brushStyle').getItemStyle()
             });
-            displayables.sliderGroup.add(brushRect);
+            displayables.contentGroup.add(brushRect);
         }
 
         brushRect.attr('ignore', false);
@@ -1169,6 +1187,18 @@ function getOtherDim(thisDim: 'x' | 'y' | 'radius' | 'angle' | 'single' | 'z') {
 
 function getCursor(orient: LayoutOrient) {
     return orient === 'vertical' ? 'ns-resize' : 'ew-resize';
+}
+
+function hasBorderRadius(borderRadius: number | number[]): boolean {
+    if (isArray(borderRadius)) {
+        for (let i = 0; i < borderRadius.length; i++) {
+            if (borderRadius[i] > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return borderRadius > 0;
 }
 
 export default SliderZoomView;
