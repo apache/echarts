@@ -680,8 +680,12 @@ class GaugeView extends ChartView {
                 ) as string;
                 const labelEl = newDetailEls[idx];
                 const formatter = itemDetailModel.get('formatter');
+                const rotate = itemDetailModel.get('rotate');
                 labelEl.attr({
                     z2: showPointerAbove ? 0 : 2,
+                    originX: detailX,
+                    originY: detailY,
+                    rotation: isNumber(rotate) ? rotate * Math.PI / 180 : 0,
                     style: createTextStyle(itemDetailModel, {
                         x: detailX,
                         y: detailY,
