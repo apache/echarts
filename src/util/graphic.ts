@@ -118,12 +118,20 @@ export function extendShape(opts: ExtendShapeOpt): ExtendShapeReturn {
 const extendPathFromString = pathTool.extendFromString;
 type SVGPathOption = Parameters<typeof extendPathFromString>[1];
 type SVGPathCtor = ReturnType<typeof extendPathFromString>;
-type SVGPath = InstanceType<SVGPathCtor>;
+export type SVGPath = InstanceType<SVGPathCtor>;
+
+const SVG_PATH_KEY = '__ec_svg_path';
+
+export function isSVGPath(el: Element): el is SVGPath {
+    return !!(el && (el as any)[SVG_PATH_KEY]);
+}
 /**
  * Extend path
  */
 export function extendPath(pathData: string, opts: SVGPathOption): SVGPathCtor {
-    return extendPathFromString(pathData, opts);
+    const Sub = extendPathFromString(pathData, opts);
+    (Sub.prototype as any)[SVG_PATH_KEY] = true;
+    return Sub;
 }
 
 /**
@@ -188,6 +196,7 @@ export function makePath(
     layout?: 'center' | 'cover'
 ): SVGPath {
     const path = pathTool.createFromString(pathData, opts);
+    (path as any)[SVG_PATH_KEY] = true;
     if (rect) {
         if (layout === 'center') {
             rect = centerGraphic(rect, path.getBoundingRect());
