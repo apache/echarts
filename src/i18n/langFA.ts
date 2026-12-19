@@ -24,61 +24,61 @@
 export default {
     time: {
         month: [
-            'بهمن', 'اسفند', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر',
-            'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی'
+            'ژانویه', 'فوریه', 'مارس', 'آوریل', 'مه', 'ژوئن',
+            'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'
         ],
         monthAbbr: [
-            'بهمن', 'اسفند', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر',
-            'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی'
+            'ژانویه', 'فوریه', 'مارس', 'آوریل', 'مه', 'ژوئن',
+            'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'
         ],
         dayOfWeek: [
-            'یکشنبه', 'دوشنبه', 'سه شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'
+            'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'
         ],
         dayOfWeekAbbr: [
-            'یکشنبه', 'دوشنبه', 'سه شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'
+            'ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش'
         ]
     },
     legend: {
         selector: {
             all: 'همه',
-            inverse: 'معکوس'
+            inverse: 'وارونه'
         }
     },
     toolbox: {
         brush: {
             title: {
-                rect: 'چهار ضلعی',
-                polygon: 'چند ضلعی',
-                lineX: 'افقی',
-                lineY: 'عمودی',
-                keep: 'قفل کردن',
-                clear: 'پاک کردن'
+                rect: 'انتخاب مستطیلی',
+                polygon: 'انتخاب کمندی',
+                lineX: 'انتخاب افقی',
+                lineY: 'انتخاب عمودی',
+                keep: 'حفظ انتخاب‌ها',
+                clear: 'پاک کردن انتخاب‌ها'
             }
         },
         dataView: {
             title: 'نمایش داده‌ها',
-            lang: ['نمایش داده‌ها', 'خروج', 'بارگذاری مجدد']
+            lang: ['نمایش داده‌ها', 'بستن', 'تازه‌سازی']
         },
         dataZoom: {
             title: {
-                zoom: 'بزرگنمایی',
-                back: 'خروج از بزرگنمایی'
+                zoom: 'بزرگ‌نمایی',
+                back: 'بازنشانی بزرگ‌نمایی'
             }
         },
         magicType: {
             title: {
                 line: 'نمودار خطی',
                 bar: 'نمودار میله‌ای',
-                stack: 'پشته',
-                tiled: 'کاشی'
+                stack: 'انباشته',
+                tiled: 'کنار هم'
             }
         },
         restore: {
             title: 'بازگردانی'
         },
         saveAsImage: {
-            title: 'ذخیره تصویر',
-            lang: ['راست کلیک برای ذخیره تصویر']
+            title: 'ذخیره به‌صورت تصویر',
+            lang: ['برای ذخیره‌ی تصویر، راست‌کلیک کنید']
         }
     },
     series: {
@@ -86,44 +86,44 @@ export default {
             pie: 'نمودار دایره‌ای',
             bar: 'نمودار میله‌ای',
             line: 'نمودار خطی',
-            scatter: 'طرح پراکنده',
-            effectScatter: 'طرح پراکنده موج دار',
+            scatter: 'نمودار پراکندگی',
+            effectScatter: 'نمودار پراکندگی موج‌دار',
             radar: 'نمودار راداری',
             tree: 'درخت',
-            treemap: 'نقشه درختی',
-            boxplot: 'طرح جعبه‌',
-            candlestick: 'شمعی',
-            k: 'نمودار خطی k',
-            heatmap: 'نقشه گرمایی',
+            treemap: 'نقشه‌ی درختی',
+            boxplot: 'نمودار جعبه‌ای',
+            candlestick: 'نمودار شمعی',
+            k: 'نمودار K-line',
+            heatmap: 'نقشه‌ی حرارتی',
             map: 'نقشه',
-            parallel: 'نقشه مختصات موازی',
+            parallel: 'مختصات موازی',
             lines: 'گراف خطی',
-            graph: 'گراف ارتباط',
-            sankey: 'دیاگرام سنکی',
+            graph: 'گراف روابط',
+            sankey: 'نمودار سنکی',
             funnel: 'نمودار قیفی',
-            gauge: 'اندازه گیر',
-            pictorialBar: 'نوار تصویری',
-            themeRiver: 'نقشه رودخانه رنگی',
-            sunburst: 'آفتاب زدگی',
+            gauge: 'نمودار عقربه‌ای',
+            pictorialBar: 'نمودار میله‌ای تصویری',
+            themeRiver: 'نمودار رودخانه‌ی موضوعی',
+            sunburst: 'نمودار خورشیدی',
             custom: 'نمودار سفارشی',
             chart: 'نمودار'
         }
     },
     aria: {
         general: {
-            withTitle: 'نمودار مربوط به "{title}"',
-            withoutTitle: 'این یک نمودار است'
+            withTitle: 'نمودار «{title}»',
+            withoutTitle: 'یک نمودار'
         },
         series: {
             single: {
                 prefix: '',
-                withName: 'با نوع {seriesType} و نام {seriesName}.',
-                withoutName: 'با نوع {seriesType}.'
+                withName: ' از نوع {seriesType} با نام {seriesName}. ',
+                withoutName: ' از نوع {seriesType}. '
             },
             multiple: {
-                prefix: '. تشکیل شده از {seriesCount} سری.',
-                withName: '{seriesId} سری نوعی از {seriesType} به نام {seriesName} است.',
-                withoutName: 'سری {seriesId} نوعی از {seriesType} است.',
+                prefix: ' شامل {seriesCount} سری. ',
+                withName: 'سری {seriesId} از نوع {seriesType} است و {seriesName} را نشان می‌دهد. ',
+                withoutName: 'سری {seriesId} از نوع {seriesType} است. ',
                 separator: {
                     middle: '',
                     end: ''
@@ -131,12 +131,12 @@ export default {
             }
         },
         data: {
-            allData: 'دیتای نمونه: ',
-            partialData: 'اولین عنصر از {displayCnt}:',
-            withName: 'مقدار {name}, {value} است',
+            allData: 'داده‌ها به این شرح است: ',
+            partialData: 'نخستین {displayCnt} مورد به این شرح است: ',
+            withName: 'مقدار {name} برابر {value}',
             withoutName: '{value}',
             separator: {
-                middle: ', ',
+                middle: '، ',
                 end: '. '
             }
         }
