@@ -17,7 +17,7 @@
 * under the License.
 */
 
-import { formatTpl, formatTplSimple, encodeHTML } from '@/src/util/format';
+import { formatTpl, formatTplSimple, encodeHTML, windowOpen } from '@/src/util/format';
 
 describe('template values', function () {
     const values = ['Price $&', 'Price $$', 'Price $\'', 'Price $`', '<b>$&</b>'];
@@ -49,5 +49,37 @@ describe('template values', function () {
             {$vars: ['seriesName', 'name', 'value'], seriesName: '$&', value: 34}
         ])).toBe('$$: 12; $&: 34');
         expect(formatTplSimple('{value}', {value: 12})).toBe('12');
+    });
+});
+
+describe('windowOpen', function () {
+    afterEach(function () {
+        jest.restoreAllMocks();
+    });
+
+    it('clears opener and navigates when opening in a new tab', function () {
+        const mockTab = { opener: {} as unknown, location: { href: '' } } as unknown as Window;
+        const openSpy = jest.spyOn(window, 'open').mockReturnValue(mockTab);
+
+        windowOpen('https://echarts.apache.org', '_blank');
+
+        expect(openSpy).toHaveBeenCalledWith();
+        expect(mockTab.opener).toBeNull();
+        expect(mockTab.location.href).toBe('https://echarts.apache.org');
+    });
+
+    it('does not throw when popup blocker returns null', function () {
+        const openSpy = jest.spyOn(window, 'open').mockReturnValue(null);
+
+        expect(() => windowOpen('https://echarts.apache.org', '_blank')).not.toThrow();
+        expect(openSpy).toHaveBeenCalledWith();
+    });
+
+    it('passes link and target directly for non-blank targets', function () {
+        const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+
+        windowOpen('https://echarts.apache.org', '_self');
+
+        expect(openSpy).toHaveBeenCalledWith('https://echarts.apache.org', '_self');
     });
 });
