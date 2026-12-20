@@ -904,9 +904,13 @@ const builders: Record<AxisBuilderAxisPartName, AxisElementsBuilder> = {
         const textFont = textStyleModel.getFont();
 
         const truncateOpt = axisModel.get('nameTruncate', true) || {};
-        const ellipsis = truncateOpt.ellipsis;
+        const ellipsis = retrieve2(textStyleModel.get('ellipsis'), truncateOpt.ellipsis);
+        const textStyleWidth = textStyleModel.get('width');
         const maxWidth = retrieve(
-            cfg.raw.nameTruncateMaxWidth, truncateOpt.maxWidth, axisNameAvailableWidth
+            cfg.raw.nameTruncateMaxWidth,
+            truncateOpt.maxWidth,
+            isNumber(textStyleWidth) ? textStyleWidth : null,
+            axisNameAvailableWidth
         );
 
         const nameMarginLevel = extraParams.nameMarginLevel || 0;
@@ -919,7 +923,7 @@ const builders: Record<AxisBuilderAxisPartName, AxisElementsBuilder> = {
             style: createTextStyle(textStyleModel, {
                 text: name,
                 font: textFont,
-                overflow: 'truncate',
+                overflow: textStyleModel.get('overflow') || 'truncate',
                 width: maxWidth,
                 ellipsis,
                 fill: textStyleModel.getTextColor()
