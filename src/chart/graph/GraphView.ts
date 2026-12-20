@@ -48,7 +48,19 @@ import { simpleLayoutEdge } from './simpleLayoutHelper';
 import { circularLayout, rotateNodeLabel } from './circularLayoutHelper';
 import { clone, extend } from 'zrender/src/core/util';
 import ECLinePath from '../helper/LinePath';
-import { NullUndefined, RoamHostView, RoamPayload } from '../../util/types';
+import {
+    DisplayState,
+    NullUndefined,
+    Payload,
+    RoamHostView,
+    RoamPayload
+} from '../../util/types';
+import {
+    enterEmphasis,
+    leaveEmphasis,
+    getHighlightDigit,
+    isHighDownDispatcher
+} from '../../util/states';
 import { getThumbnailBridge, ThumbnailBridge } from '../../component/helper/thumbnailBridge';
 import { ListForSymbolDraw } from '../helper/baseDraw';
 
@@ -317,6 +329,40 @@ class GraphView extends ChartView implements RoamHostView {
 
         this._symbolDraw.updateLayout();
         this._lineDraw.updateLayout();
+    }
+
+    highlight(seriesModel: GraphSeriesModel, ecModel: GlobalModel, api: ExtensionAPI, payload: Payload) {
+        if (!this._toggleCategoryHighlight(seriesModel, payload, 'emphasis')) {
+            super.highlight(seriesModel, ecModel, api, payload);
+        }
+    }
+
+    downplay(seriesModel: GraphSeriesModel, ecModel: GlobalModel, api: ExtensionAPI, payload: Payload) {
+        if (!this._toggleCategoryHighlight(seriesModel, payload, 'normal')) {
+            super.downplay(seriesModel, ecModel, api, payload);
+        }
+    }
+
+    private _toggleCategoryHighlight(
+        seriesModel: GraphSeriesModel,
+        payload: Payload,
+        state: DisplayState
+    ): boolean {
+        const categoryIndices = seriesModel.resolveCategoryHighlightIndices(payload);
+        if (!categoryIndices) {
+            return false;
+        }
+        const highlightDigit = (payload && payload.highlightKey != null)
+            ? getHighlightDigit(payload.highlightKey)
+            : null;
+        const data = seriesModel.getData();
+        for (let i = 0; i < categoryIndices.length; i++) {
+            const el = data.getItemGraphicEl(categoryIndices[i]);
+            if (el && isHighDownDispatcher(el)) {
+                (state === 'emphasis' ? enterEmphasis : leaveEmphasis)(el, highlightDigit);
+            }
+        }
+        return true;
     }
 
     remove() {

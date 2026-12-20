@@ -19,7 +19,7 @@
 
 import SeriesData from '../../data/SeriesData';
 import * as zrUtil from 'zrender/src/core/util';
-import {defaultEmphasis} from '../../util/model';
+import { defaultEmphasis, queryDataIndex, normalizeToArray } from '../../util/model';
 import Model from '../../model/Model';
 import createGraphFromNodeEdge from '../helper/createGraphFromNodeEdge';
 import LegendVisualProvider from '../../visual/LegendVisualProvider';
@@ -45,7 +45,11 @@ import {
     CallbackDataParams,
     DefaultEmphasisFocus,
     PreserveAspectMixin,
-    RoamHostModel
+    RoamHostModel,
+    HighlightPayload,
+    InnerFocus,
+    BlurScope,
+    Payload
 } from '../../util/types';
 import SeriesModel from '../../model/Series';
 import Graph from '../../data/Graph';
@@ -350,6 +354,78 @@ class GraphSeriesModel extends SeriesModel<GraphSeriesOption> implements RoamHos
 
     getCategoriesData(): SeriesData {
         return this._categoriesData;
+    }
+
+    getCategoryNodeIndices(categoryNames: string | string[]): number[] | null {
+        const categoriesData = this.getCategoriesData();
+        if (!categoriesData || !categoriesData.count()) {
+            return null;
+        }
+        const targetNames = normalizeToArray(categoryNames);
+        const matchedCategories = zrUtil.createHashMap<true, string>();
+        let hasValidCategory = false;
+        for (let i = 0; i < targetNames.length; i++) {
+            const name = targetNames[i];
+            if (categoriesData.indexOfName(name) >= 0) {
+                matchedCategories.set(name, true);
+                hasValidCategory = true;
+            }
+        }
+        if (!hasValidCategory) {
+            return null;
+        }
+        const allCategoryNames = categoriesData.mapArray(categoriesData.getName);
+        const data = this.getData();
+        const indices: number[] = [];
+        for (let i = 0; i < data.count(); i++) {
+            const itemModel = data.getItemModel<GraphNodeItemOption>(i);
+            let category = itemModel.getShallow('category');
+            if (category != null) {
+                if (zrUtil.isNumber(category)) {
+                    category = allCategoryNames[category];
+                }
+                if (category != null && matchedCategories.get(category)) {
+                    indices.push(i);
+                }
+            }
+        }
+        return indices;
+    }
+
+    resolveCategoryHighlightIndices(payload: Payload): number[] | null {
+        if (!payload
+            || payload.dataType === 'edge'
+            || payload.dataIndex != null
+            || payload.dataIndexInside != null
+            || payload.name == null
+        ) {
+            return null;
+        }
+        const matched = queryDataIndex(this.getData(), payload);
+        if (zrUtil.isArray(matched) ? zrUtil.find(matched, idx => idx >= 0) != null : matched >= 0) {
+            return null;
+        }
+        return this.getCategoryNodeIndices(payload.name as string | string[]);
+    }
+
+    getHighlightFocusFromPayload(payload: HighlightPayload): {
+        focus: InnerFocus;
+        blurScope?: BlurScope;
+    } | null {
+        const categoryIndices = this.resolveCategoryHighlightIndices(payload);
+        if (!categoryIndices) {
+            return null;
+        }
+        if (!categoryIndices.length) {
+            return { focus: 'none' };
+        }
+        const itemModel = this.getData().getItemModel<GraphNodeItemOption>(categoryIndices[0]);
+        const focus = itemModel.get(['emphasis', 'focus']);
+        const blurScope = itemModel.get(['emphasis', 'blurScope']);
+        if (focus === 'adjacency' || focus === 'self') {
+            return { focus: categoryIndices, blurScope };
+        }
+        return { focus, blurScope };
     }
 
     formatTooltip(
