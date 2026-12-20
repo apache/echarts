@@ -25,6 +25,7 @@ import SeriesData from '../../data/SeriesData';
 import GlobalModel from '../../model/Global';
 import { indexOf, isFunction, isString } from 'zrender/src/core/util';
 import { createSimpleOverallStageHandler } from '../../util/model';
+import { warn } from '../../util/log';
 
 
 function getSortedIndices(data: SeriesData, sort: FunnelSeriesOption['sort']) {
@@ -282,7 +283,27 @@ function funnelLayout(ecModel: GlobalModel, api: ExtensionAPI) {
             max = dataExtent[1];
         }
 
-        const funnelAlign = seriesModel.get('funnelAlign');
+        let funnelAlign = seriesModel.get('funnelAlign');
+        if (isHorizontal) {
+            if (funnelAlign !== 'top' && funnelAlign !== 'center' && funnelAlign !== 'bottom') {
+                if (__DEV__) {
+                    warn(
+                        `Funnel chart on horizontal orient does not support funnelAlign '${funnelAlign}'. `
+                        + 'Fallback to \'center\'.'
+                    );
+                }
+                funnelAlign = 'center';
+            }
+        }
+        else if (funnelAlign !== 'left' && funnelAlign !== 'center' && funnelAlign !== 'right') {
+            if (__DEV__) {
+                warn(
+                    `Funnel chart on vertical orient does not support funnelAlign '${funnelAlign}'. `
+                    + 'Fallback to \'center\'.'
+                );
+            }
+            funnelAlign = 'center';
+        }
         let gap = seriesModel.get('gap');
         const viewSize = isHorizontal ? viewWidth : viewHeight;
         let itemSize = (viewSize - gap * (data.count() - 1)) / data.count();
@@ -297,11 +318,12 @@ function funnelLayout(ecModel: GlobalModel, api: ExtensionAPI) {
                     case 'top':
                         y0 = y;
                         break;
-                    case 'center':
-                        y0 = y + (viewHeight - itemHeight) / 2;
-                        break;
                     case 'bottom':
                         y0 = y + (viewHeight - itemHeight);
+                        break;
+                    case 'center':
+                    default:
+                        y0 = y + (viewHeight - itemHeight) / 2;
                         break;
                 }
 
@@ -317,11 +339,12 @@ function funnelLayout(ecModel: GlobalModel, api: ExtensionAPI) {
                 case 'left':
                     x0 = x;
                     break;
-                case 'center':
-                    x0 = x + (viewWidth - itemWidth) / 2;
-                    break;
                 case 'right':
                     x0 = x + viewWidth - itemWidth;
+                    break;
+                case 'center':
+                default:
+                    x0 = x + (viewWidth - itemWidth) / 2;
                     break;
             }
             return [
