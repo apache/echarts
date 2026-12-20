@@ -331,11 +331,6 @@ class LabelManager {
         const width = api.getWidth();
         const height = api.getHeight();
 
-        function createDragHandler(el: Element, labelLineModel: Model) {
-            return function () {
-                updateLabelLinePoints(el, labelLineModel);
-            };
-        }
         for (let i = 0; i < this._labelList.length; i++) {
             const labelItem = this._labelList[i];
             const label = labelItem.label;
@@ -428,7 +423,11 @@ class LabelManager {
                         const data = labelItem.seriesModel.getData(labelItem.dataType);
                         hostModel = data.getItemModel<LabelLineOptionMixin>(labelItem.dataIndex);
                     }
-                    label.on('drag', createDragHandler(hostEl, hostModel.getModel('labelLine')));
+                    const labelLineModel = hostModel.getModel('labelLine');
+                    label.on('drag', () => {
+                        labelInner(label).dragged = true;
+                        updateLabelLinePoints(hostEl, labelLineModel);
+                    });
                 }
             }
             else {
