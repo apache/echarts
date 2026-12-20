@@ -66,6 +66,7 @@ describe('graph edge labels', function () {
         const draggedLabel = edges.getItemGraphicEl(0).getTextContent();
         const untouchedLabel = edges.getItemGraphicEl(1).getTextContent();
         const [labelX, labelY] = getCenter(draggedLabel);
+        const initialRotation = draggedLabel.rotation;
         const [untouchedX, untouchedY] = getCenter(untouchedLabel);
 
         function drag(x: number, y: number, dx: number, dy: number) {
@@ -87,6 +88,7 @@ describe('graph edge labels', function () {
         const [updatedX, updatedY] = getCenter(draggedLabel);
         expect(updatedX).toBeCloseTo(droppedX);
         expect(updatedY).toBeCloseTo(droppedY);
+        expect(draggedLabel.rotation).not.toBeCloseTo(initialRotation);
         expect(getCenter(untouchedLabel)).not.toEqual([untouchedX, untouchedY]);
     });
 });

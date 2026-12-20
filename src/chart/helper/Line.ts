@@ -423,6 +423,17 @@ class Line extends graphic.Group {
 
         if (label && !label.ignore) {
             label.scaleX = label.scaleY = invScale;
+            const halfPercent = percent / 2;
+            const tangent = line.tangentAt(halfPercent);
+
+            if (label.__position !== 'start' && label.__position !== 'end') {
+                let rotation = -Math.atan2(tangent[1], tangent[0]);
+                if (toPos[0] < fromPos[0]) {
+                    rotation = Math.PI + rotation;
+                }
+                label.rotation = rotation;
+            }
+
             if (label.draggable && labelInner(label).dragged) {
                 return;
             }
@@ -435,8 +446,6 @@ class Line extends graphic.Group {
             const distance = label.__labelDistance;
             const distanceX = distance[0] * invScale;
             const distanceY = distance[1] * invScale;
-            const halfPercent = percent / 2;
-            const tangent = line.tangentAt(halfPercent);
             const n = [tangent[1], -tangent[0]];
             const cp = line.pointAt(halfPercent);
             if (n[1] > 0) {
@@ -444,14 +453,6 @@ class Line extends graphic.Group {
                 n[1] = -n[1];
             }
             const dir = tangent[0] < 0 ? -1 : 1;
-
-            if (label.__position !== 'start' && label.__position !== 'end') {
-                let rotation = -Math.atan2(tangent[1], tangent[0]);
-                if (toPos[0] < fromPos[0]) {
-                    rotation = Math.PI + rotation;
-                }
-                label.rotation = rotation;
-            }
 
             let dy;
             switch (label.__position) {
