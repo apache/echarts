@@ -46,6 +46,9 @@ import {
     ComponentItemTooltipOption
 } from '../../util/types';
 import GlobalModel from '../../model/Global';
+import ComponentModel from '../../model/Component';
+import SeriesModel from '../../model/Series';
+import { getCoordSysInfoBySeries } from '../../model/referHelper';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import TooltipModel, { TooltipOption } from './TooltipModel';
 import Element from 'zrender/src/Element';
@@ -347,9 +350,15 @@ class TooltipView extends ComponentView {
                 tooltipOption: payload.tooltipOption
             }, dispatchAction);
         }
-        else if (payload.seriesIndex != null) {
+        else if (payload.seriesIndex != null
+            || (payload.dataIndex != null && tooltipModel.get('trigger') === 'axis')
+        ) {
 
             if (this._manuallyAxisShowTip(tooltipModel, ecModel, api, payload)) {
+                return;
+            }
+
+            if (payload.seriesIndex == null) {
                 return;
             }
 
@@ -420,29 +429,71 @@ class TooltipView extends ComponentView {
         // @ts-ignore
         const coordSysAxesInfo = ecModel.getComponent('axisPointer').coordSysAxesInfo;
 
-        if (seriesIndex == null || dataIndex == null || coordSysAxesInfo == null) {
+        if (dataIndex == null || coordSysAxesInfo == null) {
             return;
         }
 
-        const seriesModel = ecModel.getSeriesByIndex(seriesIndex);
-        if (!seriesModel) {
+        const seriesModel = seriesIndex != null ? ecModel.getSeriesByIndex(seriesIndex) : null;
+        if (seriesIndex != null && !seriesModel) {
             return;
         }
 
-        const data = seriesModel.getData();
-        const tooltipCascadedModel = buildTooltipModel([
-            data.getItemModel<TooltipableOption>(dataIndex),
-            seriesModel as Model<TooltipableOption>,
-            (seriesModel.coordinateSystem || {}).model as Model<TooltipableOption>
-        ], this._tooltipModel);
+        const targetCoordSysModel = getTargetCoordSysModel(seriesModel);
+
+        const tooltipCascadedModel = buildTooltipModel(seriesModel
+            ? [
+                seriesModel.getData().getItemModel<TooltipableOption>(dataIndex),
+                seriesModel as Model<TooltipableOption>,
+                targetCoordSysModel as Model<TooltipableOption>
+            ]
+            : [], this._tooltipModel);
 
         if (tooltipCascadedModel.get('trigger') !== 'axis') {
             return;
         }
 
+        function isSeriesPointValid(candidate: SeriesModel): boolean {
+            if (!candidate || ecModel.isSeriesFiltered(candidate)) {
+                return false;
+            }
+            const point = findPointFromSeries({
+                seriesIndex: candidate.seriesIndex,
+                dataIndex: dataIndex
+            }, ecModel).point;
+            if (!point || point[0] == null || isNaN(point[0]) || point[1] == null || isNaN(point[1])) {
+                return false;
+            }
+            const coordSys = candidate.coordinateSystem;
+            return !coordSys || !coordSys.containPoint || coordSys.containPoint(point);
+        }
+
+        let targetSeriesIndex = seriesIndex;
+        if (!isSeriesPointValid(seriesModel)) {
+            targetSeriesIndex = null;
+            const targetCoordSysType = seriesModel && seriesModel.get('coordinateSystem');
+            ecModel.eachSeries(function (candidate) {
+                if (targetSeriesIndex != null) {
+                    return;
+                }
+                if (targetCoordSysModel
+                    ? (!candidate.coordinateSystem || candidate.coordinateSystem.model !== targetCoordSysModel)
+                    : (seriesModel && candidate.get('coordinateSystem') !== targetCoordSysType)
+                ) {
+                    return;
+                }
+                if (isSeriesPointValid(candidate)) {
+                    targetSeriesIndex = candidate.seriesIndex;
+                }
+            });
+        }
+
+        if (targetSeriesIndex == null) {
+            return true;
+        }
+
         api.dispatchAction({
             type: 'updateAxisPointer',
-            seriesIndex: seriesIndex,
+            seriesIndex: targetSeriesIndex,
             dataIndex: dataIndex,
             position: payload.position
         });
@@ -1119,6 +1170,21 @@ function buildTooltipModel(
 
 function makeDispatchAction(payload: ShowTipPayload | HideTipPayload, api: ExtensionAPI) {
     return payload.dispatchAction || bind(api.dispatchAction, api);
+}
+
+function getTargetCoordSysModel(seriesModel: SeriesModel): ComponentModel {
+    if (!seriesModel) {
+        return null;
+    }
+    if (seriesModel.coordinateSystem && seriesModel.coordinateSystem.model) {
+        return seriesModel.coordinateSystem.model;
+    }
+    const coordSysInfo = getCoordSysInfoBySeries(seriesModel);
+    const firstDim = coordSysInfo && coordSysInfo.coordSysDims[0];
+    const firstAxisModel = firstDim && coordSysInfo.axisMap.get(firstDim);
+    return firstAxisModel && firstAxisModel.getCoordSysModel
+        ? firstAxisModel.getCoordSysModel()
+        : null;
 }
 
 function refixTooltipPosition(
