@@ -18,6 +18,7 @@
 */
 
 import {each, map, isFunction, createHashMap, noop, HashMap, assert} from 'zrender/src/core/util';
+import env from 'zrender/src/core/env';
 import {
     createTask, Task, TaskContext,
     TaskProgressCallback, TaskProgressParams, TaskPlanCallbackReturn, PerformArgs
@@ -237,7 +238,10 @@ class Scheduler {
         const pipelineMap = scheduler._pipelineMap = createHashMap();
 
         ecModel.eachSeries(function (seriesModel) {
-            const progressive = zr.painter.type === 'canvas' && seriesModel.getProgressive();
+            const progressive = zr.painter.type === 'canvas'
+                && !env.node
+                && !ecModel.ssr
+                && seriesModel.getProgressive();
             const pipelineId = seriesModel.uid;
 
             pipelineMap.set(pipelineId, {
