@@ -22,7 +22,7 @@ import VisualMapModel, { VisualMapOption, VisualMeta } from './VisualMapModel';
 import VisualMapping, { VisualMappingOption } from '../../visual/VisualMapping';
 import visualDefault from '../../visual/visualDefault';
 import {reformIntervals} from '../../util/number';
-import { VisualOptionPiecewise, BuiltinVisualProperty } from '../../util/types';
+import { VisualOptionPiecewise, BuiltinVisualProperty, ParsedValue } from '../../util/types';
 import { Dictionary } from 'zrender/src/core/types';
 import { inheritDefaultOption } from '../../util/component';
 
@@ -312,10 +312,17 @@ class PiecewiseModel extends VisualMapModel<PiecewiseVisualMapOption> {
         this.eachTargetSeries(function (seriesModel) {
             const dataIndices: number[] = [];
             const data = seriesModel.getData();
+            const dimIndex = this.getDataDimensionIndex(data);
+            const ordinalMeta = this.isCategory() && dimIndex >= 0
+                ? data.getStore().getOrdinalMeta(dimIndex)
+                : null;
 
-            data.each(this.getDataDimensionIndex(data), function (value: number, dataIndex: number) {
+            data.each(dimIndex, function (value: ParsedValue, dataIndex: number) {
+                if (ordinalMeta) {
+                    value = ordinalMeta.categories[value as number];
+                }
                 // Should always base on model pieceList, because it is order sensitive.
-                const pIdx = VisualMapping.findPieceIndex(value, pieceList);
+                const pIdx = VisualMapping.findPieceIndex(value as number, pieceList);
                 pIdx === pieceIndex && dataIndices.push(dataIndex);
             }, this);
 
