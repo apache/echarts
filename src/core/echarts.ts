@@ -996,15 +996,34 @@ class ECharts extends Eventful<ECEventDefinition> {
             });
         });
 
-        const url = this._zr.painter.getType() === 'svg'
-            ? this.getSvgDataURL()
-            : this.renderToCanvas(opts).toDataURL(
-                'image/' + (opts.type || 'png')
-            );
-
-        each(excludesComponentViews, function (view) {
-            view.group.ignore = false;
-        });
+        let url: string;
+        try {
+            if (this._zr.painter.getType() === 'svg') {
+                const painter = this._zr.painter as SVGPainter;
+                const prevBackgroundColor = this._zr.getBackgroundColor();
+                if (opts.backgroundColor) {
+                    painter.setBackgroundColor(opts.backgroundColor);
+                }
+                try {
+                    url = this.getSvgDataURL();
+                }
+                finally {
+                    if (opts.backgroundColor) {
+                        painter.setBackgroundColor(prevBackgroundColor);
+                    }
+                }
+            }
+            else {
+                url = this.renderToCanvas(opts).toDataURL(
+                    'image/' + (opts.type || 'png')
+                );
+            }
+        }
+        finally {
+            each(excludesComponentViews, function (view) {
+                view.group.ignore = false;
+            });
+        }
 
         return url;
     }
