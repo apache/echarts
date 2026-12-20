@@ -53,6 +53,8 @@ import { AxisBaseModel } from '../../coord/AxisBaseModel';
 import { ECData, getECData } from '../../util/innerStore';
 import { shouldTooltipConfine } from './helper';
 import { DataByCoordSys, DataByAxis } from '../axisPointer/axisTrigger';
+import type AxisPointerModel from '../axisPointer/AxisPointerModel';
+import type * as axisPointerModelHelper from '../axisPointer/modelHelper';
 import { normalizeTooltipFormatResult } from '../../model/mixin/dataFormat';
 import { createTooltipMarkup, buildTooltipMarkup, TooltipMarkupStyleCreator } from './tooltipMarkup';
 import { findEventDispatcher } from '../../util/event';
@@ -160,6 +162,7 @@ class TooltipView extends ComponentView {
 
     private _lastDataByCoordSys: DataByCoordSys[];
     private _cbParamsList: TooltipCallbackDataParams[];
+    private _lastAxisTooltip: boolean;
 
     init(ecModel: GlobalModel, api: ExtensionAPI) {
         if (env.node || !api.getDom()) {
@@ -243,10 +246,11 @@ class TooltipView extends ComponentView {
         const api = this._api;
         const triggerOn = tooltipModel.get('triggerOn');
 
-        if (tooltipModel.get('trigger') !== 'axis') {
-            // _lastDataByCoordSys and _cbParamsList are used for axis tooltip only.
+        if (tooltipModel.get('trigger') !== 'axis' && !hasAxisTriggerTooltip(ecModel)) {
+            // _lastDataByCoordSys, _cbParamsList, and _lastAxisTooltip are used for axis tooltip only.
             this._lastDataByCoordSys = null;
             this._cbParamsList = null;
+            this._lastAxisTooltip = false;
         }
 
         // Try to keep the tooltip show when refreshing
@@ -264,11 +268,28 @@ class TooltipView extends ComponentView {
                 // Show tip next tick after other charts are rendered
                 // In case highlight action has wrong result
                 // FIXME
-                !api.isDisposed() && self.manuallyShowTip(tooltipModel, ecModel, api, {
-                    x: self._lastX,
-                    y: self._lastY,
-                    dataByCoordSys: self._lastDataByCoordSys
-                });
+                if (api.isDisposed() || self._lastX == null || self._lastY == null) {
+                    return;
+                }
+                if (self._lastAxisTooltip) {
+                    // Recompute axis tooltip via `updateAxisPointer` instead of reusing stale
+                    // `dataByCoordSys`, whose axis values and `dataIndexInside` may be outdated
+                    // after dataZoom or data updates. Clear cached axis data so content still
+                    // re-renders when tooltip options (e.g. formatter) changed.
+                    self._lastDataByCoordSys = null;
+                    self._cbParamsList = null;
+                    api.dispatchAction({
+                        type: 'updateAxisPointer',
+                        x: self._lastX,
+                        y: self._lastY
+                    }, { silent: true });
+                }
+                else {
+                    self.manuallyShowTip(tooltipModel, ecModel, api, {
+                        x: self._lastX,
+                        y: self._lastY
+                    });
+                }
             }) as any;
         }
     }
@@ -400,6 +421,7 @@ class TooltipView extends ComponentView {
 
         this._lastX = this._lastY = this._lastDataByCoordSys = null;
         this._cbParamsList = null;
+        this._lastAxisTooltip = false;
 
         if (payload.from !== this.uid) {
             this._hide(makeDispatchAction(payload, api));
@@ -476,6 +498,7 @@ class TooltipView extends ComponentView {
             }
             this._lastDataByCoordSys = null;
             this._cbParamsList = null;
+            this._lastAxisTooltip = false;
 
             let seriesDispatcher: Element;
             let cmptDispatcher: Element;
@@ -510,6 +533,7 @@ class TooltipView extends ComponentView {
         else {
             this._lastDataByCoordSys = null;
             this._cbParamsList = null;
+            this._lastAxisTooltip = false;
             this._hide(dispatchAction);
         }
     }
@@ -534,6 +558,7 @@ class TooltipView extends ComponentView {
         dataByCoordSys: DataByCoordSys[],
         e: TryShowParams
     ) {
+        this._lastAxisTooltip = true;
         const ecModel = this._ecModel;
         const globalTooltipModel = this._tooltipModel;
         const point = [e.offsetX, e.offsetY];
@@ -1039,6 +1064,7 @@ class TooltipView extends ComponentView {
         // duplicated hideTip if manuallyHideTip is called from dispatchAction.
         this._lastDataByCoordSys = null;
         this._cbParamsList = null;
+        this._lastAxisTooltip = false;
         dispatchAction({
             type: 'hideTip',
             from: this.uid
@@ -1064,6 +1090,7 @@ class TooltipView extends ComponentView {
         this._tooltipModel = null;
         this._lastDataByCoordSys = null;
         this._cbParamsList = null;
+        this._lastAxisTooltip = false;
     }
 }
 
@@ -1267,6 +1294,19 @@ function findComponentReference(
             el
         };
     }
+}
+
+function hasAxisTriggerTooltip(ecModel: GlobalModel): boolean {
+    const axisPointerModel = ecModel.getComponent('axisPointer') as AxisPointerModel;
+    const coordSysAxesInfo = axisPointerModel
+        && axisPointerModel.coordSysAxesInfo as ReturnType<typeof axisPointerModelHelper['collect']>;
+    let hasTrigger = false;
+    coordSysAxesInfo && each(coordSysAxesInfo.axesInfo, function (axisInfo) {
+        if (axisInfo.triggerTooltip) {
+            hasTrigger = true;
+        }
+    });
+    return hasTrigger;
 }
 
 export default TooltipView;
