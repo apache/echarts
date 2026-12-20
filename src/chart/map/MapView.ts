@@ -18,7 +18,10 @@
 */
 
 
+import { each } from 'zrender/src/core/util';
+import Element from 'zrender/src/Element';
 import * as graphic from '../../util/graphic';
+import * as modelUtil from '../../util/model';
 import MapDraw from '../../component/helper/MapDraw';
 import ChartView from '../../view/Chart';
 import MapSeries, { getMainMapSeries, MapDataItemOption, mapSeriesNeedsDrawMap, SERIES_TYPE_MAP } from './MapSeries';
@@ -26,7 +29,14 @@ import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import { Payload, DisplayState, ECElement, RoamPayload } from '../../util/types';
 import { setLabelStyle, getLabelStatesModels } from '../../label/labelStyle';
-import { setStatesFlag, Z2_EMPHASIS_LIFT } from '../../util/states';
+import {
+    setStatesFlag,
+    Z2_EMPHASIS_LIFT,
+    enterEmphasis,
+    leaveEmphasis,
+    isHighDownDispatcher,
+    getHighlightDigit
+} from '../../util/states';
 
 
 class MapView extends ChartView {
@@ -97,6 +107,100 @@ class MapView extends ChartView {
         if (mapSeriesNeedsDrawMap(model) && mapDraw) {
             mapDraw.__updateOnOwnRoam(model);
         }
+    }
+
+    highlight(
+        mapModel: MapSeries,
+        ecModel: GlobalModel,
+        api: ExtensionAPI,
+        payload: Payload
+    ): void {
+        this._toggleHighlight(mapModel, ecModel, api, payload, 'emphasis');
+    }
+
+    downplay(
+        mapModel: MapSeries,
+        ecModel: GlobalModel,
+        api: ExtensionAPI,
+        payload: Payload
+    ): void {
+        this._toggleHighlight(mapModel, ecModel, api, payload, 'normal');
+    }
+
+    private _toggleHighlight(
+        mapModel: MapSeries,
+        ecModel: GlobalModel,
+        api: ExtensionAPI,
+        payload: Payload,
+        state: 'emphasis' | 'normal'
+    ): void {
+        if (mapModel.getHostGeoModel()) {
+            state === 'emphasis'
+                ? super.highlight(mapModel, ecModel, api, payload)
+                : super.downplay(mapModel, ecModel, api, payload);
+            return;
+        }
+
+        let mapDraw = this._mapDraw;
+        if (!mapDraw && mapModel.seriesGroup) {
+            const mainMapSeries = getMainMapSeries(mapModel.seriesGroup);
+            if (mainMapSeries) {
+                const mainMapView = api.getViewOfSeriesModel(mainMapSeries) as MapView;
+                mapDraw = mainMapView && mainMapView._mapDraw;
+            }
+        }
+
+        if (mapDraw && mapModel.coordinateSystem && mapModel.coordinateSystem.resourceType === 'geoSVG') {
+            const data = mapModel.getData(payload && payload.dataType);
+            if (!data) {
+                state === 'emphasis'
+                    ? super.highlight(mapModel, ecModel, api, payload)
+                    : super.downplay(mapModel, ecModel, api, payload);
+                return;
+            }
+
+            const highlightDigit = (payload && payload.highlightKey != null)
+                ? getHighlightDigit(payload.highlightKey)
+                : null;
+
+            const applyState = function (el: Element): void {
+                if (el && isHighDownDispatcher(el)) {
+                    (state === 'emphasis' ? enterEmphasis : leaveEmphasis)(el, highlightDigit);
+                }
+            };
+
+            const applyByName = function (name: string, fallbackEl?: Element): void {
+                const dispatchers = mapDraw.findHighDownDispatchers(name, mapModel);
+                if (dispatchers && dispatchers.length) {
+                    each(dispatchers, applyState);
+                }
+                else if (fallbackEl) {
+                    applyState(fallbackEl);
+                }
+            };
+
+            const dataIndex = payload ? modelUtil.queryDataIndex(data, payload) : null;
+            if (dataIndex != null) {
+                each(modelUtil.normalizeToArray(dataIndex), function (dataIdx) {
+                    applyByName(data.getName(dataIdx), data.getItemGraphicEl(dataIdx));
+                });
+            }
+            else if (payload && payload.name != null) {
+                each(modelUtil.normalizeToArray(payload.name), function (name) {
+                    applyByName(name);
+                });
+            }
+            else {
+                data.each(function (dataIdx) {
+                    applyByName(data.getName(dataIdx), data.getItemGraphicEl(dataIdx));
+                });
+            }
+            return;
+        }
+
+        state === 'emphasis'
+            ? super.highlight(mapModel, ecModel, api, payload)
+            : super.downplay(mapModel, ecModel, api, payload);
     }
 
     remove(): void {
