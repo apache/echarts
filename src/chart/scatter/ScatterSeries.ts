@@ -120,7 +120,8 @@ class ScatterSeriesModel extends SeriesModel<ScatterSeriesOption> {
 
     getZLevelKey() {
         // PENDING: See `GET_ZLEVEL_KEY_FOR_PROGRESSIVE`
-        return this.getData().count() > this.getProgressiveThreshold()
+        return this.pipelineContext && this.pipelineContext.progressiveRender
+            && this.getData().count() > this.getProgressiveThreshold()
             ? this.id : '';
     }
 
