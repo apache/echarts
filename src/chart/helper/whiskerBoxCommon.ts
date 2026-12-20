@@ -191,26 +191,43 @@ export class WhiskerBoxCommonMixin<Opts extends CommonOption> {
 
 };
 
-/**
- * PENDING: We do not use zr Element clipPath due to performance consideration,
- * although it may be further optimized.
- */
 export function resolveNormalBoxClipping(
     clipArea: CoordinateSystemClipArea,
     itemLayout: {
         ends: number[][];
     }
 ): ShapeClipKind {
-    const count = itemLayout.ends.length;
+    const ends = itemLayout.ends;
+    const count = ends.length;
     let containCount = 0;
     for (let i = 0; i < count; i++) {
         // clip if any points is out of the area, otherwise the shape may partially
         // out of the coord sys area and overlap with axis labels.
-        if (clipArea.contain(itemLayout.ends[i][0], itemLayout.ends[i][1])) {
+        if (clipArea.contain(ends[i][0], ends[i][1])) {
             containCount++;
         }
     }
-    return !containCount ? SHAPE_CLIP_KIND_FULLY_CLIPPED
-        : containCount < count ? SHAPE_CLIP_KIND_PARTIALLY_CLIPPED
-        : SHAPE_CLIP_KIND_NOT_CLIPPED;
+    if (containCount === count) {
+        return SHAPE_CLIP_KIND_NOT_CLIPPED;
+    }
+
+    // A zoomed grid can cut through the body or a whisker without containing
+    // any of its vertices. The first four points form the rectangular body.
+    if (containCount || intersects(ends[0], ends[2])) {
+        return SHAPE_CLIP_KIND_PARTIALLY_CLIPPED;
+    }
+    // The remaining pairs are axis-aligned line segments.
+    for (let i = 4; i < count; i += 2) {
+        if (intersects(ends[i], ends[i + 1])) {
+            return SHAPE_CLIP_KIND_PARTIALLY_CLIPPED;
+        }
+    }
+    return SHAPE_CLIP_KIND_FULLY_CLIPPED;
+
+    function intersects(a: number[], b: number[]): boolean {
+        return Math.max(a[0], b[0]) >= clipArea.x
+            && Math.min(a[0], b[0]) <= clipArea.x + clipArea.width
+            && Math.max(a[1], b[1]) >= clipArea.y
+            && Math.min(a[1], b[1]) <= clipArea.y + clipArea.height;
+    }
 }
