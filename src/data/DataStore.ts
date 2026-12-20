@@ -310,7 +310,7 @@ class DataStore {
 
     getOrdinalMeta(dimIdx: number): OrdinalMeta {
         const dimInfo = this._dimensions[dimIdx];
-        const ordinalMeta = dimInfo.ordinalMeta;
+        const ordinalMeta = dimInfo && dimInfo.ordinalMeta;
         return ordinalMeta;
     }
 
