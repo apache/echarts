@@ -239,12 +239,13 @@ function getSign(
         sign = 1;
     }
     else {
+        const rawIndex = store.getRawIndex(dataIndex);
         sign = hasDojiColor
             // When doji color is set, use it instead of color/color0.
             ? 0
-            : (dataIndex > 0
+            : (rawIndex > 0
                 // If close === open, compare with close of last record
-                ? ((store.get(closeDimI, dataIndex - 1) as number) <= closeVal ? 1 : -1)
+                ? ((store.getByRawIndex(closeDimI, rawIndex - 1) as number) <= closeVal ? 1 : -1)
                 // No record of previous, set to be positive
                 : 1
             );
