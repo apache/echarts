@@ -245,8 +245,9 @@ class BarView extends ChartView {
                     return;
                 }
 
+                let bgEl: Rect | Sector;
                 if (drawBackground) {
-                    createBackground(dataIndex);
+                    bgEl = createBackground(dataIndex);
                 }
 
                 // If dataZoom in filteMode: 'empty', the baseValue can be set as NaN in "axisProxy".
@@ -260,6 +261,7 @@ class BarView extends ChartView {
                     // And return a boolean to determine if the shape are fully clipped.
                     isClipped = clip[coord.type](coordSysClipArea, layout);
                 }
+                bgEl && (bgEl.ignore = isClipped);
 
                 const el = elementCreator[coord.type](
                     seriesModel,
@@ -319,10 +321,10 @@ class BarView extends ChartView {
                     return;
                 }
 
+                let bgEl: Rect | Sector;
                 if (drawBackground) {
-                    let bgEl: Rect | Sector;
-                    if (oldBgEls.length === 0) {
-                        bgEl = createBackground(oldIndex);
+                    if (oldBgEls.length === 0 || !oldBgEls[oldIndex]) {
+                        bgEl = createBackground(newIndex);
                     }
                     else {
                         bgEl = oldBgEls[oldIndex];
@@ -336,9 +338,28 @@ class BarView extends ChartView {
                         }
                         bgEls[newIndex] = bgEl;
                     }
-                    const bgLayout = getLayout[coord.type](data, newIndex);
-                    const shape = createBackgroundShape(isHorizontalOrRadial, bgLayout, coord);
-                    updateProps<RectProps | SectorProps>(bgEl, { shape }, animationModel, newIndex);
+                    if (bgEl) {
+                        const bgLayout = getLayout[coord.type](data, newIndex);
+                        const shape = createBackgroundShape(isHorizontalOrRadial, bgLayout, coord);
+                        if (isInitSort) {
+                            (bgEl as Rect).attr({ shape: shape as RectShape });
+                        }
+                        else if (realtimeSortCfg) {
+                            updateRealtimeAnimation(
+                                realtimeSortCfg,
+                                animationModel,
+                                bgEl as Rect,
+                                shape as LayoutRect,
+                                newIndex,
+                                isHorizontalOrRadial,
+                                true,
+                                isChangeOrder
+                            );
+                        }
+                        else {
+                            updateProps<RectProps | SectorProps>(bgEl, { shape }, animationModel, newIndex);
+                        }
+                    }
                 }
 
                 let el = oldData.getItemGraphicEl(oldIndex) as BarPossiblePath;
@@ -354,6 +375,7 @@ class BarView extends ChartView {
                         group.remove(el);
                     }
                 }
+                bgEl && (bgEl.ignore = isClipped);
 
                 const roundCapChanged = el && (el.type === 'sector' && roundCap || el.type === 'sausage' && !roundCap);
                 if (roundCapChanged) {
