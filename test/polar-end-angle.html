@@ -81,5 +81,36 @@ under the License.
             });
             })
         </script>
+
+        <h1>half polar with inner radius: only the top half should be drawn</h1>
+        <div id="polar-end-angle-inner-radius" class="test-chart"></div>
+        <script>
+            require([
+                'echarts'
+            ], function (echarts) {
+
+                var chart = echarts.init(document.getElementById('polar-end-angle-inner-radius'), null, {});
+
+                chart.setOption({
+                    tooltip: {},
+                    angleAxis: {
+                        type: 'category',
+                        startAngle: 180,
+                        endAngle: 360,
+                        data: ['S1', 'S2', 'S3']
+                    },
+                    radiusAxis: {
+                        minorSplitLine: { show: true },
+                        splitArea: { show: true }
+                    },
+                    polar: { radius: [60, 170] },
+                    series: {
+                        type: 'bar',
+                        data: [1, 2, 3],
+                        coordinateSystem: 'polar'
+                    }
+                });
+            })
+        </script>
     </body>
 </html>

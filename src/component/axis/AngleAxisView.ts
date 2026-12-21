@@ -150,16 +150,28 @@ const angelAxisElementsBuilders: Record<typeof elementList[number], AngleAxisEle
         let shape;
         const shapeType = Math.abs(angleExtent[1] - angleExtent[0]) === 360 ? 'Circle' : 'Arc';
 
-        if (radiusExtent[r0Id] === 0) {
-            shape = new graphic[shapeType]({
+        function createArc(r: number) {
+            return new graphic[shapeType]({
                 shape: {
                     cx: polar.cx,
                     cy: polar.cy,
-                    r: radiusExtent[rId],
+                    r: r,
                     startAngle: -angleExtent[0] * RADIAN,
                     endAngle: -angleExtent[1] * RADIAN,
                     clockwise: angleAxis.inverse
                 },
+                style: lineStyleModel.getLineStyle(),
+                z2: 1,
+                silent: true
+            });
+        }
+
+        if (radiusExtent[r0Id] === 0) {
+            shape = createArc(radiusExtent[rId]);
+        }
+        else if (shapeType === 'Arc') {
+            // `Ring` is always a full circle, so draw the outer and the inner arc instead.
+            shape = graphic.mergePath([createArc(radiusExtent[rId]), createArc(radiusExtent[r0Id])], {
                 style: lineStyleModel.getLineStyle(),
                 z2: 1,
                 silent: true

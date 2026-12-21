@@ -149,15 +149,23 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
         const minorSplitLineModel = radiusAxisModel.getModel('minorSplitLine');
         const lineStyleModel = minorSplitLineModel.getModel('lineStyle');
 
+        const angleAxis = polar.getAngleAxis();
+        const RADIAN = Math.PI / 180;
+        const angleExtent = angleAxis.getExtent();
+        const shapeType = Math.abs(angleExtent[1] - angleExtent[0]) === 360 ? 'Circle' : 'Arc';
+
         const lines: graphic.Circle[] = [];
 
         for (let i = 0; i < minorTicksCoords.length; i++) {
             for (let k = 0; k < minorTicksCoords[i].length; k++) {
-                lines.push(new graphic.Circle({
+                lines.push(new graphic[shapeType]({
                     shape: {
                         cx: polar.cx,
                         cy: polar.cy,
-                        r: minorTicksCoords[i][k].coord
+                        r: minorTicksCoords[i][k].coord,
+                        startAngle: -angleExtent[0] * RADIAN,
+                        endAngle: -angleExtent[1] * RADIAN,
+                        clockwise: angleAxis.inverse
                     }
                 }));
             }
@@ -183,6 +191,10 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
 
         areaColors = areaColors instanceof Array ? areaColors : [areaColors];
 
+        const angleAxis = polar.getAngleAxis();
+        const RADIAN = Math.PI / 180;
+        const angleExtent = angleAxis.getExtent();
+
         const splitAreas: graphic.Sector[][] = [];
 
         let prevRadius = ticksCoords[0].coord;
@@ -195,8 +207,9 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
                     cy: polar.cy,
                     r0: prevRadius,
                     r: ticksCoords[i].coord,
-                    startAngle: 0,
-                    endAngle: Math.PI * 2
+                    startAngle: -angleExtent[0] * RADIAN,
+                    endAngle: -angleExtent[1] * RADIAN,
+                    clockwise: angleAxis.inverse
                 },
                 silent: true
             }));
