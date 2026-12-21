@@ -56,7 +56,7 @@ import {
 } from './treemapAction';
 import { ColorString, ECElement } from '../../util/types';
 import { windowOpen } from '../../util/format';
-import { TextStyleProps } from 'zrender/src/graphic/Text';
+import { TextProps, TextStyleProps } from 'zrender/src/graphic/Text';
 import { setLabelStyle, getLabelStatesModels } from '../../label/labelStyle';
 
 const Group = graphic.Group;
@@ -415,7 +415,14 @@ class TreemapView extends ChartView {
                 }
 
                 // TODO: do not support delay until necessary.
-                target && animationWrap.add(el, target, duration, 0, easing);
+                if (target) {
+                    animationWrap.add(el, target, duration, 0, easing);
+                    const textEl = el.getTextContent();
+                    if (textEl) {
+                        const textTarget: TextProps = {style: {opacity: 0}};
+                        animationWrap.add(textEl, textTarget, duration, 0, easing);
+                    }
+                }
             });
         });
 
