@@ -170,7 +170,7 @@ class MapView extends ChartView {
             };
 
             const applyByName = function (name: string, fallbackEl?: Element): void {
-                const dispatchers = mapDraw.findHighDownDispatchers(name, mapModel);
+                const dispatchers = name ? mapDraw.findHighDownDispatchers(name, mapModel) : null;
                 if (dispatchers && dispatchers.length) {
                     each(dispatchers, applyState);
                 }
@@ -179,15 +179,24 @@ class MapView extends ChartView {
                 }
             };
 
-            const dataIndex = payload ? modelUtil.queryDataIndex(data, payload) : null;
-            if (dataIndex != null) {
+            if (payload && (payload.dataIndexInside != null || payload.dataIndex != null)) {
+                const dataIndex = modelUtil.queryDataIndex(data, payload);
                 each(modelUtil.normalizeToArray(dataIndex), function (dataIdx) {
-                    applyByName(data.getName(dataIdx), data.getItemGraphicEl(dataIdx));
+                    if (dataIdx != null && dataIdx >= 0 && dataIdx < data.count()) {
+                        applyByName(data.getName(dataIdx), data.getItemGraphicEl(dataIdx));
+                    }
                 });
             }
             else if (payload && payload.name != null) {
                 each(modelUtil.normalizeToArray(payload.name), function (name) {
-                    applyByName(name);
+                    if (name == null || name === '') {
+                        return;
+                    }
+                    const dataIdx = data.indexOfName(name);
+                    const fallbackEl = dataIdx >= 0 && dataIdx < data.count()
+                        ? data.getItemGraphicEl(dataIdx)
+                        : null;
+                    applyByName(name, fallbackEl);
                 });
             }
             else {
