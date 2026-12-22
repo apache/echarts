@@ -507,6 +507,20 @@ interface EndLabelAnimationRecord {
     originalY?: number
 }
 
+function getAnimationAxisInverse(coordSys: Cartesian2D | Polar, seriesModel: LineSeriesModel): boolean {
+    const baseAxis = coordSys.getBaseAxis();
+    if (isCoordinateSystemType<Cartesian2D>(coordSys, 'cartesian2d') && coordSys.getBaseAxis().isHorizontal()) {
+        const direction = seriesModel.get('animationDirection');
+        if (direction === 'right-to-left') {
+            return true;
+        }
+        if (direction === 'left-to-right') {
+            return false;
+        }
+    }
+    return baseAxis.inverse;
+}
+
 function createLineClipPath(
     lineView: LineView,
     coordSys: Cartesian2D | Polar,
@@ -519,9 +533,16 @@ function createLineClipPath(
         const data = seriesModel.getData();
 
         const labelAnimationRecord: EndLabelAnimationRecord = { lastFrameIndex: 0 };
+        const animationAxisInverse = getAnimationAxisInverse(coordSys, seriesModel);
+        const isBaseInversed = coordSys.getBaseAxis().inverse;
 
         const during = anyStateShowEndLabel(seriesModel)
             ? (percent: number, clipRect: graphic.Rect) => {
+                // If the reveal starts at the end of the line, keep the end label
+                // at that point instead of moving it in the opposite direction.
+                if (animationAxisInverse !== isBaseInversed && percent < 1) {
+                    return;
+                }
                 lineView._endLabelOnDuring(
                     percent,
                     clipRect,
@@ -545,7 +566,7 @@ function createLineClipPath(
                     });
                 }
             }
-        }, during);
+        }, during, animationAxisInverse);
         // Expand clip shape to avoid clipping when line value exceeds axis
         if (!seriesModel.get('clip', true)) {
             const rectShape = clipPath.shape;
@@ -1083,7 +1104,8 @@ class LineView extends ChartView {
         let isHorizontalOrRadial: boolean;
         let isCoordSysPolar: boolean;
         const baseAxis = coordSys.getBaseAxis();
-        const isAxisInverse = baseAxis.inverse;
+        const seriesModel = data.hostModel;
+        const isAxisInverse = getAnimationAxisInverse(coordSys, seriesModel as LineSeriesModel);
         if (coordSys.type === 'cartesian2d') {
             isHorizontalOrRadial = (baseAxis as Axis2D).isHorizontal();
             isCoordSysPolar = false;
@@ -1093,7 +1115,6 @@ class LineView extends ChartView {
             isCoordSysPolar = true;
         }
 
-        const seriesModel = data.hostModel;
         let seriesDuration = seriesModel.get('animationDuration');
         if (zrUtil.isFunction(seriesDuration)) {
             seriesDuration = seriesDuration(null);
