@@ -23,7 +23,10 @@ import GlobalModel from '../model/Global';
 import Model from '../model/Model';
 import SeriesModel from '../model/Series';
 import {createSimpleOverallStageHandler2, makeInner} from '../util/model';
-import {Dictionary, DecalObject, InnerDecalObject, AriaOption} from '../util/types';
+import {Dictionary, DecalObject, InnerDecalObject, AriaOption, ParsedValue} from '../util/types';
+import {makeValueReadable} from '../util/format';
+import SeriesData from '../data/SeriesData';
+import SeriesDimensionDefine from '../data/SeriesDimensionDefine';
 import {LocaleOption} from '../core/locale';
 import { getDecalFromPalette } from '../model/mixin/palette';
 import type {TitleOption} from '../component/title/install';
@@ -220,9 +223,7 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
                     for (let i = 0; i < data.count(); i++) {
                         if (i < maxDataCnt) {
                             const name = data.getName(i);
-                            const value = !excludeDimensionId ? data.getValues(i)
-                                : zrUtil.filter(data.getValues(i), (v, j) =>
-                                    zrUtil.indexOf(excludeDimensionId, j) === -1);
+                            const value = getReadableValues(data, i, name, excludeDimensionId);
                             const dataLabel = labelModel.get(['data', name ? 'withName' : 'withoutName']);
                             dataLabels.push(
                                 replace(dataLabel, {
@@ -245,6 +246,47 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
 
             dom.setAttribute('aria-label', ariaLabel);
         }
+    }
+
+    function getReadableValues(
+        data: SeriesData,
+        dataIndex: number,
+        name: string,
+        excludeDimensionId: number[]
+    ): ParsedValue[] {
+        const dimInfoList: SeriesDimensionDefine[] = [];
+        zrUtil.each(data.dimensions, function (dimName) {
+            const dimInfo = data.getDimensionInfo(dimName);
+            dimInfoList[dimInfo.storeDimIndex] = dimInfo;
+        });
+
+        const result: ParsedValue[] = [];
+        zrUtil.each(data.getValues(dataIndex), function (value, dimIdx) {
+            const dimInfo = dimInfoList[dimIdx];
+            if (excludeDimensionId && zrUtil.indexOf(excludeDimensionId, dimIdx) >= 0
+                // Ignore the dimensions added for stacking. The store may be shared,
+                // so those of other series can be in it, without `dimInfo`.
+                || !dimInfo
+                || dimInfo.isCalculationCoord
+            ) {
+                return;
+            }
+            const isTime = dimInfo.type === 'time';
+            if (dimInfo.ordinalMeta) {
+                // The stored value is only the index of the category.
+                const category = dimInfo.ordinalMeta.categories[value as number];
+                if (category == null || category + '' !== name) {
+                    result.push(makeValueReadable(category, 'ordinal', false));
+                }
+            }
+            else if (isTime || zrUtil.eqNaN(value)) {
+                result.push(makeValueReadable(value, isTime ? 'time' : 'float', ecModel.get('useUTC')));
+            }
+            else {
+                result.push(value);
+            }
+        });
+        return result;
     }
 
     function replace(str: string, keyValues: object) {
