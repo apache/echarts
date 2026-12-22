@@ -24,18 +24,24 @@ import { ScaleDataValue } from '../../util/types';
 import Axis2D from './Axis2D';
 import { CoordinateSystem } from '../CoordinateSystem';
 import GridModel, { COORD_SYS_TYPE_CARTESIAN_2D } from './GridModel';
+import type CartesianAxisModel from './AxisModel';
 import Grid from './Grid';
-import Scale from '../../scale/Scale';
 import { invert } from 'zrender/src/core/matrix';
 import { applyTransform } from 'zrender/src/core/vector';
+import { map } from 'zrender/src/core/util';
 import { getScaleExtentForMappingUnsafe } from '../../scale/scaleMapper';
 import { hasBreaks } from '../../scale/break';
+import { isOrdinalScale } from '../../scale/helper';
+import { mathRound } from '../../util/number';
 
 export const cartesian2DDimensions = ['x', 'y'];
 
-function canCalculateAffineTransform(scale: Scale) {
+function canCalculateAffineTransform(axis: Axis2D) {
+    const scale = axis.scale;
     // Only supported on linear space.
-    return (scale.type === 'interval' || scale.type === 'time') && !hasBreaks(scale);
+    return (scale.type === 'interval' || scale.type === 'time') && !hasBreaks(scale)
+        // The order of categories is changed in `realtimeSort`.
+        || isOrdinalScale(scale) && !(axis.model as CartesianAxisModel).get('categorySortInfo');
 }
 
 class Cartesian2D extends Cartesian<Axis2D> implements CoordinateSystem {
@@ -50,23 +56,33 @@ class Cartesian2D extends Cartesian<Axis2D> implements CoordinateSystem {
 
     private _transform: number[];
     private _invTransform: number[];
+    private _isXOrdinal: boolean;
+    private _isYOrdinal: boolean;
 
     /**
-     * Calculate an affine transform matrix if two axes are time or value.
-     * It's mainly for accelartion on the large time series data.
+     * Calculate an affine transform matrix if two axes are time, value or category.
+     * It's mainly for accelartion on the large series data.
      */
     calcAffineTransform() {
         this._transform = this._invTransform = null;
 
-        const xAxisScale = this.getAxis('x').scale;
-        const yAxisScale = this.getAxis('y').scale;
+        const xAxis = this.getAxis('x');
+        const yAxis = this.getAxis('y');
 
-        if (!canCalculateAffineTransform(xAxisScale) || !canCalculateAffineTransform(yAxisScale)) {
+        if (!canCalculateAffineTransform(xAxis) || !canCalculateAffineTransform(yAxis)) {
             return;
         }
 
-        const xScaleExtent = getScaleExtentForMappingUnsafe(xAxisScale, null);
-        const yScaleExtent = getScaleExtentForMappingUnsafe(yAxisScale, null);
+        const xAxisScale = xAxis.scale;
+        const yAxisScale = yAxis.scale;
+        const isXOrdinal = this._isXOrdinal = isOrdinalScale(xAxisScale);
+        const isYOrdinal = this._isYOrdinal = isOrdinalScale(yAxisScale);
+
+        let xScaleExtent = getScaleExtentForMappingUnsafe(xAxisScale, null);
+        let yScaleExtent = getScaleExtentForMappingUnsafe(yAxisScale, null);
+        // `dataToPoint` rounds the ordinal number, but the extent may be expanded to contain shapes.
+        isXOrdinal && (xScaleExtent = map(xScaleExtent, mathRound));
+        isYOrdinal && (yScaleExtent = map(yScaleExtent, mathRound));
 
         const start = this.dataToPoint([xScaleExtent[0], yScaleExtent[0]]);
         const end = this.dataToPoint([xScaleExtent[1], yScaleExtent[1]]);
@@ -84,7 +100,10 @@ class Cartesian2D extends Cartesian<Axis2D> implements CoordinateSystem {
         const translateY = start[1] - yScaleExtent[0] * scaleY;
 
         const m = this._transform = [scaleX, 0, 0, scaleY, translateX, translateY];
-        this._invTransform = invert([], m);
+        // The result of `pointToData` needs to be rounded on category axis.
+        if (!isXOrdinal && !isYOrdinal) {
+            this._invTransform = invert([], m);
+        }
     }
 
     /**
@@ -140,6 +159,9 @@ class Cartesian2D extends Cartesian<Axis2D> implements CoordinateSystem {
             && isFinite(xVal as number)
             && yVal != null
             && isFinite(yVal as number)
+            // Category names, decimals and `clamp` are only handled in the slow path.
+            && (!this._isXOrdinal || !clamp && xVal === mathRound(xVal as number))
+            && (!this._isYOrdinal || !clamp && yVal === mathRound(yVal as number))
         ) {
             return applyTransform(out, data as number[], this._transform);
         }
