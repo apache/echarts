@@ -105,7 +105,6 @@ class FunnelPiece extends graphic.Polygon {
         const labelLine = this.getTextGuideLine();
         const labelText = polygon.getTextContent();
 
-        const seriesModel = data.hostModel;
         const itemModel = data.getItemModel<FunnelDataItemOption>(idx);
         const layout = data.getItemLayout(idx);
         const labelLayout = layout.label;
@@ -153,17 +152,10 @@ class FunnelPiece extends graphic.Polygon {
 
         // Make sure update style on labelText after setLabelStyle.
         // Because setLabelStyle will replace a new style on it.
-        graphic.updateProps(labelText, {
-            style: {
-                x: labelLayout.x,
-                y: labelLayout.y
-            }
-        }, seriesModel, idx);
-
         labelText.attr({
+            x: labelLayout.x,
+            y: labelLayout.y,
             rotation: labelLayout.rotation,
-            originX: labelLayout.x,
-            originY: labelLayout.y,
             z2: 10
         });
 
