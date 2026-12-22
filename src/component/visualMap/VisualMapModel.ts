@@ -26,6 +26,7 @@ import * as numberUtil from '../../util/number';
 import {
     ComponentOption,
     BoxLayoutOptionMixin,
+    HTMLTextOption,
     LabelOption,
     ColorString,
     ZRColor,
@@ -54,6 +55,18 @@ const linearMap = numberUtil.linearMap;
 type VisualOptionBase = {[key in BuiltinVisualProperty]?: any};
 
 type LabelFormatter = (min: OptionDataValue, max?: OptionDataValue) => string;
+
+export interface VisualMapHTMLParams {
+    componentIndex: number
+    target: 'end' | 'piece' | 'handle' | 'indicator'
+    /** Option index for text/pieces/categories, low/high for handles, zero for the indicator. */
+    index: number
+    /** Original end text, category, numeric value or interval. */
+    value: string | number | [number, number]
+    text: string
+}
+
+type VisualMapTextStyle = LabelOption & HTMLTextOption<VisualMapHTMLParams>;
 
 type VisualState = VisualMapModel['stateList'][number];
 export interface VisualMapOption<T extends VisualOptionBase = VisualOptionBase> extends
@@ -163,7 +176,7 @@ export interface VisualMapOption<T extends VisualOptionBase = VisualOptionBase> 
      */
     text?: string[]
 
-    textStyle?: LabelOption
+    textStyle?: VisualMapTextStyle
 
 
     categories?: unknown
@@ -204,7 +217,7 @@ class VisualMapModel<Opts extends VisualMapOption = VisualMapOption> extends Com
 
     controllerVisuals = {} as ReturnType<typeof visualSolution.createVisualMappings>;
 
-    textStyleModel: Model<LabelOption>;
+    textStyleModel: Model<VisualMapTextStyle>;
 
     itemSize: number[];
 

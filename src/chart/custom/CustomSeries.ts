@@ -26,6 +26,7 @@ import {
     BarGridLayoutResultForCustomSeries
 } from '../../layout/barGrid';
 import {
+    HTMLTextOption,
     AnimationOption,
     BlurScope,
     CallbackDataParams,
@@ -232,8 +233,9 @@ export interface CustomImageOption extends CustomDisplayableOption, TransitionOp
 export interface CustomTextOptionOnState extends CustomDisplayableOptionOnState {
     style?: TextStyleProps;
 }
-export interface CustomTextOption extends CustomDisplayableOption, TransitionOptionMixin<TextProps> {
-    type: 'text';
+export interface CustomTextOption extends CustomDisplayableOption, TransitionOptionMixin<TextProps>,
+    HTMLTextOption<CallbackDataParams> {
+    type: 'text' | 'html';
     style?: TextStyleProps & TransitionOptionMixin<TextStyleProps>;
     emphasis?: CustomTextOptionOnState;
     blur?: CustomTextOptionOnState;

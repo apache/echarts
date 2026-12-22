@@ -27,6 +27,7 @@ import {
     LineStyleOption,
     ItemStyleOption,
     LabelOption,
+    HTMLTextOption,
     OptionDataValue,
     ZRColor,
     ColorString,
@@ -74,7 +75,15 @@ interface TimelineLineStyleOption extends LineStyleOption {
     show?: boolean
 }
 
-interface TimelineLabelOption extends Omit<LabelOption, 'position'> {
+export interface TimelineHTMLParams {
+    value: string | number
+    text: string
+    dataIndex: number
+    currentIndex: number
+    state: 'normal' | 'emphasis' | 'progress'
+}
+
+interface TimelineLabelOption extends Omit<LabelOption, 'position'>, HTMLTextOption<TimelineHTMLParams> {
     show?: boolean
     // number can be distance to the timeline axis. sign will determine the side.
     position?: 'auto' | 'left' | 'right' | 'top' | 'bottom' | number

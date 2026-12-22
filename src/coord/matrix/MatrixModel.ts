@@ -21,7 +21,7 @@ import OrdinalMeta from '../../data/OrdinalMeta';
 import ComponentModel from '../../model/Component';
 import Model from '../../model/Model';
 import {
-    BoxLayoutOptionMixin, CommonTooltipOption, ComponentOption, ItemStyleOption, LabelOption,
+    BoxLayoutOptionMixin, CommonTooltipOption, ComponentOption, ItemStyleOption, LabelOption, HTMLTextOption,
     LineStyleOption,
     NullUndefined, OrdinalNumber, OrdinalRawValue,
     PositionSizeOption
@@ -196,7 +196,8 @@ export interface MatrixDimensionLevelOption {
 export interface MatrixDimensionModel extends Model<MatrixDimensionOption> {
 }
 
-export interface MatrixLabelOption extends LabelOption {
+export interface MatrixLabelOption extends LabelOption,
+    HTMLTextOption<MatrixLabelFormatterParams & {text: string}> {
     formatter?: string | ((params: MatrixLabelFormatterParams) => string);
 }
 

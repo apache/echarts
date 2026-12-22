@@ -24,10 +24,11 @@ import Model from '../../model/Model';
 
 export function shouldTooltipConfine(tooltipModel: Model<TooltipOption>): boolean {
     const confineOption = tooltipModel.get('confine');
+    const renderMode = tooltipModel.get('renderMode');
     return confineOption != null
         ? !!confineOption
-        // In richText mode, the outside part can not be visible.
-        : tooltipModel.get('renderMode') === 'richText';
+        // The canvas clips any part of the tooltip outside its bounds.
+        : renderMode === 'richText' || renderMode === 'htmlCanvas';
 }
 
 export function getComputedStyle(el: HTMLElement, style?: string) {

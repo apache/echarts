@@ -55,9 +55,10 @@ export interface TooltipOption extends CommonTooltipOption<TopLevelFormatterPara
     /**
      * 'auto': use html by default, and use non-html if `document` is not defined
      * 'html': use html for tooltip
+     * 'htmlCanvas': live DOM on the chart canvas, falling back to rich text.
      * 'richText': use canvas, svg, and etc. for tooltip
      */
-    renderMode?: 'auto' | TooltipRenderMode   // TODO richText renamed canvas?
+    renderMode?: 'auto' | 'htmlCanvas' | TooltipRenderMode
 
     /**
      * @deprecated
@@ -110,10 +111,10 @@ class TooltipModel extends ComponentModel<TooltipOption> {
 
         alwaysShowContent: false,
 
-        renderMode: 'auto', // 'auto' | 'html' | 'richText'
+        renderMode: 'auto', // 'auto' | 'html' | 'richText' | 'htmlCanvas'
 
         // whether restraint content inside viewRect.
-        // If renderMode: 'richText', default true.
+        // For 'richText' and 'htmlCanvas', default true.
         // If renderMode: 'html', defaults to `false` (for backward compat).
         confine: null,
 

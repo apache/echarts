@@ -356,6 +356,7 @@ const iterator: TaskDataIterator = (function () {
     let modBy: number;
     let modDataCount: number;
     let winCount: number;
+    let fullEnd: number;
 
     const it: TaskDataIterator = {
         reset: function (s: number, e: number, sStep: number, sCount: number): void {
@@ -365,6 +366,7 @@ const iterator: TaskDataIterator = (function () {
             modBy = sStep;
             modDataCount = sCount;
             winCount = Math.ceil(modDataCount / modBy);
+            fullEnd = (modDataCount % modBy || modBy) * winCount;
 
             it.next = (modBy > 1 && modDataCount > 0) ? modNext : sequentialNext;
         }
@@ -377,16 +379,22 @@ const iterator: TaskDataIterator = (function () {
     }
 
     function modNext(): number {
-        const dataIndex = (current % winCount) * modBy + Math.ceil(current / winCount);
-        const result = current >= end
-            ? null
-            : dataIndex < modDataCount
-            ? dataIndex
-            // If modDataCount is smaller than data.count() (consider `appendData` case),
-            // Use normal linear rendering mode.
-            : current;
-        current++;
-        return result;
+        if (current >= end) {
+            return null;
+        }
+        const index = current++;
+        // Appended rows beyond the original permutation stay sequential.
+        if (index >= modDataCount) {
+            return index;
+        }
+        // Visit each residue class exactly once. After the longer classes, the
+        // remaining classes each contain one fewer item (e.g. 10 rows, mod 3).
+        if (index < fullEnd) {
+            return (index % winCount) * modBy + Math.floor(index / winCount);
+        }
+        const offset = index - fullEnd;
+        return (offset % (winCount - 1)) * modBy + fullEnd / winCount
+            + Math.floor(offset / (winCount - 1));
     }
 })();
 

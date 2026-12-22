@@ -20,7 +20,7 @@
 import BoundingRect, { RectLike } from 'zrender/src/core/BoundingRect';
 import * as matrix from 'zrender/src/core/matrix';
 import * as graphic from '../../util/graphic';
-import { createTextStyle } from '../../label/labelStyle';
+import { applyModelHTMLText, createTextStyle, resolveHTMLText } from '../../label/labelStyle';
 import * as layout from '../../util/layout';
 import TimelineView from './TimelineView';
 import TimelineAxis, { TimelineAxisType } from './TimelineAxis';
@@ -31,7 +31,7 @@ import ExtensionAPI from '../../core/ExtensionAPI';
 import { merge, each, extend, isString, bind, defaults, retrieve2 } from 'zrender/src/core/util';
 import SliderTimelineModel from './SliderTimelineModel';
 import { LayoutOrient, ZRTextAlign, ZRTextVerticalAlign, ZRElementEvent, ScaleTick } from '../../util/types';
-import TimelineModel, { TimelineDataItemOption, TimelineCheckpointStyle } from './TimelineModel';
+import TimelineModel, { TimelineDataItemOption, TimelineCheckpointStyle, TimelineHTMLParams } from './TimelineModel';
 import { TimelineChangePayload, TimelinePlayChangePayload } from './timelineAction';
 import Model from '../../model/Model';
 import { PathProps, PathStyleProps } from 'zrender/src/graphic/Path';
@@ -470,19 +470,20 @@ class SliderTimelineView extends TimelineView {
 
         this._tickLabels = [];
 
-        each(labels, (labelItem) => {
+        each(labels, (labelItem, labelIndex) => {
             if (labelItem.tick.offInterval) {
                 return;
             }
-            // The tickValue is dataIndex, see the customized scale.
-            const dataIndex = labelItem.tick.value;
+            // Category labels can skip ticks. Value and time scales return all ticks in data order.
+            const tickValue = labelItem.tick.value;
+            const dataIndex = axis.type === 'category' ? tickValue : labelIndex;
 
             const itemModel = data.getItemModel<TimelineDataItemOption>(dataIndex);
             const normalLabelModel = itemModel.getModel('label');
             const hoverLabelModel = itemModel.getModel(['emphasis', 'label']);
             const progressLabelModel = itemModel.getModel(['progress', 'label']);
 
-            const tickCoord = axis.dataToCoord(dataIndex);
+            const tickCoord = axis.dataToCoord(tickValue);
             const textEl = new graphic.Text({
                 x: tickCoord,
                 y: 0,
@@ -499,6 +500,33 @@ class SliderTimelineView extends TimelineView {
             textEl.ensureState('emphasis').style = createTextStyle(hoverLabelModel);
             textEl.ensureState('progress').style = createTextStyle(progressLabelModel);
 
+            if (timelineModel.ecModel.supportsHTMLText) {
+                const params: Omit<TimelineHTMLParams, 'state'> = {
+                    value: axis.type === 'category' ? labelItem.rawLabel : tickValue,
+                    text: labelItem.formattedLabel,
+                    dataIndex,
+                    currentIndex: timelineModel.getCurrentIndex()
+                };
+                const normalHTML = normalLabelModel.get('renderMode') === 'html';
+                if (normalHTML) {
+                    applyModelHTMLText<TimelineHTMLParams>(textEl, normalLabelModel,
+                        extend({state: 'normal'} as const, params)
+                    );
+                }
+                each(['emphasis', 'progress'] as const, state => {
+                    const model = state === 'emphasis' ? hoverLabelModel : progressLabelModel;
+                    const renderMode = model.get('renderMode');
+                    const htmlFormatter = model.get('htmlFormatter');
+                    const style = textEl.states[state].style;
+                    if (renderMode === 'richText') {
+                        style.html = null;
+                    }
+                    else if (htmlFormatter && (normalHTML || renderMode === 'html')) {
+                        // State nodes must be independent, even if factories are shared.
+                        style.html = resolveHTMLText(htmlFormatter, extend({state}, params));
+                    }
+                });
+            }
             group.add(textEl);
             enableHoverEmphasis(textEl);
 

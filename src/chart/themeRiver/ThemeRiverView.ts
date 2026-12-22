@@ -140,6 +140,7 @@ class ThemeRiverView extends ChartView {
             }
 
             setLabelStyle(polygon, getLabelStatesModels(seriesModel), {
+                labelFetcher: seriesModel,
                 labelDataIndex: indices[j - 1],
                 defaultText: data.getName(indices[j - 1]),
                 inheritColor: style.fill as ColorString

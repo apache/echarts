@@ -20,6 +20,7 @@
 import * as zrUtil from 'zrender/src/core/util';
 import * as modelUtil from '../../util/model';
 import {
+    HTMLTextOption, GraphicHTMLParams,
     ComponentOption,
     BoxLayoutOptionMixin,
     Dictionary,
@@ -164,8 +165,9 @@ export interface GraphicComponentImageOption
 //     style?: ImageStyleProps;
 // }
 export interface GraphicComponentTextOption
-    extends Omit<GraphicComponentDisplayableOption, 'textContent' | 'textConfig'>, TransitionOptionMixin<TextProps> {
-    type?: 'text';
+    extends Omit<GraphicComponentDisplayableOption, 'textContent' | 'textConfig'>,
+    TransitionOptionMixin<TextProps>, HTMLTextOption<GraphicHTMLParams> {
+    type?: 'text' | 'html';
     style?: TextStyleProps & TransitionOptionMixin<TextStyleProps>;
 
     keyframeAnimation?: ElementKeyframeAnimationOption<TextProps> | ElementKeyframeAnimationOption<TextProps>[];
@@ -261,6 +263,18 @@ function mergeNewElOptionToExist(
             copyTransitionInfo(newElOption, existElOption, 'style');
             copyTransitionInfo(newElOption, existElOption, 'extra');
 
+            // The view receives only this patch. HTML updates also need the retained
+            // factory, mode and formatter inputs, including on attached text.
+            if (existElOption.type === 'text' || existElOption.type === 'html') {
+                copyHTMLTextOptions(
+                    newElOption as GraphicComponentTextOption, existElOption as GraphicComponentTextOption
+                );
+            }
+            copyHTMLTextOptions(
+                (newElOption as GraphicComponentZRPathOption).textContent,
+                (existElOption as GraphicComponentZRPathOption).textContent
+            );
+
             // Copy clipPath
             newElOption.clipPath = existElOption.clipPath;
         }
@@ -274,6 +288,18 @@ function mergeNewElOptionToExist(
     else if ($action === 'remove') {
         // null will be cleaned later.
         existElOption && (existList[index] = null);
+    }
+}
+
+function copyHTMLTextOptions(patch: GraphicComponentTextOption, merged: GraphicComponentTextOption) {
+    if (patch && merged && ('htmlLayout' in patch || 'htmlPriority' in patch || 'htmlFormatter' in patch
+        || 'renderMode' in patch || 'name' in patch || patch.style && 'text' in patch.style)) {
+        patch.htmlLayout = merged.htmlLayout;
+        patch.htmlPriority = merged.htmlPriority;
+        // An attached `type: 'html'` can be omitted from subsequent patches.
+        patch.renderMode = merged.renderMode == null && merged.type === 'html' ? 'html' : merged.renderMode;
+        patch.htmlFormatter = merged.htmlFormatter;
+        patch.name = merged.name;
     }
 }
 

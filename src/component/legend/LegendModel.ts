@@ -22,6 +22,7 @@ import Model from '../../model/Model';
 import {isNameSpecified} from '../../util/model';
 import ComponentModel from '../../model/Component';
 import {
+    HTMLTextOption, LegendHTMLParams,
     ComponentOption,
     BoxLayoutOptionMixin,
     BorderOptionMixin,
@@ -60,6 +61,13 @@ const getDefaultSelectorOptions = function (ecModel: GlobalModel, type: string):
     }
 };
 
+interface SelectorLabelOption extends LabelOption, HTMLTextOption<{
+    type: SelectorType
+    text: string
+    componentIndex: number
+    state: 'normal' | 'emphasis'
+}> {}
+
 type SelectorType = 'all' | 'inverse';
 export interface LegendSelectorButtonOption {
     type?: SelectorType
@@ -86,7 +94,7 @@ export interface LegendLineStyleOption extends ExtendPropertyType<LineStyleOptio
     inactiveWidth?: number
 }
 
-export interface LegendStyleOption {
+export interface LegendStyleOption extends HTMLTextOption<LegendHTMLParams> {
     /**
      * Icon of the legend items.
      * @default 'roundRect'
@@ -213,10 +221,10 @@ export interface LegendOption extends ComponentOption, LegendStyleOption,
      */
     selector?: (LegendSelectorButtonOption | SelectorType)[] | boolean
 
-    selectorLabel?: LabelOption
+    selectorLabel?: SelectorLabelOption
 
     emphasis?: {
-        selectorLabel?: LabelOption
+        selectorLabel?: SelectorLabelOption
     }
 
     /**

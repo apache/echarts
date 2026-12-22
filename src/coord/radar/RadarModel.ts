@@ -89,7 +89,7 @@ export interface RadarOption extends
     axisName?: {
         show?: boolean
         formatter?: string | ((name?: string, indicatorOpt?: InnerIndicatorAxisOption) => string)
-    } & LabelOption
+    } & LabelOption & AxisBaseOption['nameTextStyle']
     axisNameGap?: number
 
     triggerEvent?: boolean

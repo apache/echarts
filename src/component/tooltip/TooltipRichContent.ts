@@ -20,12 +20,13 @@
 import * as zrUtil from 'zrender/src/core/util';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import { ZRenderType } from 'zrender/src/zrender';
-import { TooltipOption } from './TooltipModel';
+import { TooltipOption, TopLevelFormatterParams } from './TooltipModel';
 import { ZRColor } from '../../util/types';
 import Model from '../../model/Model';
 import ZRText, { TextStyleProps } from 'zrender/src/graphic/Text';
 import { TooltipMarkupStyleCreator, getPaddingFromTooltipModel } from './tooltipMarkup';
-import { throwError } from '../../util/log';
+import { throwError, warn } from '../../util/log';
+import { convertToColorString } from '../../util/format';
 
 class TooltipRichContent {
 
@@ -47,7 +48,29 @@ class TooltipRichContent {
 
     el: ZRText;
 
-    constructor(api: ExtensionAPI) {
+    private _body: HTMLDivElement;
+    private _factory: TooltipOption['htmlFormatter'];
+    private _previous: HTMLElement;
+    private _revision = 0;
+
+    constructor(api: ExtensionAPI, private _htmlCanvas?: boolean, supported?: boolean) {
+        if (_htmlCanvas && supported) {
+            const body = this._body = api.getDom().ownerDocument.createElement('div');
+            body.style.whiteSpace = 'pre';
+            body.style.width = 'max-content';
+            body.onmouseenter = () => {
+                if (this._enterable) {
+                    clearTimeout(this._hideTimeout);
+                    this._show = this._inContent = true;
+                }
+            };
+            body.onmouseleave = () => {
+                if (this._enterable) {
+                    this._inContent = false;
+                    this.hideLater(this._hideDelay);
+                }
+            };
+        }
         this._zr = api.getZr();
         makeStyleCoord(this._styleCoord, this._zr, api.getWidth() / 2, api.getHeight() / 2);
     }
@@ -72,6 +95,98 @@ class TooltipRichContent {
         this._show = true;
     }
 
+    formatHTML(model: Model<TooltipOption>, params: TopLevelFormatterParams) {
+        const factory = this._body && model.get('htmlFormatter');
+        const previous = factory === this._factory ? this._previous : null;
+        this._factory = null;
+        this._previous = null;
+        if (zrUtil.isFunction(factory)) {
+            try {
+                const node = previous ? factory(params, previous) : factory(params);
+                if (node instanceof HTMLElement && !node.contains(this._body)
+                    && (!node.parentNode || node === previous && node.parentNode === this._body)) {
+                    this._factory = factory;
+                    this._previous = node;
+                    return node;
+                }
+            }
+            catch (e) {
+                if (__DEV__) {
+                    warn('HTML tooltip factory failed. Using the tooltip formatter.');
+                }
+            }
+        }
+    }
+
+    /**
+     * Keep the same drawable and wrapper so hover updates do not detach focused controls.
+     * The regular formatter may also return detached nodes or literal text. Never use innerHTML.
+     */
+    private _setBody(
+        content: string | HTMLElement | HTMLElement[],
+        markup: TooltipMarkupStyleCreator,
+        model: Model<TooltipOption>,
+        borderColor: ZRColor
+    ) {
+        const body = this._body;
+        const textStyle = model.getModel('textStyle');
+        const css = body.style;
+        css.font = textStyle.getFont();
+        css.lineHeight = (textStyle.get('lineHeight') || 22) + 'px';
+        css.color = textStyle.getTextColor() || '';
+        css.backgroundColor = model.get('backgroundColor');
+        css.borderStyle = 'solid';
+        css.borderColor = convertToColorString(borderColor);
+        css.borderWidth = model.get('borderWidth') + 'px';
+        css.borderRadius = model.get('borderRadius') + 'px';
+        css.padding = zrUtil.normalizeCssArray(getPaddingFromTooltipModel(model, 'richText')).join('px ') + 'px';
+        if (zrUtil.isObject(content)) {
+            const nodes = zrUtil.isArray(content) ? content : [content];
+            let valid = true;
+            let identical = nodes.length === body.childNodes.length;
+            for (let i = 0; i < nodes.length; i++) {
+                const node = nodes[i];
+                if (!(node instanceof HTMLElement) || node.contains(body)
+                    || node.parentNode && node.parentNode !== body) {
+                    valid = false;
+                    break;
+                }
+                identical = identical && node === body.childNodes[i];
+            }
+            if (valid) {
+                if (!identical) {
+                    body.replaceChildren.apply(body, nodes);
+                }
+            }
+            else {
+                // A formatter must never move a node from another DOM owner.
+                body.textContent = nodeText(content);
+            }
+        }
+        else {
+            // Drop only the generated rich-text run delimiters, retaining names and values.
+            body.textContent = String(content == null ? '' : content).replace(
+                /\{(__EC_aUTo_\d+)\|([^}]*)\}/g,
+                (match, id, value) => {
+                    const style = markup.richTextStyles[id];
+                    return !style ? match : style.backgroundColor ? '●' : (style.padding ? '  ' : '') + value;
+                }
+            );
+        }
+        this._hideDelay = model.get('hideDelay');
+        if (!this.el) {
+            this.el = new ZRText();
+            this._zr.add(this.el);
+        }
+        this.el.silent = !this._enterable;
+        this.el.z = model.get('z');
+        this.el.zlevel = model.get('zlevel') || 0;
+        this.el.setStyle({
+            html: body, htmlRevision: ++this._revision, text: body.textContent,
+            align: 'left', verticalAlign: 'top'
+        });
+    }
+
     /**
      * Set tooltip content
      */
@@ -82,6 +197,13 @@ class TooltipRichContent {
         borderColor: ZRColor,
         arrowPosition: TooltipOption['position']
     ) {
+        if (this._body) {
+            this._setBody(content, markupStyleCreator, tooltipModel, borderColor);
+            return;
+        }
+        if (this._htmlCanvas && zrUtil.isObject(content)) {
+            content = nodeText(content);
+        }
         if (zrUtil.isObject(content)) {
             throwError(__DEV__ ? 'Passing DOM nodes as content is not supported in richText tooltip!' : '');
         }
@@ -140,6 +262,13 @@ class TooltipRichContent {
 
     setEnterable(enterable?: boolean) {
         this._enterable = enterable;
+        if (this._body) {
+            this._body.toggleAttribute('inert', !enterable);
+            this._body.style.pointerEvents = enterable ? 'auto' : 'none';
+            if (!enterable) {
+                this._inContent = false;
+            }
+        }
     }
 
     getSize() {
@@ -192,6 +321,9 @@ class TooltipRichContent {
             this.el.hide();
         }
         this._show = false;
+        if (this._htmlCanvas) {
+            this._inContent = false;
+        }
     }
 
     hideLater(time?: number) {
@@ -216,8 +348,18 @@ class TooltipRichContent {
         // Keep it consistent with `TooltipHTMLContent#dispose`, so that a pending
         // `hideDelay` timer does not outlive the disposed chart.
         clearTimeout(this._hideTimeout);
-        this._zr.remove(this.el);
+        if (this._body) {
+            this._body.onmouseenter = this._body.onmouseleave = null;
+            this._body = null;
+            this._previous = null;
+            this._factory = null;
+        }
+        this.el && this._zr.remove(this.el);
     }
+}
+
+function nodeText(content: HTMLElement | HTMLElement[]) {
+    return zrUtil.map(zrUtil.isArray(content) ? content : [content], node => node && node.textContent || '').join('');
 }
 
 function mathMaxWith0(val: number): number {

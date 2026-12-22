@@ -25,6 +25,7 @@ import {
     LineStyleOption,
     ColorString,
     LabelOption,
+    HTMLTextOption,
     ItemStyleOption,
     OptionDataValueNumeric,
     StatesOptionMixin,
@@ -81,20 +82,19 @@ interface ProgressOption {
     itemStyle?: ItemStyleOption
 }
 
-interface TitleOption extends LabelOption {
-    /**
-     * [x, y] offset
-     */
-    offsetCenter?: (number | string)[]
-    formatter?: LabelFormatter | string
-
-    /**
-     * If do value animtion.
-     */
-    valueAnimation?: boolean
+interface GaugeAxisLabelHTMLParams {
+    value: number
+    text: string
+    index: number
+    seriesIndex: number
 }
 
-interface DetailOption extends LabelOption {
+interface GaugeHTMLParams extends CallbackDataParams {
+    labelRole: 'title' | 'detail'
+    text: string
+}
+
+interface GaugeTextOption extends LabelOption, HTMLTextOption<GaugeHTMLParams> {
     /**
      * [x, y] offset
      */
@@ -102,7 +102,7 @@ interface DetailOption extends LabelOption {
     formatter?: LabelFormatter | string
 
     /**
-     * If do value animtion.
+     * Whether to animate value changes.
      */
     valueAnimation?: boolean
 }
@@ -120,8 +120,8 @@ export interface GaugeDataItemOption extends GaugeStateOption,
     value?: OptionDataValueNumeric
     pointer?: PointerOption
     progress?: ProgressOption
-    title?: TitleOption
-    detail?: DetailOption
+    title?: GaugeTextOption
+    detail?: GaugeTextOption
 }
 export interface GaugeSeriesOption extends SeriesOption<GaugeStateOption, GaugeStatesMixin>,
     GaugeStateOption<CallbackDataParams>,
@@ -174,7 +174,7 @@ export interface GaugeSeriesOption extends SeriesOption<GaugeStateOption, GaugeS
         lineStyle?: LineStyleOption
     }
 
-    axisLabel?: Omit<LabelOption, 'rotate'> & {
+    axisLabel?: Omit<LabelOption, 'rotate'> & HTMLTextOption<GaugeAxisLabelHTMLParams> & {
         formatter?: LabelFormatter | string
         rotate?: 'tangential' | 'radial' | number
     }
@@ -182,8 +182,8 @@ export interface GaugeSeriesOption extends SeriesOption<GaugeStateOption, GaugeS
     pointer?: PointerOption
     anchor?: AnchorOption
 
-    title?: TitleOption
-    detail?: DetailOption
+    title?: GaugeTextOption
+    detail?: GaugeTextOption
 
     data?: (OptionDataValueNumeric | GaugeDataItemOption)[]
 }

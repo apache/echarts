@@ -1,0 +1,162 @@
+<!doctype html>
+<meta charset="utf-8">
+<!--
+* Licensed to the Apache Software Foundation (ASF) under one
+* or more contributor license agreements.  See the NOTICE file
+* distributed with this work for additional information
+* regarding copyright ownership.  The ASF licenses this file
+* to you under the Apache License, Version 2.0 (the
+* "License"); you may not use this file except in compliance
+* with the License.  You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing,
+* software distributed under the License is distributed on an
+* "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+* KIND, either express or implied.  See the License for the
+* specific language governing permissions and limitations
+* under the License.
+-->
+<title>Native ECharts label regression tests</title>
+<div id="view" style="width:720px;height:400px"></div>
+<pre id="log"></pre>
+<script>
+// Simulate an older Canvas 2D implementation before the library performs its feature probe.
+if (new URLSearchParams(location.search).has('fallback')) {
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'drawElementImage', {value: undefined});
+}
+</script>
+<script src="../../dist/echarts.js"></script>
+<script src="./component-test.js"></script>
+<script src="./series-test.js"></script>
+<script src="./layout-test.js"></script>
+<script src="./tooltip-canvas-test.js"></script>
+<script src="./zoom-toolbox-test.js"></script>
+<script src="./visual-map-test.js"></script>
+<script src="./pointer-timeline-test.js"></script>
+<script src="./coord-label-test.js"></script>
+<script src="./region-legend-test.js"></script>
+<script src="./transition-test.js"></script>
+<script src="./axis-layout-test.js"></script>
+<script src="./global-layout-test.js"></script>
+<script src="./large-label-test.js"></script>
+<script src="./progressive-test.js"></script>
+<script src="./regression.js"></script>
+<script>
+const report = document.getElementById('log');
+function check(ok, name) {
+    if (!ok) throw Error(name);
+    report.textContent += 'PASS ' + name + '\n';
+}
+async function test(native) {
+    const root = document.getElementById('view');
+    const chart = echarts.init(root, null, {devicePixelRatio:2});
+    let calls = 0;
+    function card(p) {
+        const el = document.createElement('button');
+        el.style.cssText = 'border:0;width:106px;height:36px;background:#0044aa;color:white';
+        el.textContent = p.name + ' ' + p.value;
+        calls++;
+        return el;
+    }
+    const label = {show:true, position:'top',renderMode:'html', htmlFormatter:card, formatter:'{c}'};
+    const opt = {animation:false,xAxis:{type:'category',data:['A','B']},yAxis:{max:100},
+        series:[{type:'bar',data:[30,65],label}]};
+    const leaves = () => chart.getZr().storage.getDisplayList().filter(el => el.type === 'html-text');
+    chart.setOption(opt);
+    check(await chart.whenHTMLTextReady(), 'ready');
+    if (!native) {
+        const spans = chart.getZr().storage.getDisplayList().filter(el => el.type === 'tspan');
+        check(!calls && spans.some(el => el.style.text === '65'), 'formatter text without DOM factory');
+        check(!root.querySelector('[drawable]') && !leaves().length, 'unsupported fallback');
+        chart.dispose();
+        return;
+    }
+    check(calls > 0 && leaves().length === 2 && leaves()[0] instanceof echarts.graphic.HTMLText, 'native leaves');
+    const leaf = leaves()[0];
+    const r = leaf.getBoundingRect();
+    const [x,y] = leaf.transformCoordToGlobal(r.x+10,r.y+10);
+    const rootRect = root.getBoundingClientRect();
+    check(r.width===106 && r.height===36, 'measured layout');
+    check(document.elementFromPoint(rootRect.left+x, rootRect.top+y) === leaf.style.html, 'DOM hit target');
+    const image = new Image();
+    image.src = chart.getDataURL({type:'png',pixelRatio:3});
+    await image.decode();
+    const dst = document.createElement('canvas');
+    dst.width = image.width;
+    dst.height = image.height;
+    const ctx = dst.getContext('2d');
+    ctx.drawImage(image,0,0);
+    check(image.width === 2160 && Array.from(ctx.getImageData(3*x,3*y,1,1).data).join() === '0,68,170,255',
+        'PNG export contains label');
+    chart.setOption({series:[{data:[65,82],zlevel:3}]});
+    check(await chart.whenHTMLTextReady() && leaves()[0].style.html.textContent==='A 65', 'setOption + zlevel');
+    chart.setOption({series:[{label:{renderMode:'richText'}}]});
+    check(await chart.whenHTMLTextReady() && !root.querySelector('[drawable]') && !leaves().length, 'richText restore');
+    chart.setOption({animation:false,series:[{type:'pie',radius:100,
+        label:{...label,position:'outside'},data:[{value:30,name:'A'},{value:70,name:'B'}]}]},true);
+    check(await chart.whenHTMLTextReady() && leaves().length===2, 'pie');
+    chart.setOption({animation:false,dataset:{source:[['city','amount'],['London',45],['Hong Kong',72]]},
+        xAxis:{type:'category'},yAxis:{max:100},series:[{type:'bar',label}]},true);
+    check(await chart.whenHTMLTextReady() && leaves()[0].style.html.textContent.startsWith('London'), 'dataset');
+    chart.clear();
+    check(!root.querySelector('[drawable]'), 'clear');
+    chart.dispose();
+    const before = calls;
+    const svg = echarts.init(root,null,{renderer:'svg'});
+    svg.setOption(opt);
+    check(await svg.whenHTMLTextReady() && before===calls && root.querySelector('svg').textContent.includes('65'),
+        'SVG skips DOM factories');
+    svg.dispose();
+}
+async function suite() {
+    const root = document.getElementById('view');
+    const native = 'content' in HTMLCanvasElement.prototype && typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function';
+    await test(native);
+    await componentRegression(root, native, 'canvas');
+    await componentRegression(root, native, 'svg');
+    await checkHTMLComponents(echarts, root, native);
+    await checkHTMLSeries(echarts, root, native);
+    await checkHTMLLayout(echarts, root, native);
+    await checkCanvasTooltip(echarts, root, native);
+    await checkHTMLZoomToolbox(echarts, root, native);
+    await checkHTMLVisualMap(echarts, root, native);
+    await checkHTMLPointerTimeline(echarts, root, native);
+    await checkHTMLCoordLabels(echarts, root, native);
+    await checkHTMLRegionLegend(echarts, root, native);
+    await checkHTMLAxisLayout(echarts, root, native);
+    await checkHTMLGlobalLayout(echarts, root, native);
+    await checkHTMLLargeLabels(echarts, root, native);
+    await checkHTMLProgressive(echarts, root, native);
+    await checkHTMLTransition(echarts, root, native);
+    if (native) {
+        await seriesRegression(root);
+        await reuseRegression(root);
+        await stateRegression(root);
+        await labelLayerRegression(root);
+        await lifecycle(root);
+    }
+    // For ?baseline, build the base revision separately and copy its bundle to ./baseline.js.
+    if (new URLSearchParams(location.search).has('baseline')) {
+        const candidate=window.echarts;
+        const script=document.createElement('script');
+        await new Promise((resolve,reject)=>{
+            script.onload=resolve;
+            script.onerror=()=>reject(Error('Build the upstream reference before using ?baseline'));
+            script.src='./baseline.js';
+            document.head.appendChild(script);
+        });
+        const baseline=window.echarts;
+        window.echarts=candidate;
+        check(baseline!==candidate && baseline.version===candidate.version,'independent upstream reference');
+        await legacyPixels(root,baseline);
+    }
+}
+suite().then(() => {
+    report.textContent += 'DONE';
+}).catch(error => {
+    // WebKit stack traces contain locations but can omit the assertion message.
+    report.textContent += 'FAIL ' + String(error) + '\n' + (error.stack || '');
+});
+</script>

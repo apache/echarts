@@ -17,9 +17,11 @@
 * under the License.
 */
 
+import LargeLabelDraw from '../helper/LargeLabelDraw';
 import * as zrUtil from 'zrender/src/core/util';
 import ChartView from '../../view/Chart';
 import * as graphic from '../../util/graphic';
+import { setItemLabel } from '../helper/labelHelper';
 import { setStatesStylesFromModel, toggleHoverEmphasis } from '../../util/states';
 import Path, { PathProps } from 'zrender/src/graphic/Path';
 import {
@@ -46,6 +48,8 @@ class CandlestickView extends ChartView {
     static readonly type = SERIES_TYPE_CANDLESTICK;
     readonly type = CandlestickView.type;
 
+    private _largeLabels = new LargeLabelDraw();
+
     private _isLargeDraw: boolean;
 
     private _data: SeriesData;
@@ -63,6 +67,7 @@ class CandlestickView extends ChartView {
         this._isLargeDraw
             ? this._renderLarge(seriesModel)
             : this._renderNormal(seriesModel);
+        this._largeLabels.update(this.group, seriesModel);
     }
 
     incrementalPrepareRender(seriesModel: CandlestickSeriesModel, ecModel: GlobalModel, api: ExtensionAPI) {
@@ -80,6 +85,7 @@ class CandlestickView extends ChartView {
         this._isLargeDraw
              ? this._incrementalRenderLarge(params, seriesModel)
              : this._incrementalRenderNormal(params, seriesModel);
+        this._largeLabels.update(this.group, seriesModel, params, this._progressiveEls);
     }
 
     eachRendered(cb: (el: Element) => boolean | void) {
@@ -222,6 +228,7 @@ class CandlestickView extends ChartView {
     }
 
     remove(ecModel: GlobalModel) {
+        this._largeLabels.remove();
         this._clear();
     }
 
@@ -320,6 +327,7 @@ function setBoxCommon(el: NormalBoxPath, data: SeriesData, dataIndex: number, is
     });
 
     const emphasisModel = itemModel.getModel('emphasis');
+    setItemLabel(el, itemModel, data, dataIndex);
     toggleHoverEmphasis(el, emphasisModel.get('focus'), emphasisModel.get('blurScope'), emphasisModel.get('disabled'));
 }
 

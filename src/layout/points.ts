@@ -62,7 +62,8 @@ export default function pointsLayout(seriesType: string, forceStoreInTypedArray?
             return dimLen && {
                 progress(params, data) {
                     const segCount = params.end - params.start;
-                    const points = useTypedArray && createFloat32Array(segCount * dimLen);
+                    // Single-axis layouts also output a pair of screen coordinates.
+                    const points = useTypedArray && createFloat32Array(segCount * 2);
 
                     const tmpIn: ParsedValueNumeric[] = [];
                     const tmpOut: number[] = [];

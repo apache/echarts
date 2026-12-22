@@ -44,6 +44,7 @@ import {
 import { makeInner, normalizeToArray } from '../util/model';
 import { warn } from '../util/log';
 import ExtensionAPI from '../core/ExtensionAPI';
+import { prepareHTMLLabels, animateHTMLLabels } from './htmlLabelTransition';
 import { getAnimationConfig, getOldStyle } from './basicTransition';
 import Model from '../model/Model';
 import Displayable from 'zrender/src/graphic/Displayable';
@@ -722,7 +723,11 @@ function transitionSeriesFromOpt(
 
 export function installUniversalTransition(registers: EChartsExtensionInstallRegisters) {
 
-    registers.registerUpdateLifecycle('series:beforeupdate', (ecMOdel, api, params) => {
+    registers.registerUpdateLifecycle('series:beforeupdate', (ecModel, api, params) => {
+        const store = getUniversalTransitionGlobalStore(api);
+        if (ecModel.supportsHTMLText && params.optionChanged && store.oldSeries && !params.seriesTransition) {
+            prepareHTMLLabels(store.oldSeries, store.oldData, params.updatedSeries, getSeriesTransitionKey);
+        }
         each(normalizeToArray(params.seriesTransition), transOpt => {
             each(normalizeToArray(transOpt.to), (finder) => {
                 const series = params.updatedSeries;
@@ -738,6 +743,10 @@ export function installUniversalTransition(registers: EChartsExtensionInstallReg
     registers.registerUpdateLifecycle('series:transition', (ecModel, api, params) => {
         // TODO api provide an namespace that can save stuff per instance
         const globalStore = getUniversalTransitionGlobalStore(api);
+
+        if (ecModel.supportsHTMLText && params.optionChanged) {
+            each(params.updatedSeries, animateHTMLLabels);
+        }
 
         // TODO multiple to multiple series.
         if (globalStore.oldSeries && params.updatedSeries && params.optionChanged) {
