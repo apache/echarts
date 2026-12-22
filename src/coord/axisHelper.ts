@@ -369,3 +369,37 @@ export function getTickValueOutermost(scale: Scale, tick: ScaleTick): number {
 export function isAxisOnBand(scale: Scale, axisModel: AxisBaseModel): boolean {
     return isOrdinalScale(scale) && !!(axisModel as AxisBaseModel<CategoryAxisBaseOption>).get('boundaryGap');
 }
+
+export function createAxisTickAnidAllocator(
+    axis: Axis,
+    prefix: string
+): (tickValue: ScaleTick['value'] | null | undefined) => string | null {
+    const isCategory = axis.type === 'category';
+    const seenCounts = isCategory ? zrUtil.createHashMap<number>() : null;
+    return function (tickValue: ScaleTick['value'] | null | undefined): string | null {
+        if (tickValue == null) {
+            return null;
+        }
+        if (isCategory) {
+            const scale = axis.scale;
+            if (scale.isBlank()) {
+                return null;
+            }
+            if (isOrdinalScale(scale)) {
+                const rawOrdinal = scale.getRawOrdinalNumber(tickValue);
+                const category = scale.getOrdinalMeta().categories[rawOrdinal];
+                // Trailing onBand tick (dataExtent[1] + 1) has no corresponding category.
+                if (category == null) {
+                    return null;
+                }
+            }
+            const label = scale.getLabel({ value: tickValue });
+            const count = seenCounts.get(label) || 0;
+            seenCounts.set(label, count + 1);
+            return count === 0
+                ? prefix + '_' + label
+                : prefix + '_' + label + '\0' + count;
+        }
+        return prefix + '_' + tickValue;
+    };
+}
