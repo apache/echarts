@@ -36,7 +36,8 @@ export function createGridClipPath(
     hasAnimation: boolean,
     seriesModel: SeriesModelWithLineWidth,
     done?: () => void,
-    during?: (percent: number, clipRect: graphic.Rect) => void
+    during?: (percent: number, clipRect: graphic.Rect) => void,
+    animationAxisInverse?: boolean
 ) {
     const rect = cartesian.getArea();
 
@@ -72,7 +73,7 @@ export function createGridClipPath(
     if (hasAnimation) {
         const baseAxis = cartesian.getBaseAxis();
         const isHorizontal = baseAxis.isHorizontal();
-        const isAxisInversed = baseAxis.inverse;
+        const isAxisInversed = animationAxisInverse != null ? animationAxisInverse : baseAxis.inverse;
 
         if (isHorizontal) {
             if (isAxisInversed) {

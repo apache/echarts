@@ -439,5 +439,56 @@ under the License.
         </script>
 
 
+        <h2>Line Animation Direction</h2>
+        <div class="chart" id="animationDirection"></div>
+        <script>
+            require(['echarts'], function (echarts) {
+                var option = {
+                    title: {
+                        text: 'Both lines should start at opposite sides',
+                        subtext: 'Symbols and end labels should match the reveal direction.'
+                    },
+                    legend: { top: 60 },
+                    grid: { top: 110, right: 90 },
+                    xAxis: {
+                        type: 'category',
+                        boundaryGap: false,
+                        data: ['Jan', 'Feb', 'Mar', 'Apr', 'May']
+                    },
+                    yAxis: { type: 'value' },
+                    animationDuration: 5000,
+                    animationEasing: 'linear',
+                    series: [{
+                        name: 'Left to right',
+                        type: 'line',
+                        animationDirection: 'left-to-right',
+                        endLabel: { show: true, valueAnimation: true },
+                        data: [3, 5, 4, 7, 6]
+                    }, {
+                        name: 'Right to left',
+                        type: 'line',
+                        animationDirection: 'right-to-left',
+                        endLabel: { show: true, valueAnimation: true },
+                        areaStyle: {},
+                        data: [9, 8, 10, 8, 9]
+                    }]
+                };
+                var chart = testHelper.create(echarts, 'animationDirection', {
+                    title: [
+                        'The top line should appear from the right and the bottom line from the left.',
+                        'The end label of the right-to-left line stays at the end of the series.'
+                    ],
+                    option: option,
+                    buttons: [{
+                        text: 'Replay animation',
+                        onclick: function () {
+                            chart.clear();
+                            chart.setOption(option);
+                        }
+                    }]
+                });
+            });
+        </script>
+
     </body>
 </html>
