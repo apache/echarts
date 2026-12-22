@@ -36,7 +36,7 @@
     ], function (obj, val) {
         obj['[object ' + val + ']'] = true;
         return obj;
-    }, {});
+    }, createObject());
     var TYPED_ARRAY = reduce([
         'Int8',
         'Uint8',
@@ -50,12 +50,41 @@
     ], function (obj, val) {
         obj['[object ' + val + 'Array]'] = true;
         return obj;
-    }, {});
+    }, createObject());
+    var objectProto = Object.prototype;
+    var objHasOwnProperty = objectProto.hasOwnProperty;
     var arrayProto = Array.prototype;
     var nativeSlice = arrayProto.slice;
     var nativeMap = arrayProto.map;
     var ctorFunction = function () { }.constructor;
     var protoFunction = ctorFunction ? ctorFunction.prototype : null;
+    var PROTO_KEY = '__proto__';
+    function notProtoKey(key) {
+        return key !== PROTO_KEY;
+    }
+    function extendUnsafe(target, source, opt) {
+        if (target == null || source == null) {
+            return target;
+        }
+        if (Object.assign
+            && (opt !== EXTEND_OPT_IGNORE_PROTO || !hasOwn(source, PROTO_KEY))) {
+            Object.assign(target, source);
+        }
+        else {
+            target = Object(target);
+            for (var key in source) {
+                if (hasOwn(source, key)
+                    && (opt !== EXTEND_OPT_IGNORE_PROTO || notProtoKey(key))) {
+                    target[key] = source[key];
+                }
+            }
+        }
+        return target;
+    }
+    var EXTEND_OPT_IGNORE_PROTO = 1;
+    function extend(target, source) {
+        return extendUnsafe(target, source, EXTEND_OPT_IGNORE_PROTO);
+    }
     function map(arr, cb, context) {
         if (!arr) {
             return [];
@@ -104,6 +133,25 @@
             args[_i - 1] = arguments[_i];
         }
         return nativeSlice.apply(arr, args);
+    }
+    function createObject(proto, properties) {
+        var obj;
+        proto = proto || null;
+        if (Object.create) {
+            obj = Object.create(proto);
+        }
+        else {
+            var StyleCtor = function () { };
+            StyleCtor.prototype = proto;
+            obj = new StyleCtor();
+        }
+        if (properties) {
+            extend(obj, properties);
+        }
+        return obj;
+    }
+    function hasOwn(obj, prop) {
+        return objHasOwnProperty.call(obj, prop);
     }
 
     function parse(xml) {

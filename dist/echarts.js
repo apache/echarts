@@ -81,7 +81,7 @@ __export(exports, {
   zrender: () => zrender_exports
 });
 
-// ../zrender-1-live/src/zrender.ts
+// node_modules/zrender/src/zrender.ts
 var zrender_exports = {};
 __export(zrender_exports, {
   dispose: () => dispose,
@@ -94,7 +94,7 @@ __export(zrender_exports, {
   version: () => version
 });
 
-// ../zrender-1-live/src/core/env.ts
+// node_modules/zrender/src/core/env.ts
 var Browser = class {
   constructor() {
     this.firefox = false;
@@ -174,13 +174,12 @@ env.defPropSupported = function() {
 }();
 var env_default = env;
 
-// ../zrender-1-live/src/core/util.ts
+// node_modules/zrender/src/core/util.ts
 var util_exports = {};
 __export(util_exports, {
   EPSILON: () => EPSILON,
   HashMap: () => HashMap,
   RADIAN_TO_DEGREE: () => RADIAN_TO_DEGREE,
-  STRING_REPLACE_LEGACY: () => STRING_REPLACE_LEGACY,
   assert: () => assert,
   assignProps: () => assignProps,
   bind: () => bind,
@@ -237,7 +236,7 @@ __export(util_exports, {
   trim: () => trim
 });
 
-// ../zrender-1-live/src/core/platform.ts
+// node_modules/zrender/src/core/platform.ts
 var DEFAULT_FONT_SIZE = 12;
 var DEFAULT_FONT_FAMILY = "sans-serif";
 var DEFAULT_FONT = `${DEFAULT_FONT_SIZE}px ${DEFAULT_FONT_FAMILY}`;
@@ -312,7 +311,7 @@ function setPlatformAPI(newPlatformApis) {
   }
 }
 
-// ../zrender-1-live/src/core/util.ts
+// node_modules/zrender/src/core/util.ts
 var BUILTIN_OBJECT = reduce([
   "Function",
   "RegExp",
@@ -842,8 +841,8 @@ function hasOwn(obj, prop) {
 function isPrototypeOf(proto, obj) {
   return objectProto.isPrototypeOf.call(proto, obj);
 }
-function stringReplace(src, pattern, replacement, opt) {
-  if (opt === STRING_REPLACE_LEGACY && platformApi.legacyStrRpl) {
+function stringReplace(src, pattern, replacement) {
+  if (platformApi.legacyStrRpl) {
     return src.replace(pattern, replacement);
   }
   _stringReplacementReturn = replacement;
@@ -853,13 +852,12 @@ var _stringReplacementReturn;
 function _stringReplacementFn() {
   return _stringReplacementReturn;
 }
-var STRING_REPLACE_LEGACY = 1;
 function noop() {
 }
 var RADIAN_TO_DEGREE = 180 / Math.PI;
 var EPSILON = Number.EPSILON || Math.pow(2, -52);
 
-// ../zrender-1-live/src/core/vector.ts
+// node_modules/zrender/src/core/vector.ts
 var vector_exports = {};
 __export(vector_exports, {
   add: () => add,
@@ -998,7 +996,7 @@ function max(out2, v12, v22) {
   return out2;
 }
 
-// ../zrender-1-live/src/mixin/Draggable.ts
+// node_modules/zrender/src/mixin/Draggable.ts
 var Param = class {
   constructor(target, e2) {
     this.target = target;
@@ -1064,7 +1062,7 @@ var Draggable = class {
 };
 var Draggable_default = Draggable;
 
-// ../zrender-1-live/src/core/Eventful.ts
+// node_modules/zrender/src/core/Eventful.ts
 var Eventful = class {
   constructor(eventProcessors) {
     if (eventProcessors) {
@@ -1208,7 +1206,7 @@ var Eventful = class {
 };
 var Eventful_default = Eventful;
 
-// ../zrender-1-live/src/core/fourPointsTransform.ts
+// node_modules/zrender/src/core/fourPointsTransform.ts
 var LN2 = Math.log(2);
 function determinant(rows, rank, rowStart, rowMask, colMask, detCache) {
   const cacheKey = rowMask + "-" + colMask;
@@ -1266,7 +1264,7 @@ function buildTransformer(src, dest) {
   };
 }
 
-// ../zrender-1-live/src/core/dom.ts
+// node_modules/zrender/src/core/dom.ts
 var EVENT_SAVED_PROP = "___zrEVENTSAVED";
 var _calcOut = [];
 function transformLocalCoord(out2, elFrom, elTarget, inX, inY) {
@@ -1368,7 +1366,7 @@ function encodeHTML(source) {
   });
 }
 
-// ../zrender-1-live/src/core/event.ts
+// node_modules/zrender/src/core/event.ts
 var MOUSE_EVENT_REG = /^(?:mouse|pointer|contextmenu|drag|drop)|click/;
 var _calcOut2 = [];
 var firefoxNotSupportOffsetXY = env_default.browser.firefox && +env_default.browser.version.split(".")[0] < 39;
@@ -1459,7 +1457,7 @@ function isMiddleOrRightButtonOnMouseUpDown(e2) {
   return e2.which === 2 || e2.which === 3;
 }
 
-// ../zrender-1-live/src/core/GestureMgr.ts
+// node_modules/zrender/src/core/GestureMgr.ts
 var GestureMgr = class {
   constructor() {
     this._track = [];
@@ -1537,7 +1535,7 @@ var recognizers = {
   }
 };
 
-// ../zrender-1-live/src/core/matrix.ts
+// node_modules/zrender/src/core/matrix.ts
 var matrix_exports = {};
 __export(matrix_exports, {
   clone: () => clone3,
@@ -1649,7 +1647,7 @@ function clone3(a) {
   return b;
 }
 
-// ../zrender-1-live/src/core/Point.ts
+// node_modules/zrender/src/core/Point.ts
 var Point = class {
   constructor(x, y) {
     this.x = x || 0;
@@ -1779,7 +1777,7 @@ var Point = class {
 };
 var Point_default = Point;
 
-// ../zrender-1-live/src/core/types.ts
+// node_modules/zrender/src/core/types.ts
 var INCREMENTAL_ID_FALSE = 0;
 var INCREMENTAL_ID_TRUE_COMPAT = 1;
 var ZLEVEL2_NORMAL_ABOVE = 2;
@@ -1790,7 +1788,7 @@ var WH = ["width", "height"];
 var FILL = "fill";
 var STROKE = "stroke";
 
-// ../zrender-1-live/src/core/BoundingRect.ts
+// node_modules/zrender/src/core/BoundingRect.ts
 var mathMin = Math.min;
 var mathMax = Math.max;
 var mathAbs = Math.abs;
@@ -2103,7 +2101,7 @@ function createIntersectContext() {
 }
 var BoundingRect_default = BoundingRect;
 
-// ../zrender-1-live/src/Handler.ts
+// node_modules/zrender/src/Handler.ts
 var SILENT = "silent";
 function makeEventPacket(eveType, targetInfo, event) {
   return {
@@ -2383,7 +2381,7 @@ function isOutsideBoundary(handlerInstance, x, y) {
 }
 var Handler_default = Handler;
 
-// ../zrender-1-live/src/core/timsort.ts
+// node_modules/zrender/src/core/timsort.ts
 var DEFAULT_MIN_MERGE = 32;
 var DEFAULT_MIN_GALLOPING = 7;
 function minRunLength(n) {
@@ -2892,12 +2890,12 @@ function sort(array, compare2, lo, hi) {
   ts.forceMergeRuns();
 }
 
-// ../zrender-1-live/src/graphic/constants.ts
+// node_modules/zrender/src/graphic/constants.ts
 var REDRAW_BIT = 1;
 var STYLE_CHANGED_BIT = 2;
 var SHAPE_CHANGED_BIT = 4;
 
-// ../zrender-1-live/src/Storage.ts
+// node_modules/zrender/src/Storage.ts
 var invalidZErrorLogged = false;
 function logInvalidZError() {
   if (invalidZErrorLogged) {
@@ -3051,14 +3049,14 @@ var Storage = class {
 };
 var Storage_default = Storage;
 
-// ../zrender-1-live/src/animation/requestAnimationFrame.ts
+// node_modules/zrender/src/animation/requestAnimationFrame.ts
 var requestAnimationFrame;
 requestAnimationFrame = env_default.hasGlobalWindow && (window.requestAnimationFrame && window.requestAnimationFrame.bind(window) || window.msRequestAnimationFrame && window.msRequestAnimationFrame.bind(window) || window.mozRequestAnimationFrame || window.webkitRequestAnimationFrame) || function(func) {
   return setTimeout(func, 16);
 };
 var requestAnimationFrame_default = requestAnimationFrame;
 
-// ../zrender-1-live/src/animation/easing.ts
+// node_modules/zrender/src/animation/easing.ts
 var easingFuncs = {
   linear(k) {
     return k;
@@ -3245,7 +3243,7 @@ var easingFuncs = {
 };
 var easing_default = easingFuncs;
 
-// ../zrender-1-live/src/core/curve.ts
+// node_modules/zrender/src/core/curve.ts
 var mathPow = Math.pow;
 var mathSqrt = Math.sqrt;
 var EPSILON2 = 1e-8;
@@ -3574,7 +3572,7 @@ function quadraticLength(x0, y0, x1, y1, x2, y2, iteration) {
   return d;
 }
 
-// ../zrender-1-live/src/animation/cubicEasing.ts
+// node_modules/zrender/src/animation/cubicEasing.ts
 var regexp = /cubic-bezier\(([0-9,\.e ]+)\)/;
 function createCubicEasingFunc(cubicEasingStr) {
   const cubic2 = cubicEasingStr && regexp.exec(cubicEasingStr);
@@ -3594,7 +3592,7 @@ function createCubicEasingFunc(cubicEasingStr) {
   }
 }
 
-// ../zrender-1-live/src/animation/Clip.ts
+// node_modules/zrender/src/animation/Clip.ts
 var Clip = class {
   constructor(opts) {
     this._inited = false;
@@ -3653,7 +3651,7 @@ var Clip = class {
 };
 var Clip_default = Clip;
 
-// ../zrender-1-live/src/tool/color.ts
+// node_modules/zrender/src/tool/color.ts
 var color_exports = {};
 __export(color_exports, {
   fastLerp: () => fastLerp,
@@ -3673,7 +3671,7 @@ __export(color_exports, {
   toHex: () => toHex
 });
 
-// ../zrender-1-live/src/core/LRU.ts
+// node_modules/zrender/src/core/LRU.ts
 var Entry = class {
   constructor(val) {
     this.value = val;
@@ -3781,7 +3779,7 @@ function strKey(key) {
   return key + "";
 }
 
-// ../zrender-1-live/src/tool/color.ts
+// node_modules/zrender/src/tool/color.ts
 var kCSSColorTable = {
   transparent: [0, 0, 0, 0],
   aliceblue: [240, 248, 255, 1],
@@ -4265,7 +4263,7 @@ function liftColor(color4) {
   return color4;
 }
 
-// ../zrender-1-live/src/svg/helper.ts
+// node_modules/zrender/src/svg/helper.ts
 var mathRound = Math.round;
 function normalizeColor(color4) {
   let opacity;
@@ -4393,7 +4391,7 @@ var encodeBase64 = function() {
   };
 }();
 
-// ../zrender-1-live/src/animation/Animator.ts
+// node_modules/zrender/src/animation/Animator.ts
 var arraySlice = Array.prototype.slice;
 function interpolateNumber(p0, p1, percent) {
   return (p1 - p0) * percent + p0;
@@ -5080,7 +5078,7 @@ var Animator = class {
 };
 var Animator_default = Animator;
 
-// ../zrender-1-live/src/animation/Animation.ts
+// node_modules/zrender/src/animation/Animation.ts
 function getTime() {
   return new Date().getTime();
 }
@@ -5218,7 +5216,7 @@ var Animation = class extends Eventful_default {
 };
 var Animation_default = Animation;
 
-// ../zrender-1-live/src/dom/HandlerProxy.ts
+// node_modules/zrender/src/dom/HandlerProxy.ts
 var TOUCH_CLICK_DELAY = 300;
 var globalEventSupported = env_default.domSupported;
 var localNativeListenerNames = function() {
@@ -5508,7 +5506,7 @@ var HandlerDomProxy = class extends Eventful_default {
 };
 var HandlerProxy_default = HandlerDomProxy;
 
-// ../zrender-1-live/src/config.ts
+// node_modules/zrender/src/config.ts
 function getDevicePixelRatio() {
   let dpr = 1;
   if (env_default.hasGlobalWindow) {
@@ -5521,7 +5519,7 @@ var DARK_LABEL_COLOR = "#333";
 var LIGHT_LABEL_COLOR = "#ccc";
 var LIGHTER_LABEL_COLOR = "#eee";
 
-// ../zrender-1-live/src/core/Transformable.ts
+// node_modules/zrender/src/core/Transformable.ts
 var mIdentity = identity;
 var EPSILON4 = 5e-5;
 function isNotAroundZero2(val) {
@@ -5752,7 +5750,7 @@ function copyTransform(target, source) {
 }
 var Transformable_default = Transformable;
 
-// ../zrender-1-live/src/contain/text.ts
+// node_modules/zrender/src/contain/text.ts
 function ensureFontMeasureInfo(font) {
   if (!_fontMeasureInfoCache) {
     _fontMeasureInfoCache = new LRU_default(100);
@@ -5956,7 +5954,7 @@ function calculateTextPosition(out2, opts, rect) {
   return out2;
 }
 
-// ../zrender-1-live/src/Element.ts
+// node_modules/zrender/src/Element.ts
 var PRESERVED_NORMAL_STATE = "__zr_normal__";
 var PRIMARY_STATES_KEYS = TRANSFORMABLE_PROPS.concat(["ignore"]);
 var DEFAULT_ANIMATABLE_MAP = reduce(TRANSFORMABLE_PROPS, (obj, key) => {
@@ -6964,7 +6962,7 @@ function canTransition(el, noAnimation, animationCfg) {
 }
 var Element_default = Element;
 
-// ../zrender-1-live/src/graphic/Group.ts
+// node_modules/zrender/src/graphic/Group.ts
 var Group = class extends Element_default {
   constructor(opts) {
     super();
@@ -7136,7 +7134,7 @@ var Group = class extends Element_default {
 Group.prototype.type = "group";
 var Group_default = Group;
 
-// ../zrender-1-live/src/zrender.ts
+// node_modules/zrender/src/zrender.ts
 /*!
 * ZRender, a high performance 2d drawing library.
 *
@@ -8670,7 +8668,7 @@ var AreaStyleMixin = class {
   }
 };
 
-// ../zrender-1-live/src/graphic/helper/image.ts
+// node_modules/zrender/src/graphic/helper/image.ts
 var globalImageCache = new LRU_default(50);
 function findExistImage(newImageOrSrc) {
   if (typeof newImageOrSrc === "string") {
@@ -8720,7 +8718,7 @@ function isImageReady(image) {
   return image && image.width && image.height;
 }
 
-// ../zrender-1-live/src/graphic/helper/parseText.ts
+// node_modules/zrender/src/graphic/helper/parseText.ts
 var STYLE_REG = /\{([a-zA-Z0-9_]+)\|([^}]*)\}/g;
 function truncateText(text, containerWidth, font, ellipsis, options) {
   const out2 = {};
@@ -9238,7 +9236,7 @@ function retrieveRichStyleOption(rich, styleName) {
   return styleName && notProtoKey(styleName) && hasOwn(rich, styleName) && rich[styleName] || {};
 }
 
-// ../zrender-1-live/src/graphic/helper/style.ts
+// node_modules/zrender/src/graphic/helper/style.ts
 var STYLE_ROOT_PROTO = createObject(null);
 function createStyleProto(props) {
   return createObject(STYLE_ROOT_PROTO, props);
@@ -9250,7 +9248,7 @@ function zrStyleHasUnsafe(style, prop) {
   return prop in style;
 }
 
-// ../zrender-1-live/src/graphic/Displayable.ts
+// node_modules/zrender/src/graphic/Displayable.ts
 var DEFAULT_COMMON_STYLE = {
   shadowBlur: 0,
   shadowOffsetX: 0,
@@ -9558,7 +9556,7 @@ function isDisplayableCulled(el, width, height) {
 }
 var Displayable_default = Displayable;
 
-// ../zrender-1-live/src/core/bbox.ts
+// node_modules/zrender/src/core/bbox.ts
 var mathMin3 = Math.min;
 var mathMax3 = Math.max;
 var mathSin = Math.sin;
@@ -9681,7 +9679,7 @@ function fromArc(x, y, rx, ry, startAngle, endAngle, anticlockwise, min3, max3) 
   }
 }
 
-// ../zrender-1-live/src/core/PathProxy.ts
+// node_modules/zrender/src/core/PathProxy.ts
 var CMD = {
   M: 1,
   L: 2,
@@ -10381,7 +10379,7 @@ PathProxy.initDefaultProps = function() {
 }();
 var PathProxy_default = PathProxy;
 
-// ../zrender-1-live/src/contain/line.ts
+// node_modules/zrender/src/contain/line.ts
 function containStroke(x0, y0, x1, y1, lineWidth, x, y) {
   if (lineWidth === 0) {
     return false;
@@ -10403,7 +10401,7 @@ function containStroke(x0, y0, x1, y1, lineWidth, x, y) {
   return _s <= _l / 2 * _l / 2;
 }
 
-// ../zrender-1-live/src/contain/cubic.ts
+// node_modules/zrender/src/contain/cubic.ts
 function containStroke2(x0, y0, x1, y1, x2, y2, x3, y3, lineWidth, x, y) {
   if (lineWidth === 0) {
     return false;
@@ -10416,7 +10414,7 @@ function containStroke2(x0, y0, x1, y1, x2, y2, x3, y3, lineWidth, x, y) {
   return d <= _l / 2;
 }
 
-// ../zrender-1-live/src/contain/quadratic.ts
+// node_modules/zrender/src/contain/quadratic.ts
 function containStroke3(x0, y0, x1, y1, x2, y2, lineWidth, x, y) {
   if (lineWidth === 0) {
     return false;
@@ -10429,7 +10427,7 @@ function containStroke3(x0, y0, x1, y1, x2, y2, lineWidth, x, y) {
   return d <= _l / 2;
 }
 
-// ../zrender-1-live/src/contain/util.ts
+// node_modules/zrender/src/contain/util.ts
 var PI23 = Math.PI * 2;
 function normalizeRadian(angle) {
   angle %= PI23;
@@ -10439,7 +10437,7 @@ function normalizeRadian(angle) {
   return angle;
 }
 
-// ../zrender-1-live/src/contain/arc.ts
+// node_modules/zrender/src/contain/arc.ts
 var PI24 = Math.PI * 2;
 function containStroke4(cx, cy, r, startAngle, endAngle, anticlockwise, lineWidth, x, y) {
   if (lineWidth === 0) {
@@ -10473,7 +10471,7 @@ function containStroke4(cx, cy, r, startAngle, endAngle, anticlockwise, lineWidt
   return angle >= startAngle && angle <= endAngle || angle + PI24 >= startAngle && angle + PI24 <= endAngle;
 }
 
-// ../zrender-1-live/src/contain/windingLine.ts
+// node_modules/zrender/src/contain/windingLine.ts
 function windingLine(x0, y0, x1, y1, x, y) {
   if (y > y0 && y > y1 || y < y0 && y < y1) {
     return 0;
@@ -10490,7 +10488,7 @@ function windingLine(x0, y0, x1, y1, x, y) {
   return x_ === x ? Infinity : x_ > x ? dir3 : 0;
 }
 
-// ../zrender-1-live/src/contain/path.ts
+// node_modules/zrender/src/contain/path.ts
 var CMD2 = PathProxy_default.CMD;
 var PI25 = Math.PI * 2;
 var EPSILON5 = 1e-4;
@@ -10770,7 +10768,7 @@ function containStroke5(pathProxy, lineWidth, x, y) {
   return containPath(pathProxy, lineWidth, true, x, y);
 }
 
-// ../zrender-1-live/src/graphic/Path.ts
+// node_modules/zrender/src/graphic/Path.ts
 var DEFAULT_PATH_STYLE = defaults({
   fill: "#000",
   stroke: null,
@@ -11151,7 +11149,7 @@ Path.initDefaultProps = function() {
 }();
 var Path_default = Path;
 
-// ../zrender-1-live/src/graphic/TSpan.ts
+// node_modules/zrender/src/graphic/TSpan.ts
 var DEFAULT_TSPAN_STYLE = defaults({
   strokeFirst: true,
   font: DEFAULT_FONT,
@@ -11192,7 +11190,7 @@ TSpan.initDefaultProps = function() {
 TSpan.prototype.type = "tspan";
 var TSpan_default = TSpan;
 
-// ../zrender-1-live/src/graphic/Image.ts
+// node_modules/zrender/src/graphic/Image.ts
 var DEFAULT_IMAGE_STYLE = defaults({
   x: 0,
   y: 0
@@ -11255,7 +11253,7 @@ var ZRImage = class extends Displayable_default {
 ZRImage.prototype.type = "image";
 var Image_default = ZRImage;
 
-// ../zrender-1-live/src/graphic/helper/roundRect.ts
+// node_modules/zrender/src/graphic/helper/roundRect.ts
 function buildPath(ctx, shape) {
   let x = shape.x;
   let y = shape.y;
@@ -11328,7 +11326,7 @@ function buildPath(ctx, shape) {
   ctx.closePath();
 }
 
-// ../zrender-1-live/src/graphic/helper/subPixelOptimize.ts
+// node_modules/zrender/src/graphic/helper/subPixelOptimize.ts
 var round2 = Math.round;
 function subPixelOptimizeLine(outputShape, inputShape, style) {
   if (!inputShape) {
@@ -11384,7 +11382,7 @@ function subPixelOptimize(position2, lineWidth, positiveOrNegative) {
   return (doubledPosition + round2(lineWidth)) % 2 === 0 ? doubledPosition / 2 : (doubledPosition + (positiveOrNegative ? 1 : -1)) / 2;
 }
 
-// ../zrender-1-live/src/graphic/shape/Rect.ts
+// node_modules/zrender/src/graphic/shape/Rect.ts
 var RectShape = class {
   constructor() {
     this.x = 0;
@@ -11433,7 +11431,7 @@ var Rect = class extends Path_default {
 Rect.prototype.type = "rect";
 var Rect_default = Rect;
 
-// ../zrender-1-live/src/graphic/Text.ts
+// node_modules/zrender/src/graphic/Text.ts
 var DEFAULT_RICH_TEXT_COLOR = {
   fill: "#000"
 };
@@ -12582,7 +12580,7 @@ __export(graphic_exports, {
   updateProps: () => updateProps
 });
 
-// ../zrender-1-live/src/tool/transformPath.ts
+// node_modules/zrender/src/tool/transformPath.ts
 var CMD3 = PathProxy_default.CMD;
 var points = [[], [], []];
 var mathSqrt2 = Math.sqrt;
@@ -12663,7 +12661,7 @@ function transformPath(path, m2) {
   path.increaseVersion();
 }
 
-// ../zrender-1-live/src/tool/path.ts
+// node_modules/zrender/src/tool/path.ts
 var mathSqrt3 = Math.sqrt;
 var mathSin3 = Math.sin;
 var mathCos3 = Math.cos;
@@ -13011,7 +13009,7 @@ function clonePath(sourcePath, opts) {
   return path;
 }
 
-// ../zrender-1-live/src/graphic/shape/Circle.ts
+// node_modules/zrender/src/graphic/shape/Circle.ts
 var CircleShape = class {
   constructor() {
     this.cx = 0;
@@ -13034,7 +13032,7 @@ var Circle = class extends Path_default {
 Circle.prototype.type = "circle";
 var Circle_default = Circle;
 
-// ../zrender-1-live/src/graphic/shape/Ellipse.ts
+// node_modules/zrender/src/graphic/shape/Ellipse.ts
 var EllipseShape = class {
   constructor() {
     this.cx = 0;
@@ -13069,7 +13067,7 @@ var Ellipse = class extends Path_default {
 Ellipse.prototype.type = "ellipse";
 var Ellipse_default = Ellipse;
 
-// ../zrender-1-live/src/graphic/helper/roundSector.ts
+// node_modules/zrender/src/graphic/helper/roundSector.ts
 var PI4 = Math.PI;
 var PI26 = PI4 * 2;
 var mathSin4 = Math.sin;
@@ -13284,7 +13282,7 @@ function buildPath2(ctx, shape) {
   ctx.closePath();
 }
 
-// ../zrender-1-live/src/graphic/shape/Sector.ts
+// node_modules/zrender/src/graphic/shape/Sector.ts
 var SectorShape = class {
   constructor() {
     this.cx = 0;
@@ -13314,7 +13312,7 @@ var Sector = class extends Path_default {
 Sector.prototype.type = "sector";
 var Sector_default = Sector;
 
-// ../zrender-1-live/src/graphic/shape/Ring.ts
+// node_modules/zrender/src/graphic/shape/Ring.ts
 var RingShape = class {
   constructor() {
     this.cx = 0;
@@ -13343,7 +13341,7 @@ var Ring = class extends Path_default {
 Ring.prototype.type = "ring";
 var Ring_default = Ring;
 
-// ../zrender-1-live/src/graphic/helper/smoothBezier.ts
+// node_modules/zrender/src/graphic/helper/smoothBezier.ts
 function smoothBezier(points4, smooth, isLoop, constraint) {
   const cps = [];
   const v = [];
@@ -13405,7 +13403,7 @@ function smoothBezier(points4, smooth, isLoop, constraint) {
   return cps;
 }
 
-// ../zrender-1-live/src/graphic/helper/poly.ts
+// node_modules/zrender/src/graphic/helper/poly.ts
 function buildPath3(ctx, shape, closePath) {
   const smooth = shape.smooth;
   let points4 = shape.points;
@@ -13430,7 +13428,7 @@ function buildPath3(ctx, shape, closePath) {
   }
 }
 
-// ../zrender-1-live/src/graphic/shape/Polygon.ts
+// node_modules/zrender/src/graphic/shape/Polygon.ts
 var PolygonShape = class {
   constructor() {
     this.points = null;
@@ -13452,7 +13450,7 @@ var Polygon = class extends Path_default {
 Polygon.prototype.type = "polygon";
 var Polygon_default = Polygon;
 
-// ../zrender-1-live/src/graphic/shape/Polyline.ts
+// node_modules/zrender/src/graphic/shape/Polyline.ts
 var PolylineShape = class {
   constructor() {
     this.points = null;
@@ -13481,7 +13479,7 @@ var Polyline = class extends Path_default {
 Polyline.prototype.type = "polyline";
 var Polyline_default = Polyline;
 
-// ../zrender-1-live/src/graphic/shape/Line.ts
+// node_modules/zrender/src/graphic/shape/Line.ts
 var subPixelOptimizeOutputShape2 = {};
 var LineShape = class {
   constructor() {
@@ -13544,7 +13542,7 @@ var Line = class extends Path_default {
 Line.prototype.type = "line";
 var Line_default = Line;
 
-// ../zrender-1-live/src/graphic/shape/BezierCurve.ts
+// node_modules/zrender/src/graphic/shape/BezierCurve.ts
 var out = [];
 var BezierCurveShape = class {
   constructor() {
@@ -13634,7 +13632,7 @@ var BezierCurve = class extends Path_default {
 BezierCurve.prototype.type = "bezier-curve";
 var BezierCurve_default = BezierCurve;
 
-// ../zrender-1-live/src/graphic/shape/Arc.ts
+// node_modules/zrender/src/graphic/shape/Arc.ts
 var ArcShape = class {
   constructor() {
     this.cx = 0;
@@ -13674,7 +13672,7 @@ var Arc = class extends Path_default {
 Arc.prototype.type = "arc";
 var Arc_default = Arc;
 
-// ../zrender-1-live/src/graphic/CompoundPath.ts
+// node_modules/zrender/src/graphic/CompoundPath.ts
 var CompoundPath = class extends Path_default {
   constructor() {
     super(...arguments);
@@ -13720,7 +13718,7 @@ var CompoundPath = class extends Path_default {
 };
 var CompoundPath_default = CompoundPath;
 
-// ../zrender-1-live/src/graphic/Gradient.ts
+// node_modules/zrender/src/graphic/Gradient.ts
 var Gradient = class {
   constructor(colorStops) {
     this.colorStops = colorStops || [];
@@ -13734,7 +13732,7 @@ var Gradient = class {
 };
 var Gradient_default = Gradient;
 
-// ../zrender-1-live/src/graphic/LinearGradient.ts
+// node_modules/zrender/src/graphic/LinearGradient.ts
 var LinearGradient = class extends Gradient_default {
   constructor(x, y, x2, y2, colorStops, globalCoord) {
     super(colorStops);
@@ -13748,7 +13746,7 @@ var LinearGradient = class extends Gradient_default {
 };
 var LinearGradient_default = LinearGradient;
 
-// ../zrender-1-live/src/graphic/RadialGradient.ts
+// node_modules/zrender/src/graphic/RadialGradient.ts
 var RadialGradient = class extends Gradient_default {
   constructor(x, y, r, colorStops, globalCoord) {
     super(colorStops);
@@ -13761,7 +13759,7 @@ var RadialGradient = class extends Gradient_default {
 };
 var RadialGradient_default = RadialGradient;
 
-// ../zrender-1-live/src/core/OrientedBoundingRect.ts
+// node_modules/zrender/src/core/OrientedBoundingRect.ts
 var mathMin6 = Math.min;
 var mathMax6 = Math.max;
 var mathAbs5 = Math.abs;
@@ -13892,7 +13890,7 @@ var OrientedBoundingRect = class {
 };
 var OrientedBoundingRect_default = OrientedBoundingRect;
 
-// ../zrender-1-live/src/graphic/IncrementalDisplayable.ts
+// node_modules/zrender/src/graphic/IncrementalDisplayable.ts
 var m = [];
 var IncrementalDisplayable = class extends Displayable_default {
   constructor() {
@@ -15797,30 +15795,30 @@ function format(time, template, isUTC, lang) {
   const dayOfWeek = timeModel.get("dayOfWeek");
   const dayOfWeekAbbr = timeModel.get("dayOfWeekAbbr");
   template = template || "";
-  template = stringReplace(template, /{a}/g, a + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{A}/g, A + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{yyyy}/g, y + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{yy}/g, pad(y % 100 + "", 2), STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{Q}/g, q + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{MMMM}/g, month[M - 1], STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{MMM}/g, monthAbbr[M - 1], STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{MM}/g, pad(M, 2), STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{M}/g, M + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{dd}/g, pad(d, 2), STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{d}/g, d + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{eeee}/g, dayOfWeek[e2], STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{ee}/g, dayOfWeekAbbr[e2], STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{e}/g, e2 + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{HH}/g, pad(H, 2), STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{H}/g, H + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{hh}/g, pad(h + "", 2), STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{h}/g, h + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{mm}/g, pad(m2, 2), STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{m}/g, m2 + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{ss}/g, pad(s, 2), STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{s}/g, s + "", STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{SSS}/g, pad(S, 3), STRING_REPLACE_LEGACY);
-  template = stringReplace(template, /{S}/g, S + "", STRING_REPLACE_LEGACY);
+  template = stringReplace(template, /{a}/g, a + "");
+  template = stringReplace(template, /{A}/g, A + "");
+  template = stringReplace(template, /{yyyy}/g, y + "");
+  template = stringReplace(template, /{yy}/g, pad(y % 100 + "", 2));
+  template = stringReplace(template, /{Q}/g, q + "");
+  template = stringReplace(template, /{MMMM}/g, month[M - 1]);
+  template = stringReplace(template, /{MMM}/g, monthAbbr[M - 1]);
+  template = stringReplace(template, /{MM}/g, pad(M, 2));
+  template = stringReplace(template, /{M}/g, M + "");
+  template = stringReplace(template, /{dd}/g, pad(d, 2));
+  template = stringReplace(template, /{d}/g, d + "");
+  template = stringReplace(template, /{eeee}/g, dayOfWeek[e2]);
+  template = stringReplace(template, /{ee}/g, dayOfWeekAbbr[e2]);
+  template = stringReplace(template, /{e}/g, e2 + "");
+  template = stringReplace(template, /{HH}/g, pad(H, 2));
+  template = stringReplace(template, /{H}/g, H + "");
+  template = stringReplace(template, /{hh}/g, pad(h + "", 2));
+  template = stringReplace(template, /{h}/g, h + "");
+  template = stringReplace(template, /{mm}/g, pad(m2, 2));
+  template = stringReplace(template, /{m}/g, m2 + "");
+  template = stringReplace(template, /{ss}/g, pad(s, 2));
+  template = stringReplace(template, /{s}/g, s + "");
+  template = stringReplace(template, /{SSS}/g, pad(S, 3));
+  template = stringReplace(template, /{S}/g, S + "");
   return template;
 }
 function leveledFormat(tick, idx, formatter, lang, isUTC) {
@@ -16018,14 +16016,14 @@ function formatTpl(tpl, paramsList, encode) {
   for (let seriesIdx = 0; seriesIdx < seriesLen; seriesIdx++) {
     for (let k = 0; k < $vars.length; k++) {
       const val = paramsList[seriesIdx][$vars[k]];
-      tpl = stringReplace(tpl, wrapVar(TPL_VAR_ALIAS[k], seriesIdx), encode ? encodeHTML(val) : val, encode ? null : STRING_REPLACE_LEGACY);
+      tpl = stringReplace(tpl, wrapVar(TPL_VAR_ALIAS[k], seriesIdx), encode ? encodeHTML(val) : val);
     }
   }
   return tpl;
 }
 function formatTplSimple(tpl, param, encode) {
   each(param, function(value, key) {
-    tpl = stringReplace(tpl, "{" + key + "}", encode ? encodeHTML(value) : value, encode ? null : STRING_REPLACE_LEGACY);
+    tpl = stringReplace(tpl, "{" + key + "}", encode ? encodeHTML(value) : value);
   });
   return tpl;
 }
@@ -16078,19 +16076,19 @@ function formatTime(tpl, value, isUTC) {
   const m2 = date[getUTC + "Minutes"]();
   const s = date[getUTC + "Seconds"]();
   const S = date[getUTC + "Milliseconds"]();
-  tpl = stringReplace(tpl, "MM", pad(M, 2), STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "M", M, STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "yyyy", y, STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "yy", pad(y % 100 + "", 2), STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "dd", pad(d, 2), STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "d", d, STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "hh", pad(h, 2), STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "h", h, STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "mm", pad(m2, 2), STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "m", m2, STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "ss", pad(s, 2), STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "s", s, STRING_REPLACE_LEGACY);
-  tpl = stringReplace(tpl, "SSS", pad(S, 3), STRING_REPLACE_LEGACY);
+  tpl = stringReplace(tpl, "MM", pad(M, 2));
+  tpl = stringReplace(tpl, "M", M);
+  tpl = stringReplace(tpl, "yyyy", y);
+  tpl = stringReplace(tpl, "yy", pad(y % 100 + "", 2));
+  tpl = stringReplace(tpl, "dd", pad(d, 2));
+  tpl = stringReplace(tpl, "d", d);
+  tpl = stringReplace(tpl, "hh", pad(h, 2));
+  tpl = stringReplace(tpl, "h", h);
+  tpl = stringReplace(tpl, "mm", pad(m2, 2));
+  tpl = stringReplace(tpl, "m", m2);
+  tpl = stringReplace(tpl, "ss", pad(s, 2));
+  tpl = stringReplace(tpl, "s", s);
+  tpl = stringReplace(tpl, "SSS", pad(S, 3));
   return tpl;
 }
 function capitalFirst(str) {
@@ -17169,9 +17167,9 @@ function getFromPalette(that, inner25, defaultPalette, layeredPalette, name, sco
   scope = scope || that;
   const scopeFields = inner25(scope);
   const paletteIdx = scopeFields.paletteIdx || 0;
-  const paletteNameMap = scopeFields.paletteNameMap = scopeFields.paletteNameMap || {};
-  if (paletteNameMap.hasOwnProperty(name)) {
-    return paletteNameMap[name];
+  const paletteNameMap = scopeFields.paletteNameMap = scopeFields.paletteNameMap || createHashMap();
+  if (paletteNameMap.hasKey(name)) {
+    return paletteNameMap.get(name);
   }
   let palette = requestNum == null || !layeredPalette ? defaultPalette : getNearestPalette(layeredPalette, requestNum);
   palette = palette || defaultPalette;
@@ -17180,14 +17178,14 @@ function getFromPalette(that, inner25, defaultPalette, layeredPalette, name, sco
   }
   const pickedPaletteItem = palette[paletteIdx];
   if (name) {
-    paletteNameMap[name] = pickedPaletteItem;
+    paletteNameMap.set(name, pickedPaletteItem);
   }
   scopeFields.paletteIdx = (paletteIdx + 1) % palette.length;
   return pickedPaletteItem;
 }
 function clearPalette(that, inner25) {
   inner25(that).paletteIdx = 0;
-  inner25(that).paletteNameMap = {};
+  inner25(that).paletteNameMap = createHashMap();
 }
 
 // src/model/Global.ts
@@ -22678,7 +22676,7 @@ function handleSeriesLegacySelectEvents(type, eventPostfix, ecIns, ecModel, payl
     }
     ecModel.eachComponent({
       mainType: "series",
-      subType: "pie"
+      subType: type
     }, function(seriesModel) {
       const seriesIndex = seriesModel.seriesIndex;
       const selectedMap = seriesModel.option.selectedMap;
@@ -22776,7 +22774,7 @@ function getCachePerECFullUpdate(ecModel) {
   return ecModelCacheInner(ecModel).fullUpdate;
 }
 
-// ../zrender-1-live/src/core/WeakMap.ts
+// node_modules/zrender/src/core/WeakMap.ts
 var wmUniqueIndex = Math.round(Math.random() * 9);
 var WeakMap = class {
   constructor() {
@@ -23072,7 +23070,7 @@ function normalizeSymbolOffset(symbolOffset, symbolSize) {
   ];
 }
 
-// ../zrender-1-live/src/canvas/helper.ts
+// node_modules/zrender/src/canvas/helper.ts
 function isSafeNum(num) {
   return isFinite(num);
 }
@@ -23160,7 +23158,7 @@ function isGetSizeWHNumeric(opts, whIdx) {
   return opts[WH[whIdx]] != null && opts[WH[whIdx]] !== "auto";
 }
 
-// ../zrender-1-live/src/canvas/dashStyle.ts
+// node_modules/zrender/src/canvas/dashStyle.ts
 function normalizeLineDash(lineType, lineWidth) {
   if (!lineType || lineType === "solid" || !(lineWidth > 0)) {
     return null;
@@ -23183,7 +23181,7 @@ function getLineDash(el) {
   return [lineDash, lineDashOffset];
 }
 
-// ../zrender-1-live/src/canvas/graphic.ts
+// node_modules/zrender/src/canvas/graphic.ts
 var pathProxyForDraw = new PathProxy_default(true);
 function styleHasStroke(style) {
   const stroke = style.stroke;
@@ -23899,7 +23897,7 @@ function createOrUpdatePatternFromDecal(decalObject, api2) {
             svgRoot.children.push(symbolVNode);
           }
         } else {
-          brushSingle(ctx, symbol, dpr);
+          brushSingle(ctx, symbol, 1);
         }
       }
     }
@@ -28690,7 +28688,7 @@ function makeLabelFormatter(axis) {
   } else if (isString(labelFormatter)) {
     return function(tick) {
       const label = axis.scale.getLabel(tick);
-      return stringReplace(labelFormatter, "{value}", label != null ? label : "", STRING_REPLACE_LEGACY);
+      return stringReplace(labelFormatter, "{value}", label != null ? label : "");
     };
   } else if (isFunction(labelFormatter)) {
     if (axis.type === "category") {
@@ -29460,7 +29458,7 @@ function createTextStyle2(textStyleModel, opts) {
   return createTextStyle(textStyleModel, null, null, opts.state !== "normal");
 }
 
-// ../zrender-1-live/src/contain/polygon.ts
+// node_modules/zrender/src/contain/polygon.ts
 var EPSILON6 = 1e-8;
 function isAroundEqual2(a, b) {
   return Math.abs(a - b) < EPSILON6;
@@ -31495,7 +31493,7 @@ function registerAction2(registers) {
   }
 }
 
-// ../zrender-1-live/src/svg/SVGPathRebuilder.ts
+// node_modules/zrender/src/svg/SVGPathRebuilder.ts
 var mathSin5 = Math.sin;
 var mathCos5 = Math.cos;
 var PI6 = Math.PI;
@@ -31592,7 +31590,7 @@ var SVGPathRebuilder = class {
 };
 var SVGPathRebuilder_default = SVGPathRebuilder;
 
-// ../zrender-1-live/src/svg/mapStyleToAttrs.ts
+// node_modules/zrender/src/svg/mapStyleToAttrs.ts
 var NONE = "none";
 var mathRound3 = Math.round;
 function pathHasFill(style) {
@@ -31661,7 +31659,7 @@ function mapStyleToAttrs(updateAttr2, style, el, forceUpdate) {
   }
 }
 
-// ../zrender-1-live/src/svg/core.ts
+// node_modules/zrender/src/svg/core.ts
 var SVGNS = "http://www.w3.org/2000/svg";
 var XLINKNS = "http://www.w3.org/1999/xlink";
 var XMLNS = "http://www.w3.org/2000/xmlns/";
@@ -31765,13 +31763,13 @@ function createSVGVNode(width, height, children, useViewBox) {
   }, children);
 }
 
-// ../zrender-1-live/src/svg/cssClassId.ts
+// node_modules/zrender/src/svg/cssClassId.ts
 var cssClassIdx = 0;
 function getClassId() {
   return cssClassIdx++;
 }
 
-// ../zrender-1-live/src/svg/cssAnimation.ts
+// node_modules/zrender/src/svg/cssAnimation.ts
 var EASING_MAP = {
   cubicIn: "0.32,0,0.67,0",
   cubicOut: "0.33,1,0.68,1",
@@ -32044,7 +32042,7 @@ function createCSSAnimation(el, attrs, scope, onlyShape) {
   }
 }
 
-// ../zrender-1-live/src/svg/cssEmphasis.ts
+// node_modules/zrender/src/svg/cssEmphasis.ts
 function createCSSEmphasis(el, attrs, scope) {
   if (!el.ignore) {
     if (el.isSilent()) {
@@ -32095,7 +32093,7 @@ function setClassAttribute(style, attrs, scope, withHover) {
   attrs.class = attrs.class ? attrs.class + " " + className : className;
 }
 
-// ../zrender-1-live/src/svg/graphic.ts
+// node_modules/zrender/src/svg/graphic.ts
 var round5 = Math.round;
 function isImageLike2(val) {
   return val && isString(val.src);
@@ -32529,7 +32527,7 @@ function setClipPath(clipPath, attrs, scope) {
   attrs["clip-path"] = getIdURL(clipPathId);
 }
 
-// ../zrender-1-live/src/svg/domapi.ts
+// node_modules/zrender/src/svg/domapi.ts
 function createTextNode(text) {
   return document.createTextNode(text);
 }
@@ -32552,7 +32550,7 @@ function setTextContent(node, text) {
   node.textContent = text;
 }
 
-// ../zrender-1-live/src/svg/patch.ts
+// node_modules/zrender/src/svg/patch.ts
 var colonChar = 58;
 var xChar = 120;
 var emptyNode = createVNode("", "");
@@ -32781,7 +32779,7 @@ function patch(oldVnode, vnode) {
   return vnode;
 }
 
-// ../zrender-1-live/src/svg/Painter.ts
+// node_modules/zrender/src/svg/Painter.ts
 var svgId = 0;
 var SVGPainter = class {
   constructor(root, storage2, opts) {
@@ -33023,7 +33021,7 @@ function install(registers) {
   registers.registerPainter("svg", Painter_default);
 }
 
-// ../zrender-1-live/src/canvas/Layer.ts
+// node_modules/zrender/src/canvas/Layer.ts
 function createDom(id, painter, dpr) {
   const newDom = platformApi.createCanvas();
   const width = painter.getWidth();
@@ -33302,7 +33300,7 @@ var Layer = class extends Eventful_default {
 };
 var Layer_default = Layer;
 
-// ../zrender-1-live/src/canvas/Painter.ts
+// node_modules/zrender/src/canvas/Painter.ts
 var HOVER_LAYER_ZLEVEL = 1e5;
 var CANVAS_ZLEVEL = 314159;
 var HOVER_LAYER_DIRTY_NO = void 0;
@@ -42322,7 +42320,7 @@ var RadarModel2 = class extends Component_default {
       }, false);
       if (isString(nameFormatter)) {
         const indName = innerIndicatorOpt.name;
-        innerIndicatorOpt.name = stringReplace(nameFormatter, "{value}", indName != null ? indName : "", STRING_REPLACE_LEGACY);
+        innerIndicatorOpt.name = stringReplace(nameFormatter, "{value}", indName != null ? indName : "");
       } else if (isFunction(nameFormatter)) {
         innerIndicatorOpt.name = nameFormatter(innerIndicatorOpt.name, innerIndicatorOpt);
       }
@@ -43035,7 +43033,7 @@ function isAvailableBehavior(behaviorToCheck, e2, settings) {
 }
 var RoamController_default = RoamController;
 
-// ../zrender-1-live/src/tool/parseXML.ts
+// node_modules/zrender/src/tool/parseXML.ts
 function parseXML(svg) {
   if (isString(svg)) {
     const parser = new DOMParser();
@@ -43051,7 +43049,7 @@ function parseXML(svg) {
   return svgNode;
 }
 
-// ../zrender-1-live/src/tool/parseSVG.ts
+// node_modules/zrender/src/tool/parseSVG.ts
 var nodeParsers;
 var INHERITABLE_STYLE_ATTRIBUTES_MAP = {
   fill: "fill",
@@ -45534,7 +45532,7 @@ var GeoModel2 = class extends Component_default {
       params.status = status;
       return formatter(params);
     } else if (isString(formatter)) {
-      return stringReplace(formatter, "{a}", name != null ? name : "", STRING_REPLACE_LEGACY);
+      return stringReplace(formatter, "{a}", name != null ? name : "");
     }
   }
   select(name) {
@@ -51875,7 +51873,7 @@ function formatLabel(value, labelFormatter) {
   let label = value == null ? "" : value + "";
   if (labelFormatter) {
     if (isString(labelFormatter)) {
-      label = stringReplace(labelFormatter, "{value}", label, STRING_REPLACE_LEGACY);
+      label = stringReplace(labelFormatter, "{value}", label);
     } else if (isFunction(labelFormatter)) {
       label = labelFormatter(value);
     }
@@ -58911,7 +58909,7 @@ function themeRiverLayout(ecModel, api2) {
     const layoutInfo = {};
     const rect = single.getRect();
     layoutInfo.rect = rect;
-    const boundaryGap = seriesModel.get("boundaryGap");
+    const boundaryGap = seriesModel.get("boundaryGap").slice();
     const axis = single.getAxis();
     layoutInfo.boundaryGap = boundaryGap;
     if (axis.orient === "horizontal") {
@@ -61538,7 +61536,7 @@ function getValueLabel(value, axis, ecModel, seriesDataIndices, opt) {
       dataParams && params.seriesData.push(dataParams);
     });
     if (isString(formatter)) {
-      text = stringReplace(formatter, "{value}", text, STRING_REPLACE_LEGACY);
+      text = stringReplace(formatter, "{value}", text);
     } else if (isFunction(formatter)) {
       text = formatter(params);
     }
@@ -68163,10 +68161,10 @@ function assembleArrow(el, tooltipModel, borderColor, arrowPosOption) {
   const rotatedWH = arrowWH * Math.abs(Math.cos(rotateRadian)) + arrowWH * Math.abs(Math.sin(rotateRadian));
   const arrowOffset = Math.round(((rotatedWH - Math.SQRT2 * borderWidth) / 2 + Math.SQRT2 * borderWidth - (rotatedWH - arrowWH) / 2) * 100) / 100;
   arrowCSSStyle[arrowPos] = `-${arrowOffset}px`;
-  const borderStyle = `${borderColor} solid ${borderWidth}px;`;
+  const borderStyle = `${borderColor} solid ${borderWidth}px`;
   arrowCSSStyle.position = "absolute";
-  arrowCSSStyle.width = `${arrowSize}px;`;
-  arrowCSSStyle.height = `${arrowSize}px;`;
+  arrowCSSStyle.width = `${arrowSize}px`;
+  arrowCSSStyle.height = `${arrowSize}px`;
   arrowCSSStyle.zIndex = "-1";
   arrowCSSStyle.borderBottom = borderStyle;
   arrowCSSStyle.borderRight = borderStyle;
@@ -72462,7 +72460,7 @@ var LegendView2 = class extends Component_default2 {
     const formatter = legendModel.get("formatter");
     let content = name;
     if (isString(formatter) && formatter) {
-      content = stringReplace(formatter, "{name}", name != null ? name : "", STRING_REPLACE_LEGACY);
+      content = stringReplace(formatter, "{name}", name != null ? name : "");
     } else if (isFunction(formatter)) {
       content = formatter(name);
     }
@@ -74155,7 +74153,7 @@ function formatLabel2(dataZoomModel, extentIdx, window2, scale3) {
   }
   const value = window2.value[extentIdx];
   const valueStr = value == null || isNaN(value) ? "" : isOrdinalScale(scale3) || isTimeScale(scale3) ? scale3.getLabel({value: Math.round(value)}) : isFinite(labelPrecision) ? round(value, labelPrecision, true) : value + "";
-  return isFunction(labelFormatter) ? labelFormatter(value, valueStr) : isString(labelFormatter) ? stringReplace(labelFormatter, "{value}", valueStr, STRING_REPLACE_LEGACY) : valueStr;
+  return isFunction(labelFormatter) ? labelFormatter(value, valueStr) : isString(labelFormatter) ? stringReplace(labelFormatter, "{value}", valueStr) : valueStr;
 }
 function getOtherDim(thisDim) {
   const map3 = {x: "y", y: "x", radius: "angle", angle: "radius"};
@@ -74332,7 +74330,7 @@ var VisualMapModel2 = class extends Component_default {
     }
     const textValue = isCategory2 ? value : isMinMax ? [toFixed(value[0]), toFixed(value[1])] : toFixed(value);
     if (isString(formatter)) {
-      return stringReplace(stringReplace(formatter, "{value}", isMinMax ? textValue[0] : textValue, STRING_REPLACE_LEGACY), "{value2}", isMinMax ? textValue[1] : textValue, STRING_REPLACE_LEGACY);
+      return stringReplace(stringReplace(formatter, "{value}", isMinMax ? textValue[0] : textValue), "{value2}", isMinMax ? textValue[1] : textValue);
     } else if (isFunction(formatter)) {
       return isMinMax ? formatter(value[0], value[1]) : formatter(value);
     }
@@ -76445,7 +76443,7 @@ function ariaVisual(ecModel, api2) {
     }
     let result = str;
     each(keyValues, function(value, key) {
-      result = stringReplace(result, new RegExp("\\{\\s*" + key + "\\s*\\}", "g"), value, STRING_REPLACE_LEGACY);
+      result = stringReplace(result, new RegExp("\\{\\s*" + key + "\\s*\\}", "g"), value);
     });
     return result;
   }
@@ -76861,7 +76859,7 @@ function install58(registers) {
   registers.registerComponentView(DatasetView);
 }
 
-// ../zrender-1-live/src/tool/convertPath.ts
+// node_modules/zrender/src/tool/convertPath.ts
 var CMD5 = PathProxy_default.CMD;
 function aroundEqual(a, b) {
   return Math.abs(a - b) < 1e-5;
@@ -77055,7 +77053,7 @@ function pathToPolygons(path, scale3) {
   return polygons;
 }
 
-// ../zrender-1-live/src/tool/dividePath.ts
+// node_modules/zrender/src/tool/dividePath.ts
 function getDividingGrids(dimSize, rowDim, count2) {
   const rowSize = dimSize[rowDim];
   const columnSize = dimSize[1 - rowDim];
@@ -77357,7 +77355,7 @@ function split(path, count2) {
   return out2;
 }
 
-// ../zrender-1-live/src/tool/morphPath.ts
+// node_modules/zrender/src/tool/morphPath.ts
 function alignSubpath(subpath1, subpath2) {
   const len1 = subpath1.length;
   const len2 = subpath2.length;

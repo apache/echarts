@@ -77,6 +77,7 @@
             this.domSupported = false;
             this.transformSupported = false;
             this.transform3dSupported = false;
+            this.defPropSupported = false;
             this.hasGlobalWindow = typeof window !== 'undefined';
         }
         return Env;
@@ -138,6 +139,15 @@
                 || (browser.ie && +browser.version >= 9);
         }
     }
+    env.defPropSupported = (function () {
+        try {
+            Object.defineProperty({}, '_', { value: 1 });
+            return true;
+        }
+        catch (e) {
+            return false;
+        }
+    })();
 
     var DEFAULT_FONT_SIZE = 12;
     var DEFAULT_FONT_FAMILY = 'sans-serif';
@@ -205,11 +215,12 @@
         },
         getTime: function () {
             return Date.now ? Date.now() : +(new Date());
-        }
+        },
+        legacyStrRpl: false
     };
     function setPlatformAPI(newPlatformApis) {
         for (var key in platformApi) {
-            if (platformApi.hasOwnProperty(key) && newPlatformApis[key]) {
+            if (platformApi.hasOwnProperty(key) && newPlatformApis[key] != null) {
                 platformApi[key] = newPlatformApis[key];
             }
         }
@@ -227,7 +238,7 @@
     ], function (obj, val) {
         obj['[object ' + val + ']'] = true;
         return obj;
-    }, {});
+    }, createObject());
     var TYPED_ARRAY = reduce([
         'Int8',
         'Uint8',
@@ -241,8 +252,10 @@
     ], function (obj, val) {
         obj['[object ' + val + 'Array]'] = true;
         return obj;
-    }, {});
-    var objToString = Object.prototype.toString;
+    }, createObject());
+    var objectProto = Object.prototype;
+    var objToString = objectProto.toString;
+    var objHasOwnProperty = objectProto.hasOwnProperty;
     var arrayProto = Array.prototype;
     var nativeForEach = arrayProto.forEach;
     var nativeFilter = arrayProto.filter;
@@ -250,7 +263,7 @@
     var nativeMap = arrayProto.map;
     var ctorFunction = function () { }.constructor;
     var protoFunction = ctorFunction ? ctorFunction.prototype : null;
-    var protoKey = '__proto__';
+    var PROTO_KEY = '__proto__';
     var idStart = 0x0907;
     var MAX_SAFE_INTEGER = Math.pow(2, 53) - 1;
     function guid() {
@@ -267,6 +280,9 @@
         if (typeof console !== 'undefined') {
             console.error.apply(console, args);
         }
+    }
+    function notProtoKey(key) {
+        return key !== PROTO_KEY;
     }
     function clone(source) {
         if (source == null || typeof source !== 'object') {
@@ -299,7 +315,7 @@
         else if (!BUILTIN_OBJECT[typeStr] && !isPrimitive(source) && !isDom(source)) {
             result = {};
             for (var key in source) {
-                if (source.hasOwnProperty(key) && key !== protoKey) {
+                if (hasOwn(source, key) && notProtoKey(key)) {
                     result[key] = clone(source[key]);
                 }
             }
@@ -311,7 +327,7 @@
             return overwrite ? clone(source) : target;
         }
         for (var key in source) {
-            if (source.hasOwnProperty(key) && key !== protoKey) {
+            if (hasOwn(source, key) && notProtoKey(key)) {
                 var targetProp = target[key];
                 var sourceProp = source[key];
                 if (isObject(sourceProp)
@@ -340,18 +356,28 @@
         }
         return result;
     }
-    function extend(target, source) {
-        if (Object.assign) {
+    function extendUnsafe(target, source, opt) {
+        if (target == null || source == null) {
+            return target;
+        }
+        if (Object.assign
+            && (opt !== EXTEND_OPT_IGNORE_PROTO || !hasOwn(source, PROTO_KEY))) {
             Object.assign(target, source);
         }
         else {
+            target = Object(target);
             for (var key in source) {
-                if (source.hasOwnProperty(key) && key !== protoKey) {
+                if (hasOwn(source, key)
+                    && (opt !== EXTEND_OPT_IGNORE_PROTO || notProtoKey(key))) {
                     target[key] = source[key];
                 }
             }
         }
         return target;
+    }
+    var EXTEND_OPT_IGNORE_PROTO = 1;
+    function extend(target, source) {
+        return extendUnsafe(target, source, EXTEND_OPT_IGNORE_PROTO);
     }
     function assignProps(tar, src, props) {
         tar = (tar || {});
@@ -362,10 +388,10 @@
         return tar;
     }
     function defaults(target, source, overlay) {
-        var keysArr = keys(source);
+        var keysArr = keysUnsafe(source);
         for (var i = 0, len = keysArr.length; i < len; i++) {
             var key = keysArr[i];
-            if ((overlay ? source[key] != null : target[key] == null)) {
+            if (notProtoKey(key) && (overlay ? source[key] != null : target[key] == null)) {
                 target[key] = source[key];
             }
         }
@@ -391,7 +417,7 @@
         F.prototype = baseClazz.prototype;
         clazz.prototype = new F();
         for (var prop in clazzPrototype) {
-            if (clazzPrototype.hasOwnProperty(prop)) {
+            if (hasOwn(clazzPrototype, prop)) {
                 clazz.prototype[prop] = clazzPrototype[prop];
             }
         }
@@ -439,7 +465,7 @@
         }
         else {
             for (var key in arr) {
-                if (arr.hasOwnProperty(key)) {
+                if (hasOwn(arr, key)) {
                     cb.call(context, arr[key], key, arr);
                 }
             }
@@ -502,20 +528,30 @@
             }
         }
     }
-    function keys(obj) {
+    function keysUnsafe(obj, opt) {
         if (!obj) {
             return [];
         }
+        var keyList;
         if (Object.keys) {
-            return Object.keys(obj);
+            keyList = Object.keys(obj);
         }
-        var keyList = [];
-        for (var key in obj) {
-            if (obj.hasOwnProperty(key)) {
-                keyList.push(key);
+        else {
+            keyList = [];
+            for (var key in obj) {
+                if (hasOwn(obj, key)) {
+                    keyList.push(key);
+                }
             }
         }
+        if (opt === KEYS_OPT_IGNORE_PROTO && hasOwn(obj, PROTO_KEY)) {
+            keyList = filter(keyList, notProtoKey);
+        }
         return keyList;
+    }
+    var KEYS_OPT_IGNORE_PROTO = 1;
+    function keys(obj) {
+        return keysUnsafe(obj, KEYS_OPT_IGNORE_PROTO);
     }
     function bindPolyfill(func, context) {
         var args = [];
@@ -651,38 +687,48 @@
     }
     var MapPolyfill = (function () {
         function MapPolyfill() {
-            this.data = {};
+            this.data = createObject();
         }
         MapPolyfill.prototype["delete"] = function (key) {
-            var existed = this.has(key);
-            if (existed) {
-                delete this.data[key];
-            }
-            return existed;
+            delete this.data[mapPolyfillMakeSafeKey(key)];
         };
         MapPolyfill.prototype.has = function (key) {
-            return this.data.hasOwnProperty(key);
+            return hasOwn(this.data, mapPolyfillMakeSafeKey(key));
         };
         MapPolyfill.prototype.get = function (key) {
-            return this.data[key];
+            var safeKey = mapPolyfillMakeSafeKey(key);
+            var data = this.data;
+            return hasOwn(data, safeKey) ? data[safeKey] : undefined;
         };
         MapPolyfill.prototype.set = function (key, value) {
-            this.data[key] = value;
+            this.data[mapPolyfillMakeSafeKey(key)] = value;
             return this;
         };
         MapPolyfill.prototype.keys = function () {
-            return keys(this.data);
+            var keyList = keysUnsafe(this.data);
+            for (var i = 0; i < keyList.length; i++) {
+                keyList[i] = mapPolyfillGetOriginalKey(keyList[i]);
+            }
+            return keyList;
         };
         MapPolyfill.prototype.forEach = function (callback) {
             var data = this.data;
             for (var key in data) {
-                if (data.hasOwnProperty(key)) {
-                    callback(data[key], key);
+                if (hasOwn(data, key)) {
+                    callback(data[key], mapPolyfillGetOriginalKey(key));
                 }
             }
         };
         return MapPolyfill;
     }());
+    function mapPolyfillMakeSafeKey(key) {
+        var type = isNumber(key) ? 1 : 2;
+        return type + '' + key;
+    }
+    function mapPolyfillGetOriginalKey(safeKey) {
+        var key = safeKey.slice(1);
+        return (+safeKey[0] === 1 ? +key : key);
+    }
     var isNativeMapSupported = typeof Map === 'function';
     function maybeNativeMap() {
         return (isNativeMapSupported ? new Map() : new MapPolyfill());
@@ -741,6 +787,7 @@
     }
     function createObject(proto, properties) {
         var obj;
+        proto = proto || null;
         if (Object.create) {
             obj = Object.create(proto);
         }
@@ -761,8 +808,22 @@
         domStyle.webkitTapHighlightColor = 'rgba(0,0,0,0)';
         domStyle['-webkit-touch-callout'] = 'none';
     }
-    function hasOwn(own, prop) {
-        return own.hasOwnProperty(prop);
+    function hasOwn(obj, prop) {
+        return objHasOwnProperty.call(obj, prop);
+    }
+    function isPrototypeOf(proto, obj) {
+        return objectProto.isPrototypeOf.call(proto, obj);
+    }
+    function stringReplace(src, pattern, replacement) {
+        if (platformApi.legacyStrRpl) {
+            return src.replace(pattern, replacement);
+        }
+        _stringReplacementReturn = replacement;
+        return src.replace(pattern, _stringReplacementFn);
+    }
+    var _stringReplacementReturn;
+    function _stringReplacementFn() {
+        return _stringReplacementReturn;
     }
     function noop() { }
     var RADIAN_TO_DEGREE = 180 / Math.PI;
@@ -772,9 +833,11 @@
         __proto__: null,
         guid: guid,
         logError: logError,
+        notProtoKey: notProtoKey,
         clone: clone,
         merge: merge,
         mergeAll: mergeAll,
+        extendUnsafe: extendUnsafe,
         extend: extend,
         assignProps: assignProps,
         defaults: defaults,
@@ -788,6 +851,7 @@
         reduce: reduce,
         filter: filter,
         find: find,
+        keysUnsafe: keysUnsafe,
         keys: keys,
         bind: bind,
         curry: curry,
@@ -819,6 +883,8 @@
         createObject: createObject,
         disableUserSelect: disableUserSelect,
         hasOwn: hasOwn,
+        isPrototypeOf: isPrototypeOf,
+        stringReplace: stringReplace,
         noop: noop,
         RADIAN_TO_DEGREE: RADIAN_TO_DEGREE,
         EPSILON: EPSILON
@@ -1481,7 +1547,7 @@
         };
         GestureMgr.prototype._recognize = function (event) {
             for (var eventName in recognizers) {
-                if (recognizers.hasOwnProperty(eventName)) {
+                if (hasOwn(recognizers, eventName)) {
                     var gestureInfo = recognizers[eventName](this._track, event);
                     if (gestureInfo) {
                         return gestureInfo;
@@ -1771,11 +1837,19 @@
         return Point;
     }());
 
+    var INCREMENTAL_ID_FALSE = 0;
+    var INCREMENTAL_ID_TRUE_COMPAT = 1;
+    var ZLEVEL2_NORMAL_ABOVE = 2;
+    var ZLEVEL2_INCREMENTAL = 1;
+    var ZLEVEL2_NORMAL_BELOW = 0;
+    var XY = ['x', 'y'];
+    var WH = ['width', 'height'];
+    var FILL = 'fill';
+    var STROKE = 'stroke';
+
     var mathMin = Math.min;
     var mathMax = Math.max;
     var mathAbs = Math.abs;
-    var XY = ['x', 'y'];
-    var WH = ['width', 'height'];
     var lt = new Point();
     var rb = new Point();
     var lb = new Point();
@@ -3756,20 +3830,21 @@
         function LRU(maxSize) {
             this._list = new LinkedList();
             this._maxSize = 10;
-            this._map = {};
+            this._map = createHashMap();
             this._maxSize = maxSize;
         }
         LRU.prototype.put = function (key, value) {
+            key = strKey(key);
             var list = this._list;
             var map = this._map;
             var removed = null;
-            if (map[key] == null) {
+            if (map.get(key) == null) {
                 var len = list.len();
                 var entry = this._lastRemovedEntry;
                 if (len >= this._maxSize && len > 0) {
                     var leastUsedEntry = list.head;
                     list.remove(leastUsedEntry);
-                    delete map[leastUsedEntry.key];
+                    map.removeKey(leastUsedEntry.key);
                     removed = leastUsedEntry.value;
                     this._lastRemovedEntry = leastUsedEntry;
                 }
@@ -3781,12 +3856,13 @@
                 }
                 entry.key = key;
                 list.insertEntry(entry);
-                map[key] = entry;
+                map.set(key, entry);
             }
             return removed;
         };
         LRU.prototype.get = function (key) {
-            var entry = this._map[key];
+            key = strKey(key);
+            var entry = this._map.get(key);
             var list = this._list;
             if (entry != null) {
                 if (entry !== list.tail) {
@@ -3798,13 +3874,16 @@
         };
         LRU.prototype.clear = function () {
             this._list.clear();
-            this._map = {};
+            this._map = createHashMap();
         };
         LRU.prototype.len = function () {
             return this._list.len();
         };
         return LRU;
     }());
+    function strKey(key) {
+        return key + '';
+    }
 
     var kCSSColorTable = {
         'transparent': [0, 0, 0, 0], 'aliceblue': [240, 248, 255, 1],
@@ -3961,7 +4040,7 @@
         }
         colorStr = colorStr + '';
         var str = colorStr.replace(/ /g, '').toLowerCase();
-        if (str in kCSSColorTable) {
+        if (hasOwn(kCSSColorTable, str)) {
             copyRgba(rgbaArr, kCSSColorTable[str]);
             putToCache(colorStr, rgbaArr);
             return rgbaArr;
@@ -5386,7 +5465,7 @@
     function unmountDOMEventListeners(scope) {
         var mounted = scope.mounted;
         for (var nativeEventName in mounted) {
-            if (mounted.hasOwnProperty(nativeEventName)) {
+            if (hasOwn(mounted, nativeEventName)) {
                 removeEventListener(scope.domTarget, nativeEventName, mounted[nativeEventName], scope.listenerOpts[nativeEventName]);
             }
         }
@@ -5439,13 +5518,15 @@
         return HandlerDomProxy;
     }(Eventful));
 
-    var dpr = 1;
-    if (env.hasGlobalWindow) {
-        dpr = Math.max(window.devicePixelRatio
-            || (window.screen && window.screen.deviceXDPI / window.screen.logicalXDPI)
-            || 1, 1);
+    function getDevicePixelRatio() {
+        var dpr = 1;
+        if (env.hasGlobalWindow) {
+            dpr = window.devicePixelRatio
+                || (window.screen && window.screen.deviceXDPI / window.screen.logicalXDPI)
+                || 1;
+        }
+        return dpr;
     }
-    var devicePixelRatio = dpr;
     var DARK_MODE_THRESHOLD = 0.4;
     var DARK_LABEL_COLOR = '#333';
     var LIGHT_LABEL_COLOR = '#ccc';
@@ -6121,7 +6202,7 @@
                 this.extra = this.extra || {};
                 extend(this.extra, value);
             }
-            else {
+            else if (notProtoKey(key)) {
                 this[key] = value;
             }
         };
@@ -6176,7 +6257,7 @@
         Element.prototype._savePrimaryToNormal = function (toState, normalState, primaryKeys) {
             for (var i = 0; i < primaryKeys.length; i++) {
                 var key = primaryKeys[i];
-                if (toState[key] != null && !(key in normalState)) {
+                if (toState[key] != null && !(hasOwn(normalState, key))) {
                     normalState[key] = this[key];
                 }
             }
@@ -6736,7 +6817,7 @@
                     });
                 }
             }
-            if (Object.defineProperty) {
+            if (env.defPropSupported) {
                 createLegacyProperty('position', '_legacyPos', 'x', 'y');
                 createLegacyProperty('scale', '_legacyScale', 'scaleX', 'scaleY');
                 createLegacyProperty('origin', '_legacyOrigin', 'originX', 'originY');
@@ -7359,7 +7440,7 @@
                 return;
             }
             opts = opts || {};
-            this.painter.resize(opts.width, opts.height);
+            this.painter.resize(opts.width, opts.height, opts.devicePixelRatio);
             this.handler.resize();
         };
         ZRender.prototype.clearAnimation = function () {
@@ -7736,7 +7817,7 @@
     }
     /**
      * Get a data of given precision, assuring the sum of percentages
-     * in valueList is 1.
+     * in valueList is 100 when the total is nonzero.
      * The largest remainder method is used.
      * https://en.wikipedia.org/wiki/Largest_remainder_method
      *
@@ -7754,7 +7835,7 @@
     }
     /**
      * Get a data of given precision, assuring the sum of percentages
-     * in valueList is 1.
+     * in valueList is 100 when the total is nonzero.
      * The largest remainder method is used.
      * https://en.wikipedia.org/wiki/Largest_remainder_method
      *
@@ -8542,6 +8623,13 @@
         return defaultValue;
       }
       return isString(idOrName) ? idOrName : isNumber(idOrName) || isStringSafe(idOrName) ? idOrName + '' : defaultValue;
+    }
+    /**
+     * For backward compatibility.
+     * All values other than string & number are converted to string.
+     */
+    function convertOptionIdNameLoose(idOrName) {
+      return idOrName == null ? idOrName : idOrName + '';
     }
     function warnInvalidateIdOrName(idOrName) {
       if ("development" !== 'production') {
@@ -9579,7 +9667,7 @@
             var lineWidth = 0;
             for (var j = 0; j < line.tokens.length; j++) {
                 var token = line.tokens[j];
-                var tokenStyle = token.styleName && style.rich[token.styleName] || {};
+                var tokenStyle = retrieveRichStyleOption(style.rich, token.styleName);
                 var textPadding = token.textPadding = tokenStyle.padding;
                 var paddingH = textPadding ? textPadding[1] + textPadding[3] : 0;
                 var font = token.font = tokenStyle.font || style.font;
@@ -9661,7 +9749,7 @@
     }
     function pushTokens(block, str, style, wrapInfo, styleName) {
         var isEmptyStr = str === '';
-        var tokenStyle = styleName && style.rich[styleName] || {};
+        var tokenStyle = retrieveRichStyleOption(style.rich, styleName);
         var lines = block.lines;
         var font = tokenStyle.font || style.font;
         var newLine = false;
@@ -9727,7 +9815,7 @@
     var breakCharMap = reduce(',&?/;] '.split(''), function (obj, ch) {
         obj[ch] = true;
         return obj;
-    }, {});
+    }, createObject());
     function isWordBreakChar(ch) {
         if (isAlphabeticLetter(ch)) {
             if (breakCharMap[ch]) {
@@ -9882,8 +9970,21 @@
         var stroke = style.stroke;
         return stroke != null && stroke !== 'none' && style.lineWidth > 0;
     }
+    function retrieveRichStyleOption(rich, styleName) {
+        return (styleName && notProtoKey(styleName) && hasOwn(rich, styleName)) && rich[styleName] || {};
+    }
 
-    var STYLE_MAGIC_KEY = '__zr_style_' + Math.round((Math.random() * 10));
+    var STYLE_ROOT_PROTO = createObject(null);
+    function createStyleProto(props) {
+        return createObject(STYLE_ROOT_PROTO, props);
+    }
+    function isStyleObject(style) {
+        return isPrototypeOf(STYLE_ROOT_PROTO, style);
+    }
+    function zrStyleHasUnsafe(style, prop) {
+        return prop in style;
+    }
+
     var DEFAULT_COMMON_STYLE = {
         shadowBlur: 0,
         shadowOffsetX: 0,
@@ -9892,6 +9993,7 @@
         opacity: 1,
         blend: 'source-over'
     };
+    var DEFAULT_COMMON_STYLE_PROTO = createStyleProto(DEFAULT_COMMON_STYLE);
     var DEFAULT_COMMON_ANIMATION_PROPS = {
         style: {
             shadowBlur: true,
@@ -9901,7 +10003,6 @@
             opacity: true
         }
     };
-    DEFAULT_COMMON_STYLE[STYLE_MAGIC_KEY] = true;
     var PRIMARY_STATES_KEYS$1 = ['z', 'z2', 'invisible'];
     var PRIMARY_STATES_KEYS_IN_HOVER_LAYER = ['invisible'];
     var Displayable = (function (_super) {
@@ -10064,20 +10165,17 @@
             this.__dirty &= ~STYLE_CHANGED_BIT;
         };
         Displayable.prototype.createStyle = function (obj) {
-            return createObject(DEFAULT_COMMON_STYLE, obj);
+            return createObject(DEFAULT_COMMON_STYLE_PROTO, obj);
         };
         Displayable.prototype.useStyle = function (obj) {
-            if (!obj[STYLE_MAGIC_KEY]) {
-                obj = this.createStyle(obj);
-            }
-            this.style = obj;
+            this.style = isStyleObject(obj) ? obj : this.createStyle(obj);
             this.dirtyStyle();
         };
         Displayable.prototype._useHoverStyle = function (obj) {
             this.__hoverStyle = obj;
         };
         Displayable.prototype.isStyleObject = function (obj) {
-            return obj[STYLE_MAGIC_KEY];
+            return isStyleObject(obj);
         };
         Displayable.prototype._innerSaveToNormal = function (toState) {
             _super.prototype._innerSaveToNormal.call(this, toState);
@@ -10363,7 +10461,6 @@
     }
     var PathProxy = (function () {
         function PathProxy(notSaveData) {
-            this.dpr = 1;
             this._xi = 0;
             this._yi = 0;
             this._x0 = 0;
@@ -10382,15 +10479,13 @@
         PathProxy.prototype.getVersion = function () {
             return this._version;
         };
-        PathProxy.prototype.setScale = function (sx, sy, segmentIgnoreThreshold) {
+        PathProxy.prototype.setScale = function (sx, sy, segmentIgnoreThreshold, dpr) {
             segmentIgnoreThreshold = segmentIgnoreThreshold || 0;
+            dpr = dpr || 1;
             if (segmentIgnoreThreshold > 0) {
-                this._ux = mathAbs$2(segmentIgnoreThreshold / devicePixelRatio / sx) || 0;
-                this._uy = mathAbs$2(segmentIgnoreThreshold / devicePixelRatio / sy) || 0;
+                this._ux = mathAbs$2(segmentIgnoreThreshold / dpr / sx) || 0;
+                this._uy = mathAbs$2(segmentIgnoreThreshold / dpr / sy) || 0;
             }
-        };
-        PathProxy.prototype.setDPR = function (dpr) {
-            this.dpr = dpr;
         };
         PathProxy.prototype.setContext = function (ctx) {
             this._ctx = ctx;
@@ -11446,6 +11541,7 @@
         strokeNoScale: false,
         strokeFirst: false
     }, DEFAULT_COMMON_STYLE);
+    var DEFAULT_PATH_STYLE_PROTO = createStyleProto(DEFAULT_PATH_STYLE);
     var DEFAULT_PATH_ANIMATION_PROPS = {
         style: defaults({
             fill: true,
@@ -11711,7 +11807,7 @@
             return !!(this.__dirty & SHAPE_CHANGED_BIT);
         };
         Path.prototype.createStyle = function (obj) {
-            return createObject(DEFAULT_PATH_STYLE, obj);
+            return createObject(DEFAULT_PATH_STYLE_PROTO, obj);
         };
         Path.prototype._innerSaveToNormal = function (toState) {
             _super.prototype._innerSaveToNormal.call(this, toState);
@@ -11807,7 +11903,7 @@
                 return Sub;
             }(Path));
             for (var key in defaultProps) {
-                if (typeof defaultProps[key] === 'function') {
+                if (hasOwn(defaultProps, key) && typeof defaultProps[key] === 'function') {
                     Sub.prototype[key] = defaultProps[key];
                 }
             }
@@ -11834,6 +11930,7 @@
         textBaseline: 'top',
         miterLimit: 2
     }, DEFAULT_PATH_STYLE);
+    var DEFAULT_TSPAN_STYLE_PROTO = createStyleProto(DEFAULT_TSPAN_STYLE);
     var TSpan = (function (_super) {
         __extends(TSpan, _super);
         function TSpan() {
@@ -11848,7 +11945,7 @@
             return fill != null && fill !== 'none';
         };
         TSpan.prototype.createStyle = function (obj) {
-            return createObject(DEFAULT_TSPAN_STYLE, obj);
+            return createObject(DEFAULT_TSPAN_STYLE_PROTO, obj);
         };
         TSpan.prototype.setBoundingRect = function (rect) {
             this._rect = rect;
@@ -11871,6 +11968,7 @@
         x: 0,
         y: 0
     }, DEFAULT_COMMON_STYLE);
+    var DEFAULT_IMAGE_STYLE_PROTO = createStyleProto(DEFAULT_IMAGE_STYLE);
     var DEFAULT_IMAGE_ANIMATION_PROPS = {
         style: defaults({
             x: true,
@@ -11894,7 +11992,7 @@
             return _super !== null && _super.apply(this, arguments) || this;
         }
         ZRImage.prototype.createStyle = function (obj) {
-            return createObject(DEFAULT_IMAGE_STYLE, obj);
+            return createObject(DEFAULT_IMAGE_STYLE_PROTO, obj);
         };
         ZRImage.prototype._getSize = function (dim) {
             var style = this.style;
@@ -12337,10 +12435,10 @@
             var defaultLineWidth = 0;
             var usingDefaultStroke = false;
             var useDefaultFill = false;
-            var textFill = getFill('fill' in style
+            var textFill = getFill(zrStyleHasUnsafe(style, FILL)
                 ? style.fill
                 : (useDefaultFill = true, defaultStyle.fill));
-            var textStroke = getStroke('stroke' in style
+            var textStroke = getStroke(zrStyleHasUnsafe(style, STROKE)
                 ? style.stroke
                 : (!bgColorDrawn
                     && (!defaultStyle.autoStroke || useDefaultFill))
@@ -12445,7 +12543,7 @@
             }
         };
         ZRText.prototype._placeToken = function (token, style, lineHeight, lineTop, x, textAlign, parentBgColorDrawn) {
-            var tokenStyle = style.rich[token.styleName] || {};
+            var tokenStyle = retrieveRichStyleOption(style.rich, token.styleName);
             tokenStyle.text = token.text;
             var verticalAlign = token.verticalAlign;
             var y = lineTop + lineHeight / 2;
@@ -12474,11 +12572,11 @@
             var useDefaultFill = false;
             var defaultLineWidth = 0;
             var usingDefaultStroke = false;
-            var textFill = getFill('fill' in tokenStyle ? tokenStyle.fill
-                : 'fill' in style ? style.fill
+            var textFill = getFill(zrStyleHasUnsafe(tokenStyle, FILL) ? tokenStyle.fill
+                : zrStyleHasUnsafe(style, FILL) ? style.fill
                     : (useDefaultFill = true, defaultStyle.fill));
-            var textStroke = getStroke('stroke' in tokenStyle ? tokenStyle.stroke
-                : 'stroke' in style ? style.stroke
+            var textStroke = getStroke(zrStyleHasUnsafe(tokenStyle, STROKE) ? tokenStyle.stroke
+                : zrStyleHasUnsafe(style, STROKE) ? style.stroke
                     : (!bgColorDrawn
                         && !parentBgColorDrawn
                         && (!defaultStyle.autoStroke || useDefaultFill)) ? (defaultLineWidth = DEFAULT_STROKE_LINE_WIDTH, usingDefaultStroke = true, defaultStyle.stroke)
@@ -14478,7 +14576,7 @@
                 this.dirtyShape();
             }
         };
-        CompoundPath.prototype.beforeBrush = function () {
+        CompoundPath.prototype.beforeBrush = function (param) {
             this._updatePathDirty();
             var paths = this.shape.paths || [];
             var scale = this.getGlobalScale();
@@ -14486,7 +14584,7 @@
                 if (!paths[i].path) {
                     paths[i].createPathProxy();
                 }
-                paths[i].path.setScale(scale[0], scale[1], paths[i].segmentIgnoreThreshold);
+                paths[i].path.setScale(scale[0], scale[1], paths[i].segmentIgnoreThreshold, param && param.dpr);
             }
         };
         CompoundPath.prototype.buildPath = function (ctx, shape) {
@@ -14684,12 +14782,6 @@
         return OrientedBoundingRect;
     }());
 
-    var INCREMENTAL_ID_FALSE = 0;
-    var INCREMENTAL_ID_TRUE_COMPAT = 1;
-    var ZLEVEL2_NORMAL_ABOVE = 2;
-    var ZLEVEL2_INCREMENTAL = 1;
-    var ZLEVEL2_NORMAL_BELOW = 0;
-
     var m = [];
     var IncrementalDisplayable = (function (_super) {
         __extends(IncrementalDisplayable, _super);
@@ -14706,7 +14798,7 @@
             cb.call(context, this);
         };
         IncrementalDisplayable.prototype.useStyle = function () {
-            this.style = {};
+            this.style = createObject();
         };
         IncrementalDisplayable.prototype._useHoverStyle = function () {
             this.__hoverStyle = null;
@@ -15774,11 +15866,11 @@
       while (textStyleModel && textStyleModel !== textStyleModel.ecModel) {
         var rich = (textStyleModel.option || EMPTY_OBJ).rich;
         if (rich) {
+          // NOTE: The keys are from `keys` method, which never includes '__proto__'.
           richItemNameMap = richItemNameMap || {};
           var richKeys = keys(rich);
           for (var i = 0; i < richKeys.length; i++) {
-            var richKey = richKeys[i];
-            richItemNameMap[richKey] = 1;
+            richItemNameMap[richKeys[i]] = 1;
           }
         }
         textStyleModel = textStyleModel.parentModel;
@@ -16600,37 +16692,37 @@
     var LOCALE_ZH = 'ZH';
     var LOCALE_EN = 'EN';
     var DEFAULT_LOCALE = LOCALE_EN;
-    var localeStorage = {};
-    var localeModels = {};
+    var localeStorage = createHashMap();
+    var localeModels = createHashMap();
     var SYSTEM_LANG = !env.domSupported ? DEFAULT_LOCALE : function () {
       var langStr = (document.documentElement.lang || navigator.language || navigator.browserLanguage || DEFAULT_LOCALE).toUpperCase();
       return langStr.indexOf(LOCALE_ZH) > -1 ? LOCALE_ZH : DEFAULT_LOCALE;
     }();
     function registerLocale(locale, localeObj) {
       locale = locale.toUpperCase();
-      localeModels[locale] = new Model(localeObj);
-      localeStorage[locale] = localeObj;
+      localeModels.set(locale, new Model(localeObj));
+      localeStorage.set(locale, localeObj);
     }
     // export function getLocale(locale: string) {
     //     return localeStorage[locale];
     // }
     function createLocaleObject(locale) {
       if (isString(locale)) {
-        var localeObj = localeStorage[locale.toUpperCase()] || {};
+        var localeObj = localeStorage.get(locale.toUpperCase()) || {};
         if (locale === LOCALE_ZH || locale === LOCALE_EN) {
           return clone(localeObj);
         } else {
-          return merge(clone(localeObj), clone(localeStorage[DEFAULT_LOCALE]), false);
+          return merge(clone(localeObj), clone(localeStorage.get(DEFAULT_LOCALE)), false);
         }
       } else {
-        return merge(clone(locale), clone(localeStorage[DEFAULT_LOCALE]), false);
+        return merge(clone(locale), clone(localeStorage.get(DEFAULT_LOCALE)), false);
       }
     }
     function getLocaleModel(lang) {
-      return localeModels[lang];
+      return localeModels.get(lang);
     }
     function getDefaultLocaleModel() {
-      return localeModels[DEFAULT_LOCALE];
+      return localeModels.get(DEFAULT_LOCALE);
     }
     // Default locale
     registerLocale(LOCALE_EN, langEN);
@@ -16865,7 +16957,32 @@
       var monthAbbr = timeModel.get('monthAbbr');
       var dayOfWeek = timeModel.get('dayOfWeek');
       var dayOfWeekAbbr = timeModel.get('dayOfWeekAbbr');
-      return (template || '').replace(/{a}/g, a + '').replace(/{A}/g, A + '').replace(/{yyyy}/g, y + '').replace(/{yy}/g, pad(y % 100 + '', 2)).replace(/{Q}/g, q + '').replace(/{MMMM}/g, month[M - 1]).replace(/{MMM}/g, monthAbbr[M - 1]).replace(/{MM}/g, pad(M, 2)).replace(/{M}/g, M + '').replace(/{dd}/g, pad(d, 2)).replace(/{d}/g, d + '').replace(/{eeee}/g, dayOfWeek[e]).replace(/{ee}/g, dayOfWeekAbbr[e]).replace(/{e}/g, e + '').replace(/{HH}/g, pad(H, 2)).replace(/{H}/g, H + '').replace(/{hh}/g, pad(h + '', 2)).replace(/{h}/g, h + '').replace(/{mm}/g, pad(m, 2)).replace(/{m}/g, m + '').replace(/{ss}/g, pad(s, 2)).replace(/{s}/g, s + '').replace(/{SSS}/g, pad(S, 3)).replace(/{S}/g, S + '');
+      template = template || '';
+      template = stringReplace(template, /{a}/g, a + '');
+      template = stringReplace(template, /{A}/g, A + '');
+      template = stringReplace(template, /{yyyy}/g, y + '');
+      template = stringReplace(template, /{yy}/g, pad(y % 100 + '', 2));
+      template = stringReplace(template, /{Q}/g, q + '');
+      template = stringReplace(template, /{MMMM}/g, month[M - 1]);
+      template = stringReplace(template, /{MMM}/g, monthAbbr[M - 1]);
+      template = stringReplace(template, /{MM}/g, pad(M, 2));
+      template = stringReplace(template, /{M}/g, M + '');
+      template = stringReplace(template, /{dd}/g, pad(d, 2));
+      template = stringReplace(template, /{d}/g, d + '');
+      template = stringReplace(template, /{eeee}/g, dayOfWeek[e]);
+      template = stringReplace(template, /{ee}/g, dayOfWeekAbbr[e]);
+      template = stringReplace(template, /{e}/g, e + '');
+      template = stringReplace(template, /{HH}/g, pad(H, 2));
+      template = stringReplace(template, /{H}/g, H + '');
+      template = stringReplace(template, /{hh}/g, pad(h + '', 2));
+      template = stringReplace(template, /{h}/g, h + '');
+      template = stringReplace(template, /{mm}/g, pad(m, 2));
+      template = stringReplace(template, /{m}/g, m + '');
+      template = stringReplace(template, /{ss}/g, pad(s, 2));
+      template = stringReplace(template, /{s}/g, s + '');
+      template = stringReplace(template, /{SSS}/g, pad(S, 3));
+      template = stringReplace(template, /{S}/g, S + '');
+      return template;
     }
     function leveledFormat(tick, idx, formatter, lang, isUTC) {
       var template = null;
@@ -17079,12 +17196,12 @@
       var $vars = paramsList[0].$vars || [];
       for (var i = 0; i < $vars.length; i++) {
         var alias = TPL_VAR_ALIAS[i];
-        tpl = tpl.replace(wrapVar(alias), wrapVar(alias, 0));
+        tpl = stringReplace(tpl, wrapVar(alias), wrapVar(alias, 0));
       }
       for (var seriesIdx = 0; seriesIdx < seriesLen; seriesIdx++) {
         for (var k = 0; k < $vars.length; k++) {
           var val = paramsList[seriesIdx][$vars[k]];
-          tpl = tpl.replace(wrapVar(TPL_VAR_ALIAS[k], seriesIdx), encode ? encodeHTML(val) : val);
+          tpl = stringReplace(tpl, wrapVar(TPL_VAR_ALIAS[k], seriesIdx), encode ? encodeHTML(val) : val);
         }
       }
       return tpl;
@@ -17154,7 +17271,19 @@
       var m = date[getUTC + 'Minutes']();
       var s = date[getUTC + 'Seconds']();
       var S = date[getUTC + 'Milliseconds']();
-      tpl = tpl.replace('MM', pad(M, 2)).replace('M', M).replace('yyyy', y).replace('yy', pad(y % 100 + '', 2)).replace('dd', pad(d, 2)).replace('d', d).replace('hh', pad(h, 2)).replace('h', h).replace('mm', pad(m, 2)).replace('m', m).replace('ss', pad(s, 2)).replace('s', s).replace('SSS', pad(S, 3));
+      tpl = stringReplace(tpl, 'MM', pad(M, 2));
+      tpl = stringReplace(tpl, 'M', M);
+      tpl = stringReplace(tpl, 'yyyy', y);
+      tpl = stringReplace(tpl, 'yy', pad(y % 100 + '', 2));
+      tpl = stringReplace(tpl, 'dd', pad(d, 2));
+      tpl = stringReplace(tpl, 'd', d);
+      tpl = stringReplace(tpl, 'hh', pad(h, 2));
+      tpl = stringReplace(tpl, 'h', h);
+      tpl = stringReplace(tpl, 'mm', pad(m, 2));
+      tpl = stringReplace(tpl, 'm', m);
+      tpl = stringReplace(tpl, 'ss', pad(s, 2));
+      tpl = stringReplace(tpl, 's', s);
+      tpl = stringReplace(tpl, 'SSS', pad(S, 3));
       return tpl;
     }
     /**
@@ -18602,10 +18731,9 @@
       scope = scope || that;
       var scopeFields = inner(scope);
       var paletteIdx = scopeFields.paletteIdx || 0;
-      var paletteNameMap = scopeFields.paletteNameMap = scopeFields.paletteNameMap || {};
-      // Use `hasOwnProperty` to avoid conflict with Object.prototype.
-      if (paletteNameMap.hasOwnProperty(name)) {
-        return paletteNameMap[name];
+      var paletteNameMap = scopeFields.paletteNameMap = scopeFields.paletteNameMap || createHashMap();
+      if (paletteNameMap.hasKey(name)) {
+        return paletteNameMap.get(name);
       }
       var palette = requestNum == null || !layeredPalette ? defaultPalette : getNearestPalette(layeredPalette, requestNum);
       // In case can't find in layered color palette.
@@ -18615,14 +18743,14 @@
       }
       var pickedPaletteItem = palette[paletteIdx];
       if (name) {
-        paletteNameMap[name] = pickedPaletteItem;
+        paletteNameMap.set(name, pickedPaletteItem);
       }
       scopeFields.paletteIdx = (paletteIdx + 1) % palette.length;
       return pickedPaletteItem;
     }
     function clearPalette(that, inner) {
       inner(that).paletteIdx = 0;
-      inner(that).paletteNameMap = {};
+      inner(that).paletteNameMap = createHashMap();
     }
 
     // -----------------------
@@ -20204,7 +20332,12 @@
             if (stackedDataRawIndex >= 0) {
               var val = stackInfo.data.getByRawIndex(stackInfo.stackResultDimension, stackedDataRawIndex);
               // Considering positive stack, negative stack and empty data
-              if (stackStrategy === 'all' // single stack group
+              if (
+              // A null/NaN value in a lower series must be excluded from the
+              // stack, otherwise it corrupts the sum. The other strategies
+              // already reject it via their `val > 0`/`val < 0` checks, but
+              // `all` needs an explicit guard. See #21685.
+              stackStrategy === 'all' && !isNaN(val) // single stack group
               || stackStrategy === 'positive' && val > 0 || stackStrategy === 'negative' && val < 0 || stackStrategy === 'samesign' && sum >= 0 && val > 0 // All positive stack
               || stackStrategy === 'samesign' && sum <= 0 && val < 0 // All negative stack
               ) {
@@ -20238,10 +20371,8 @@
         if (dimensionsDefine) {
           for (var i = 0; i < dimensionsDefine.length; i++) {
             var dim = dimensionsDefine[i];
-            if (dim.type == null) {
-              if (guessOrdinal(this, i) === BE_ORDINAL.Must) {
-                dim.type = 'ordinal';
-              }
+            if (dim.type == null && guessOrdinal(this, i) === BE_ORDINAL.Must) {
+              dim.type = 'ordinal';
             }
           }
         }
@@ -20376,6 +20507,10 @@
         if (!dimensionsDefine && startIndex === 1) {
           dimensionsDefine = [];
           arrayRowsTravelFirst(function (val, index) {
+            // PENDING: This historically established behavior, converting null/undefined to '', is
+            // inconsistent with `normalizeDimensionsOption`, where null/undefined are retained.
+            // And '' name may cause duplicate dimension name.
+            // @see DIMENSION_NAME_NORMALIZATION .
             dimensionsDefine[index] = val != null ? val + '' : '';
           }, seriesLayoutBy, dataArrayRows, Infinity);
         }
@@ -20406,12 +20541,21 @@
       };
     }
     function objectRowsCollectDimensions(data) {
-      var firstIndex = 0;
-      var obj;
-      while (firstIndex < data.length && !(obj = data[firstIndex++])) {} // jshint ignore: line
-      if (obj) {
-        return keys(obj);
+      var dimensionNameMap = createHashMap();
+      var dimensionsDefine = [];
+      for (var i = 0; i < data.length; i++) {
+        var obj = data[i];
+        if (!obj) {
+          continue;
+        }
+        for (var name_1 in obj) {
+          if (hasOwn(obj, name_1) && !dimensionNameMap.get(name_1)) {
+            dimensionNameMap.set(name_1, true);
+            dimensionsDefine.push(name_1);
+          }
+        }
       }
+      return dimensionsDefine.length ? dimensionsDefine : void 0;
     }
     // Consider dimensions defined like ['A', 'price', 'B', 'price', 'C', 'price'],
     // which is reasonable. But dimension name is duplicated.
@@ -20422,7 +20566,7 @@
         return;
       }
       var nameMap = createHashMap();
-      return map(dimensionsDefine, function (rawItem, index) {
+      return map(dimensionsDefine, function (rawItem) {
         rawItem = isObject(rawItem) ? rawItem : {
           name: rawItem
         };
@@ -21387,7 +21531,7 @@
       // Should not lead the transformers to think that is reliable and return it.
       // See [DIMENSION_INHERIT_RULE] in `sourceManager.ts`.
       var dimensions = [];
-      var dimsByName = {};
+      var dimsByName = createHashMap();
       var dimsDef = internalSource.dimensionsDefine;
       if (dimsDef) {
         each(dimsDef, function (dimDef, idx) {
@@ -21405,13 +21549,13 @@
             // For simplicity, data transform forbids name duplication, do not generate
             // new name like module `completeDimensions.ts` did, but just tell users.
             var errMsg_1 = '';
-            if (hasOwn(dimsByName, name)) {
+            if (dimsByName.get(name)) {
               if ("development" !== 'production') {
                 errMsg_1 = 'dimension name "' + name + '" duplicated.';
               }
               throwError(errMsg_1);
             }
-            dimsByName[name] = dimDefExt;
+            dimsByName.set(name, dimDefExt);
           }
         });
       }
@@ -21500,10 +21644,10 @@
       // Keep the same logic as `List::getDimension` did.
       if (isNumber(dim)
       // If being a number-like string but not being defined a dimension name.
-      || !isNaN(dim) && !hasOwn(dimsByName, dim)) {
+      || !isNaN(dim) && !dimsByName.get(dim)) {
         return dimensions[dim];
-      } else if (hasOwn(dimsByName, dim)) {
-        return dimsByName[dim];
+      } else {
+        return dimsByName.get(dim);
       }
     }
     function cloneAllDimensionInfo(dimensions) {
@@ -22123,6 +22267,8 @@
        * (Manually inline code, support 5 million data filtering in data zoom.)
        */
       DataStore.prototype.selectRange = function (range) {
+
+        // Ues -use strict- for a quick optimization.
         var newStore = this.clone();
         var len = newStore._count;
         if (!len) {
@@ -22941,9 +23087,9 @@
         var storeList = this._storeList;
         var cachedStoreMap = storeList[sourceIndex];
         if (!cachedStoreMap) {
-          cachedStoreMap = storeList[sourceIndex] = {};
+          cachedStoreMap = storeList[sourceIndex] = createHashMap();
         }
-        var cachedStore = cachedStoreMap[sourceReadKey];
+        var cachedStore = cachedStoreMap.get(sourceReadKey);
         if (!cachedStore) {
           var upSourceMgr = this._getUpstreamSourceManagers()[0];
           if (isSeries(this._sourceHost) && upSourceMgr) {
@@ -22953,7 +23099,7 @@
             // Always create store from source of series.
             cachedStore.initData(new DefaultDataProvider(seriesSource, storeDims.length), storeDims);
           }
-          cachedStoreMap[sourceReadKey] = cachedStore;
+          cachedStoreMap.set(sourceReadKey, cachedStore);
         }
         return cachedStore;
       };
@@ -25235,7 +25381,7 @@
         }
         ecModel.eachComponent({
           mainType: 'series',
-          subType: 'pie'
+          subType: type
         }, function (seriesModel) {
           var seriesIndex = seriesModel.seriesIndex;
           var selectedMap = seriesModel.option.selectedMap;
@@ -25405,7 +25551,6 @@
     }
 
     var wmUniqueIndex = Math.round(Math.random() * 9);
-    var supportDefineProperty = typeof Object.defineProperty === 'function';
     var WeakMap = (function () {
         function WeakMap() {
             this._id = '__ec_inner_' + wmUniqueIndex++;
@@ -25415,7 +25560,7 @@
         };
         WeakMap.prototype.set = function (key, value) {
             var target = this._guard(key);
-            if (supportDefineProperty) {
+            if (env.defPropSupported) {
                 Object.defineProperty(target, this._id, {
                     value: value,
                     enumerable: false,
@@ -25799,17 +25944,28 @@
         return parseInt(val, 10);
     }
     function getSize(root, whIdx, opts) {
-        var wh = ['width', 'height'][whIdx];
+        var wh = WH[whIdx];
         var cwh = ['clientWidth', 'clientHeight'][whIdx];
         var plt = ['paddingLeft', 'paddingTop'][whIdx];
         var prb = ['paddingRight', 'paddingBottom'][whIdx];
-        if (opts[wh] != null && opts[wh] !== 'auto') {
+        if (isGetSizeWHNumeric(opts, whIdx)) {
             return parseFloat(opts[wh]);
         }
         var stl = document.defaultView.getComputedStyle(root);
         return ((root[cwh] || parseInt10(stl[wh]) || parseInt10(root.style[wh]))
             - (parseInt10(stl[plt]) || 0)
             - (parseInt10(stl[prb]) || 0)) || 0;
+    }
+    function getSizeForSingleCanvas(root, whIdx, opts) {
+        if (isGetSizeWHNumeric(opts, whIdx)) {
+            return parseFloat(opts[WH[whIdx]]);
+        }
+        if (root) {
+            return root[WH[whIdx]];
+        }
+    }
+    function isGetSizeWHNumeric(opts, whIdx) {
+        return opts[WH[whIdx]] != null && opts[WH[whIdx]] !== 'auto';
     }
 
     function normalizeLineDash(lineType, lineWidth) {
@@ -25964,7 +26120,7 @@
             }
         }
         var scale = el.getGlobalScale();
-        path.setScale(scale[0], scale[1], el.segmentIgnoreThreshold);
+        path.setScale(scale[0], scale[1], el.segmentIgnoreThreshold, scope.dpr);
         var lineDash;
         var lineDashOffset;
         if (ctx.setLineDash && style.lineDash) {
@@ -25972,7 +26128,6 @@
         }
         var needsRebuild = true;
         if (firstDraw || (dirtyFlag & SHAPE_CHANGED_BIT)) {
-            path.setDPR(ctx.dpr);
             if (strokePart) {
                 path.setContext(null);
             }
@@ -26124,7 +26279,7 @@
                     flushPathDrawn(ctx, scope);
                     styleChanged = true;
                 }
-                ctx[propName] = ctx.dpr * (style[propName] || 0);
+                ctx[propName] = scope.dpr * (style[propName] || 0);
             }
         }
         if (forceSetAll || style.shadowColor !== prevStyle.shadowColor) {
@@ -26193,9 +26348,9 @@
     function bindImageStyle(ctx, el, prevEl, forceSetAll, scope) {
         return bindCommonProps(ctx, el.style, prevEl && prevEl.style, forceSetAll, scope);
     }
-    function setContextTransform(ctx, el) {
+    function setContextTransform(ctx, el, scope) {
         var m = el.transform;
-        var dpr = ctx.dpr || 1;
+        var dpr = scope.dpr;
         if (m) {
             ctx.setTransform(dpr * m[0], dpr * m[1], dpr * m[2], dpr * m[3], dpr * m[4], dpr * m[5]);
         }
@@ -26208,7 +26363,7 @@
         for (var i = 0; i < clipPaths.length; i++) {
             var clipPath = clipPaths[i];
             allClipped = allClipped || clipPath.isZeroArea();
-            setContextTransform(ctx, clipPath);
+            setContextTransform(ctx, clipPath, scope);
             ctx.beginPath();
             clipPath.buildPath(ctx, clipPath.shape);
             ctx.clip();
@@ -26254,8 +26409,11 @@
             ctx.stroke();
         }
     }
-    function brushSingle(ctx, el) {
-        var scope = { inHover: false, viewWidth: 0, viewHeight: 0, beforeBrushParam: {} };
+    function brushSingle(ctx, el, dpr) {
+        if (dpr == null) {
+            dpr = getDevicePixelRatio();
+        }
+        var scope = { inHover: false, viewWidth: 0, viewHeight: 0, beforeBrushParam: { dpr: dpr }, dpr: dpr };
         brush(ctx, el, scope);
         brushLoopFinalize(ctx, scope);
     }
@@ -26304,7 +26462,7 @@
             && canPathBatch(style);
         if (forceSetTransform || isTransformChanged(m, prevEl.transform)) {
             flushPathDrawn(ctx, scope);
-            setContextTransform(ctx, el);
+            setContextTransform(ctx, el, scope);
         }
         else if (!canBatchPath) {
             flushPathDrawn(ctx, scope);
@@ -26366,14 +26524,16 @@
         var displayables = el.getDisplayables();
         var temporalDisplayables = el.getTemporalDisplayables();
         ctx.save();
+        var dpr = scope.dpr;
         var innerScope = {
             prevElClipPaths: null,
             prevEl: null,
             allClipped: false,
             viewWidth: scope.viewWidth,
             viewHeight: scope.viewHeight,
+            dpr: dpr,
             inHover: scope.inHover,
-            beforeBrushParam: {}
+            beforeBrushParam: { dpr: dpr }
         };
         var i;
         var len;
@@ -26613,7 +26773,8 @@
               }
             } else {
               // Paint to canvas for all other renderers.
-              brushSingle(ctx, symbol);
+              // Symbol coordinates and dimensions are already multiplied by dpr above, so pass dpr 1.
+              brushSingle(ctx, symbol, 1);
             }
           }
         }
@@ -27260,8 +27421,7 @@
         return this._zr.getHeight();
       };
       ECharts.prototype.getDevicePixelRatio = function () {
-        return this._zr.painter.dpr
-        /* eslint-disable-next-line */ || env.hasGlobalWindow && window.devicePixelRatio || 1;
+        return this._zr.painter.dpr || getDevicePixelRatio();
       };
       /**
        * Get canvas which has all thing rendered
@@ -27331,7 +27491,7 @@
             }
           });
         });
-        var url = this._zr.painter.getType() === 'svg' ? this.getSvgDataURL() : this.renderToCanvas(opts).toDataURL('image/' + (opts && opts.type || 'png'));
+        var url = this._zr.painter.getType() === 'svg' ? this.getSvgDataURL() : this.renderToCanvas(opts).toDataURL('image/' + (opts.type || 'png'));
         each(excludesComponentViews, function (view) {
           view.group.ignore = false;
         });
@@ -27342,6 +27502,9 @@
           disposedWarning(this.id);
           return;
         }
+        // `opts` is optional. Normalize it so the reads below and `getDataURL`
+        // can access its properties directly.
+        opts = opts || {};
         var isSvg = opts.type === 'svg';
         var groupId = this.group;
         var mathMin = Math.min;
@@ -27353,7 +27516,7 @@
           var right_1 = -MAX_NUMBER;
           var bottom_1 = -MAX_NUMBER;
           var canvasList_1 = [];
-          var dpr_1 = opts && opts.pixelRatio || this.getDevicePixelRatio();
+          var dpr_1 = opts.pixelRatio || this.getDevicePixelRatio();
           each(instances$1, function (chart, id) {
             if (chart.group === groupId) {
               var canvas = isSvg ? chart.getZr().painter.getSvgDom().innerHTML : chart.renderToCanvas(clone(opts));
@@ -27422,7 +27585,7 @@
               zr_1.add(img);
             });
             zr_1.refreshImmediately();
-            return targetCanvas.toDataURL('image/' + (opts && opts.type || 'png'));
+            return targetCanvas.toDataURL('image/' + (opts.type || 'png'));
           }
         } else {
           return this.getDataURL(opts);
@@ -29575,7 +29738,7 @@
       return summary;
     }
     function getOrCreateEncodeArr(encode, dim) {
-      if (!encode.hasOwnProperty(dim)) {
+      if (!hasOwn(encode, dim)) {
         encode[dim] = [];
       }
       return encode[dim];
@@ -29660,13 +29823,12 @@
     /**
      * Represents the dimension requirement of a series.
      *
-     * NOTICE:
-     * When there are too many dimensions in dataset and many series, only the used dimensions
-     * (i.e., used by coord sys and declared in `series.encode`) are add to `dimensionDefineList`.
-     * But users may query data by other unused dimension names.
-     * In this case, users can only query data if and only if they have defined dimension names
-     * via ec option, so we provide `getDimensionIndexFromSource`, which only query them from
-     * `source` dimensions.
+     * @tutorial [DIMENSION_OMITTED]
+     *  For performence consideration, `SeriesData` does not necessarily prepare `SeriesDimensionDefine` for all
+     *  dimensions. When there are too many dimensions in dataset, or after dataStack adding computed dimensions,
+     *  `SeriesDataSchema['dimensions']` (and consequently `SeriesData['_dDefs']`) only constains the dimensions
+     *  that are acutually used (i.e., those used by coord sys and declared in `series.encode`). Other dimensions
+     *  can be queried via `getSourceDimensionIndex`. `_dimOmitted` is `true` if and only if in this case.
      */
     var SeriesDataSchema = /** @class */function () {
       function SeriesDataSchema(opt) {
@@ -29712,7 +29874,6 @@
       SeriesDataSchema.prototype.makeStoreSchema = function () {
         var dimCount = this._fullDimCount;
         var willRetrieveDataByName = shouldRetrieveDataByName(this.source);
-        var makeHashStrict = !shouldOmitUnusedDimensions(dimCount);
         // If source don't have dimensions or series don't omit unsed dimensions.
         // Generate from seriesDimList directly
         var dimHash = '';
@@ -29750,11 +29911,8 @@
           // For data stack, we have make sure each series has its own dim on this store.
           // So we do not add property to hash to make sure they can share this store.
           && (!seriesDimDef || !seriesDimDef.isCalculationCoord)) {
-            dimHash += makeHashStrict
             // Use escape character '`' in case that property name contains '$'.
-            ? property.replace(/\`/g, '`1').replace(/\$/g, '`2')
-            // For better performance, when there are large dimensions, tolerant this defects that hardly meet.
-            : property;
+            dimHash += property.replace(/\`/g, '`1').replace(/\$/g, '`2');
           }
           dimHash += '$';
           dimHash += dimTypeShort[type] || 'f';
@@ -29835,8 +29993,7 @@
     var ID_PREFIX = 'e\0\0';
     var INDEX_NOT_FOUND = -1;
     // type SeriesDimensionIndex = DimensionIndex;
-    var TRANSFERABLE_PROPERTIES = ['hasItemOption', '_nameList', '_idList', '_invertedIndicesMap', '_dimSummary', 'userOutput', '_rawData', '_dimValueGetter', '_nameDimIdx', '_idDimIdx', '_nameRepeatCount'];
-    var CLONE_PROPERTIES = ['_approximateExtent'];
+    var TRANSFERABLE_PROPERTIES = ['hasItemOption', '_nameList', '_idList', '_invIdxMap', '_dimSummary', 'userOutput', '_rawData', '_dimValueGetter', '_nameDimIdx', '_idDimIdx', '_nameRepeatCount'];
     // -----------------------------
     // Internal method declarations:
     // -----------------------------
@@ -29848,15 +30005,20 @@
     var cloneListForMapAndSample;
     var makeIdFromName;
     var SeriesData = /** @class */function () {
+      function SeriesData(
       /**
-       * @param dimensionsInput.dimensions
-       *        For example, ['someDimName', {name: 'someDimName', type: 'someDimType'}, ...].
-       *        Dimensions should be concrete names like x, y, z, lng, lat, angle, radius
+       * NOTICE: `SeriesDimensionDefineLoose[]` input must has dimension name specified:
+       *  be string and not null/undefined, otherwise the behavior is undefined.
        */
-      function SeriesData(dimensionsInput, hostModel) {
+      dimensionsInput, hostModel) {
         this.type = 'list';
+        /**
+         * @see DIMENSION_OMITTED
+         */
         this._dimOmitted = false;
+        // Ensure that it contains only null | undefined | string.
         this._nameList = [];
+        // Ensure that it contains only null | undefined | string.
         this._idList = [];
         // Models of data option is stored sparse for optimizing memory cost
         // Never used yet (not used yet).
@@ -29871,8 +30033,9 @@
         this._itemLayouts = [];
         // Graphic elements
         this._graphicEls = [];
-        // key: dim, value: extent
-        this._approximateExtent = {};
+        // Approximate extent.
+        // key: dim, value: extent [number, number]
+        this._apExtt = createHashMap();
         this._calculationInfo = {};
         // Having detected that there is data item is non primitive type
         // (in type `OptionDataItemObject`).
@@ -29896,11 +30059,9 @@
           dimensions = dimensionsInput;
         }
         dimensions = dimensions || ['x', 'y'];
-        var dimensionInfos = {};
+        var dimensionInfos = createHashMap();
         var dimensionNames = [];
-        var invertedIndicesMap = {};
-        var needsHasOwn = false;
-        var emptyObj = {};
+        var invertedIndicesMap = createHashMap();
         for (var i = 0; i < dimensions.length; i++) {
           // Use the original dimensions[i], where other flag props may exists.
           var dimInfoInput = dimensions[i];
@@ -29915,12 +30076,9 @@
           }
           var otherDims = dimensionInfo.otherDims = dimensionInfo.otherDims || {};
           dimensionNames.push(dimensionName);
-          dimensionInfos[dimensionName] = dimensionInfo;
-          if (emptyObj[dimensionName] != null) {
-            needsHasOwn = true;
-          }
+          dimensionInfos.set(dimensionName, dimensionInfo);
           if (dimensionInfo.createInvertedIndices) {
-            invertedIndicesMap[dimensionName] = [];
+            invertedIndicesMap.set(dimensionName, []);
           }
           if ("development" !== 'production') {
             assert(assignStoreDimIdx || dimensionInfo.storeDimIndex >= 0);
@@ -29936,19 +30094,17 @@
           }
         }
         this.dimensions = dimensionNames;
-        this._dimInfos = dimensionInfos;
-        this._initGetDimensionInfo(needsHasOwn);
+        this._dDefs = dimensionInfos;
         this.hostModel = hostModel;
-        this._invertedIndicesMap = invertedIndicesMap;
+        this._invIdxMap = invertedIndicesMap;
         if (this._dimOmitted) {
           var dimIdxToName_1 = this._dimIdxToName = createHashMap();
           each(dimensionNames, function (dimName) {
-            dimIdxToName_1.set(dimensionInfos[dimName].storeDimIndex, dimName);
+            dimIdxToName_1.set(dimensionInfos.get(dimName).storeDimIndex, dimName);
           });
         }
       }
       /**
-       *
        * Get concrete dimension name by dimension name or dimension index.
        * If input a dimension name, do not validate whether the dimension name exits.
        *
@@ -29996,7 +30152,7 @@
         if (dim == null) {
           return -1;
         }
-        var dimInfo = this._getDimInfo(dim);
+        var dimInfo = this._dDefs.get(dim);
         return dimInfo ? dimInfo.storeDimIndex : this._dimOmitted ? this._schema.getSourceDimensionIndex(dim) : -1;
       };
       /**
@@ -30021,7 +30177,7 @@
       SeriesData.prototype._recognizeDimIndex = function (dim) {
         if (isNumber(dim)
         // If being a number-like string but not being defined as a dimension name.
-        || dim != null && !isNaN(dim) && !this._getDimInfo(dim) && (!this._dimOmitted || this._schema.getSourceDimensionIndex(dim) < 0)) {
+        || dim != null && !isNaN(dim) && !this._dDefs.get(dim) && (!this._dimOmitted || this._schema.getSourceDimensionIndex(dim) < 0)) {
           return +dim;
         }
       };
@@ -30042,15 +30198,10 @@
        */
       SeriesData.prototype.getDimensionInfo = function (dim) {
         // Do not clone, because there may be categories in dimInfo.
-        return this._getDimInfo(this.getDimension(dim));
+        return this._dDefs.get(this.getDimension(dim));
       };
-      SeriesData.prototype._initGetDimensionInfo = function (needsHasOwn) {
-        var dimensionInfos = this._dimInfos;
-        this._getDimInfo = needsHasOwn ? function (dimName) {
-          return dimensionInfos.hasOwnProperty(dimName) ? dimensionInfos[dimName] : undefined;
-        } : function (dimName) {
-          return dimensionInfos[dimName];
-        };
+      SeriesData.prototype._getDimInfo = function (dimName) {
+        return this._dDefs.get(dimName);
       };
       /**
        * concrete dimension name list on coord.
@@ -30077,13 +30228,13 @@
       /**
        * Initialize from data
        * @param data source or data or data store.
-       * @param nameList The name of a datum is used on data diff and
+       * @param rawNameList The name of a datum is used on data diff and
        *        default label/tooltip.
        *        A name can be specified in encode.itemName,
        *        or dataItem.name (only for series option data),
        *        or provided in nameList from outside.
        */
-      SeriesData.prototype.initData = function (data, nameList, dimValueGetter) {
+      SeriesData.prototype.initData = function (data, rawNameList, dimValueGetter) {
         var _this = this;
         var store;
         if (data instanceof DataStore) {
@@ -30095,15 +30246,19 @@
           store = new DataStore();
           var dimensionInfos = map$1(dimensions, function (dimName) {
             return {
-              type: _this._dimInfos[dimName].type,
+              type: _this._dDefs.get(dimName).type,
               property: dimName
             };
           });
           store.initData(provider, dimensionInfos, dimValueGetter);
         }
         this._store = store;
-        // Reset
-        this._nameList = (nameList || []).slice();
+        var nameList = this._nameList = [];
+        if (rawNameList) {
+          for (var idx = 0; idx < rawNameList.length; idx++) {
+            nameList[idx] = convertOptionIdNameLoose(rawNameList[idx]);
+          }
+        }
         this._idList = [];
         this._nameRepeatCount = {};
         this._doInit(0, store.count());
@@ -30143,7 +30298,7 @@
         if (names) {
           for (var idx = start; idx < end; idx++) {
             var sourceIdx = idx - start;
-            this._nameList[idx] = names[sourceIdx];
+            this._nameList[idx] = convertOptionIdNameLoose(names[sourceIdx]);
             if (shouldMakeIdFromName) {
               makeIdFromName(this, idx);
             }
@@ -30154,7 +30309,7 @@
         var store = this._store;
         var dimensions = this.dimensions;
         for (var i = 0; i < dimensions.length; i++) {
-          var dimInfo = this._dimInfos[dimensions[i]];
+          var dimInfo = this._dDefs.get(dimensions[i]);
           if (dimInfo.ordinalMeta) {
             store.collectOrdinalMeta(dimInfo.storeDimIndex, dimInfo.ordinalMeta);
           }
@@ -30217,10 +30372,11 @@
        * be erased because of the filtering.
        */
       SeriesData.prototype.getApproximateExtent = function (dim, filter) {
-        return this._approximateExtent[dim] || this._store.getDataExtent(this._getStoreDimIndex(dim), filter);
+        dim = this.getDimension(dim);
+        return this._apExtt.get(dim) || this._store.getDataExtent(this._getStoreDimIndex(dim), filter);
       };
       /**
-       * NOTICE: `_approximateExtent` does not support filter. Callers must ensure the input extent
+       * NOTICE: `_apExtt` does not support filter. Callers must ensure the input extent
        * to be handled by `scale.sanitizeExtent`.
        *
        * Calculate extent on a filtered data might be time consuming.
@@ -30228,7 +30384,7 @@
        */
       SeriesData.prototype.setApproximateExtent = function (extent, dim) {
         dim = this.getDimension(dim);
-        this._approximateExtent[dim] = extent.slice();
+        this._apExtt.set(dim, extent.slice());
       };
       SeriesData.prototype.getCalculationInfo = function (key) {
         return this._calculationInfo[key];
@@ -30262,6 +30418,7 @@
         return ordinal;
       };
       /**
+       * @tutorial [SERIES_DATA_GET_ID]
        * @return Never null/undefined. `number` will be converted to string. Because:
        * In all cases having encountered at present, id is used in making diff comparison, which
        * are usually based on hash map. We can keep the rule that the internal id are always string
@@ -30276,21 +30433,45 @@
       /**
        * Get value. Return NaN if idx is out of range.
        *
-       * @notice Should better to use `data.getStore().get(dimIndex, dataIdx)` instead.
+       * If a dimension may not be used by coord sys and not be declared in `series.encode`, do not
+       * use this method. @see DIMENSION_OMITTED
+       *
+       * @deprecated Use the code below instead for better performance:
+       *  ```js
+       *  const dimIndex = data.getDimensionIndex(seriesDimensionName);
+       *  // or:
+       *  // const dimIndex = mapDimensionIndex(coordDimensionName);
+       *  const dataStore = data.getStore();
+       *  for (...) {
+       *      const val = dataStore.get(dimIndex, dataIdx);
+       *  }
+       *  ```
        */
       SeriesData.prototype.get = function (dim, idx) {
         var store = this._store;
-        var dimInfo = this._dimInfos[dim];
+        var dimInfo = this._dDefs.get(dim);
         if (dimInfo) {
           return store.get(dimInfo.storeDimIndex, idx);
         }
       };
       /**
-       * @notice Should better to use `data.getStore().getByRawIndex(dimIndex, dataIdx)` instead.
+       * If a dimension may not be used by coord sys and not be declared in `series.encode`, do not
+       * use this method. @see DIMENSION_OMITTED
+       *
+       * @deprecated Use the code below instead for better performance:
+       *  ```js
+       *  const dimIndex = data.getDimensionIndex(seriesDimensionName);
+       *  // or:
+       *  // const dimIndex = mapDimensionIndex(coordDimensionName);
+       *  const dataStore = data.getStore();
+       *  for (...) {
+       *      const val = dataStore.getByRawIndex(dimIndex, rawIdx);
+       *  }
+       *  ```
        */
       SeriesData.prototype.getByRawIndex = function (dim, rawIdx) {
         var store = this._store;
-        var dimInfo = this._dimInfos[dim];
+        var dimInfo = this._dDefs.get(dim);
         if (dimInfo) {
           return store.getByRawIndex(dimInfo.storeDimIndex, rawIdx);
         }
@@ -30355,7 +30536,7 @@
        * @return rawIndex
        */
       SeriesData.prototype.rawIndexOf = function (dim, value) {
-        var invertedIndices = dim && this._invertedIndicesMap[dim];
+        var invertedIndices = dim && this._invIdxMap.get(dim);
         if ("development" !== 'production') {
           if (!invertedIndices) {
             throw new Error('Do not supported yet');
@@ -30393,18 +30574,13 @@
         return this;
       };
       /**
-       * Select data in range. (For optimization of filter)
-       * (Manually inline code, support 5 million data filtering in data zoom.)
+       * @see DataStore['selectRange']
        */
       SeriesData.prototype.selectRange = function (range) {
-
-        var _this = this;
         var innerRange = {};
-        var dims = keys(range);
-        each(dims, function (dim) {
-          var dimIdx = _this._getStoreDimIndex(dim);
-          innerRange[dimIdx] = range[dim];
-        });
+        range.each(function (rangeItem, dimName) {
+          innerRange[this._getStoreDimIndex(dimName)] = rangeItem;
+        }, this);
         this._store = this._store.selectRange(innerRange);
         return this;
       };
@@ -30655,14 +30831,14 @@
       // ----------------------------------------------------------
       SeriesData.internalField = function () {
         prepareInvertedIndex = function (data) {
-          var invertedIndicesMap = data._invertedIndicesMap;
-          each(invertedIndicesMap, function (invertedIndices, dim) {
-            var dimInfo = data._dimInfos[dim];
+          var invertedIndicesMap = data._invIdxMap;
+          invertedIndicesMap.each(function (invertedIndices, dim) {
+            var dimInfo = data._dDefs.get(dim);
             // Currently, only dimensions that has ordinalMeta can create inverted indices.
             var ordinalMeta = dimInfo.ordinalMeta;
             var store = data._store;
             if (ordinalMeta) {
-              invertedIndices = invertedIndicesMap[dim] = new CtorInt32Array$1(ordinalMeta.categories.length);
+              invertedIndices = invertedIndicesMap.set(dim, new CtorInt32Array$1(ordinalMeta.categories.length));
               // The default value of TypedArray is 0. To avoid miss
               // mapping to 0, we should set it as INDEX_NOT_FOUND.
               for (var i = 0; i < invertedIndices.length; i++) {
@@ -30679,7 +30855,7 @@
           return convertOptionIdName(data._getCategory(dimIdx, idx), null);
         };
         /**
-         * @see the comment of `List['getId']`.
+         * @see SERIES_DATA_GET_ID
          */
         getId = function (data, rawIndex) {
           var id = data._idList[rawIndex];
@@ -30708,14 +30884,13 @@
         };
         transferProperties = function (target, source) {
           each(TRANSFERABLE_PROPERTIES.concat(source.__wrappedMethods || []), function (propName) {
-            if (source.hasOwnProperty(propName)) {
+            if (hasOwn(source, propName)) {
               target[propName] = source[propName];
             }
           });
           target.__wrappedMethods = source.__wrappedMethods;
-          each(CLONE_PROPERTIES, function (propName) {
-            target[propName] = clone(source[propName]);
-          });
+          // Clone props.
+          target._apExtt = createHashMap(source._apExtt);
           target._calculationInfo = extend({}, source._calculationInfo);
         };
         makeIdFromName = function (data, idx) {
@@ -30744,6 +30919,9 @@
       }();
       return SeriesData;
     }();
+    function mapDimensionIndex(data, coordDim, idx) {
+      return data.getDimensionIndex(data.mapDimension(coordDim, idx));
+    }
 
     /**
      * For outside usage compat (like echarts-gl are using it).
@@ -33043,8 +33221,7 @@
           // For category axis, get raw value; for numeric axis,
           // get formatted label like '1,333,444'.
           var label = axis.scale.getLabel(tick);
-          var text = labelFormatter.replace('{value}', label != null ? label : '');
-          return text;
+          return stringReplace(labelFormatter, '{value}', label != null ? label : '');
         };
       } else if (isFunction(labelFormatter)) {
         if (axis.type === 'category') {
@@ -33100,7 +33277,7 @@
     }
     function getDataDimensionsOnAxis(data, axisDim) {
       // Remove duplicated dat dimensions caused by `getStackedDimension`.
-      var dataDimMap = {};
+      var dataDimMap = createHashMap();
       // Currently `mapDimensionsAll` will contain stack result dimension ('__\0ecstackresult').
       // PENDING: is it reasonable? Do we need to remove the original dim from "coord dim" since
       // there has been stacked result dim?
@@ -33111,9 +33288,9 @@
         // because there is no graphic corresponding to [0.1, 0.5].
         // See the case in `test/area-stack.html` `main1`, where area line
         // stack needs `yAxis` not start from 0.
-        dataDimMap[getStackedDimension(data, dataDim)] = true;
+        dataDimMap.set(getStackedDimension(data, dataDim), true);
       });
-      return keys(dataDimMap);
+      return dataDimMap.keys();
     }
     function isNameLocationCenter(nameLocation) {
       return nameLocation === 'middle' || nameLocation === 'center';
@@ -33540,28 +33717,38 @@
           noZoomEffMM[0] = dataMM[0];
           fixMM[0] = true;
         } else {
-          noZoomEffMM[0] = parseAxisModelMinMax(scale, isFunction(modelMinRaw)
+          var parsedMin = parseAxisModelMinMax(scale, isFunction(modelMinRaw)
           // This callback always provides users the full data extent (before data is filtered).
           ? modelMinRaw({
             min: dataMM[0],
             max: dataMM[1]
           }) : modelMinRaw);
-          // If `xxxAxis.min: null/undefined`, min should not be fixed.
-          fixMM[0] = noZoomEffMM[0] != null;
+          if (isValidNumberForExtent(parsedMin)) {
+            // Follow the treatment of seriesData and axis.dataMin - illegal values are ignored.
+            // MEMO: The previous behavior (before v6.1.0) is partially reasonable: `axis.min: NaN`
+            // coincidentally results in correct series rendering but abnormal axisLabel rendering,
+            // and cause `fixMM[0] = true`. The current behavior is both reasonable and the closest
+            // to previous behavior.
+            fixMM[0] = true;
+            noZoomEffMM[0] = parsedMin;
+          }
         }
         var modelMaxRaw = model.get('max', true);
         if (modelMaxRaw === 'dataMax') {
           noZoomEffMM[1] = dataMM[1];
           fixMM[1] = true;
         } else {
-          noZoomEffMM[1] = parseAxisModelMinMax(scale, isFunction(modelMaxRaw)
+          var parsedMax = parseAxisModelMinMax(scale, isFunction(modelMaxRaw)
           // This callback always provides users the full data extent (before data is filtered).
           ? modelMaxRaw({
             min: dataMM[0],
             max: dataMM[1]
           }) : modelMaxRaw);
-          // If `xxxAxis.max: null/undefined`, max should not be fixed.
-          fixMM[1] = noZoomEffMM[1] != null;
+          if (isValidNumberForExtent(parsedMax)) {
+            // Follow the treatment of seriesData and axis.dataMin - illegal values are ignored.
+            fixMM[1] = true;
+            noZoomEffMM[1] = parsedMax;
+          }
         }
         var boundaryGap = parseBoundaryGapOption(scale, model);
         var span = !isOrdinal
@@ -34023,7 +34210,7 @@
       var config = isTargetLogScale ? logScaleCalcNiceTicks(intervalStub, opt) : intervalScaleCalcNiceTicks(intervalStub, opt);
       var autoIntervalPrecision = config.intervalPrecision;
       var autoInterval = config.interval;
-      // When auto calculated interval is not preferable, users are allowed to explicity specify
+      // When auto calculated interval is not preferable, users are allowed to explicitly specify
       // `interval`, `min`, `max` to customize the axis. A typical case is, in angle axis with angle
       // 0 - 360, where the internally calculated interval is not 60-based.
       // NOTICE:
@@ -35345,8 +35532,10 @@
       if (!bandWidth) {
         return false;
       }
+      var axisExtent = axis.getExtent();
+      var coordStep = axisExtent[1] >= axisExtent[0] ? bandWidth : -bandWidth;
       each(preTicksCoords, function (ticksItem) {
-        ticksItem.coord -= bandWidth / 2;
+        ticksItem.coord -= coordStep / 2;
       });
       var dataExtent = axis.scale.getExtent();
       var oldLast = preTicksCoords[ticksLen - 1];
@@ -35354,7 +35543,7 @@
         preTicksCoords.pop();
       }
       preTicksCoords.push({
-        coord: oldLast.coord + bandWidth,
+        coord: oldLast.coord + coordStep,
         tick: {
           value: dataExtent[1] + 1
         }
@@ -36045,9 +36234,12 @@
             newDomStyle.height = height + 'px';
             newDom.setAttribute('data-zr-dom-id', id);
         }
-        newDom.width = width * dpr;
-        newDom.height = height * dpr;
+        updateDomByDPR(newDom, width, height, dpr);
         return newDom;
+    }
+    function updateDomByDPR(dom, width, height, dpr) {
+        dom.width = width * dpr;
+        dom.height = height * dpr;
     }
     function isIncrementalLayer(layer) {
         return !layer.__cursors.get(INCREMENTAL_ID_FALSE);
@@ -36075,7 +36267,7 @@
             _this.__firstTimePaint = true;
             _this.__prevIdx = { startIdx: 0, endIdx: 0 };
             var dom;
-            dpr = dpr || devicePixelRatio;
+            dpr = dpr || getDevicePixelRatio();
             if (typeof id === 'string') {
                 dom = createDom(id, painter, dpr);
             }
@@ -36102,7 +36294,6 @@
         };
         Layer.prototype.initContext = function () {
             this.ctx = this.dom.getContext('2d');
-            this.ctx.dpr = this.dpr;
         };
         Layer.prototype.setUnpainted = function () {
             this.__firstTimePaint = true;
@@ -36231,8 +36422,11 @@
         Layer.prototype.debugGetPaintRects = function () {
             return (this._paintRects || []).slice();
         };
-        Layer.prototype.resize = function (width, height) {
-            var dpr = this.dpr;
+        Layer.prototype.resize = function (width, height, dpr) {
+            if (dpr != null) {
+                this.dpr = dpr;
+            }
+            dpr = this.dpr;
             var dom = this.dom;
             var domStyle = dom.style;
             var domBack = this.domBack;
@@ -36240,11 +36434,9 @@
                 domStyle.width = width + 'px';
                 domStyle.height = height + 'px';
             }
-            dom.width = width * dpr;
-            dom.height = height * dpr;
+            updateDomByDPR(dom, width, height, dpr);
             if (domBack) {
-                domBack.width = width * dpr;
-                domBack.height = height * dpr;
+                updateDomByDPR(domBack, width, height, dpr);
                 if (dpr !== 1) {
                     this.ctxBack.scale(dpr, dpr);
                 }
@@ -36404,6 +36596,9 @@
     var EACH_LAYER_NOT_BUILTIN = 2;
     var EACH_LAYER_NOT_HOVER = 4;
     var EACH_LAYER_BUILTIN_NOT_HOVER = EACH_LAYER_BUILTIN | EACH_LAYER_NOT_HOVER;
+    function getDPR(opts) {
+        return opts.devicePixelRatio || getDevicePixelRatio();
+    }
     var CanvasPainter = (function () {
         function CanvasPainter(root, storage, opts, id) {
             this.type = 'canvas';
@@ -36418,7 +36613,7 @@
             var singleCanvas = !root.nodeName
                 || root.nodeName.toUpperCase() === 'CANVAS';
             this._opts = opts = extend({}, opts || {});
-            this.dpr = opts.devicePixelRatio || devicePixelRatio;
+            var dpr = this.dpr = getDPR(opts);
             this._singleCanvas = singleCanvas;
             this.root = root;
             var rootStyle = root.style;
@@ -36436,19 +36631,10 @@
             }
             else {
                 var rootCanvas = root;
-                var width = rootCanvas.width;
-                var height = rootCanvas.height;
-                if (opts.width != null) {
-                    width = opts.width;
-                }
-                if (opts.height != null) {
-                    height = opts.height;
-                }
-                this.dpr = opts.devicePixelRatio || 1;
-                rootCanvas.width = width * this.dpr;
-                rootCanvas.height = height * this.dpr;
-                this._width = width;
-                this._height = height;
+                var width = this._width = getSizeForSingleCanvas(rootCanvas, 0, opts);
+                var height = this._height = getSizeForSingleCanvas(rootCanvas, 1, opts);
+                rootCanvas.width = width * dpr;
+                rootCanvas.height = height * dpr;
                 var singleLayer = createBuiltinLayer(rootCanvas, this, CANVAS_ZLEVEL, ZLEVEL2_NORMAL_BELOW);
                 singleLayer.initContext();
                 this._insertLayer(singleLayer, CANVAS_ZLEVEL, ZLEVEL2_NORMAL_BELOW, true);
@@ -36522,11 +36708,13 @@
                 return;
             }
             hoverLayer.clear();
+            var dpr = this.dpr;
             var scope = {
                 inHover: true,
                 viewWidth: this._width,
                 viewHeight: this._height,
-                beforeBrushParam: {}
+                beforeBrushParam: { dpr: dpr },
+                dpr: dpr
             };
             var ctx;
             for (var i = 0, len = list.length; i < len; i++) {
@@ -36558,7 +36746,7 @@
             return this._ensureLayer(HOVER_LAYER_ZLEVEL);
         };
         CanvasPainter.prototype.paintOne = function (ctx, el) {
-            brushSingle(ctx, el);
+            brushSingle(ctx, el, this.dpr);
         };
         CanvasPainter.prototype._paintList = function (list, prevList, redrawId) {
             if (this._redrawId !== redrawId) {
@@ -36658,13 +36846,15 @@
             return layerCursor.drawIdx >= layerCursor.endIdx;
         };
         CanvasPainter.prototype._paintPerCursorInRect = function (layer, layerCursor, list, repaintRect, contentRetained) {
+            var dpr = this.dpr;
             var scope = {
                 inHover: false,
                 allClipped: false,
                 prevEl: null,
                 viewWidth: this._width,
                 viewHeight: this._height,
-                beforeBrushParam: { contentRetained: contentRetained }
+                dpr: dpr,
+                beforeBrushParam: { contentRetained: contentRetained, dpr: dpr }
             };
             var ctx = layer.ctx;
             var useTimer = isIncrementalLayer(layer);
@@ -36958,35 +37148,55 @@
                 }
             }
         };
-        CanvasPainter.prototype.resize = function (width, height) {
-            if (!this._domRoot.style) {
-                if (width == null || height == null) {
-                    return;
-                }
-                this._width = width;
-                this._height = height;
-                this._ensureLayer(CANVAS_ZLEVEL).resize(width, height);
+        CanvasPainter.prototype.resize = function (width, height, devicePixelRatio) {
+            var opts = this._opts;
+            var root = this.root;
+            var domRoot = this._domRoot;
+            var isSingleCanvas = this._singleCanvas;
+            if (devicePixelRatio != null) {
+                opts.devicePixelRatio = devicePixelRatio;
             }
-            else {
-                var domRoot = this._domRoot;
-                domRoot.style.display = 'none';
-                var opts = this._opts;
-                var root = this.root;
+            devicePixelRatio = getDPR(opts);
+            function setToOpts(width, height) {
                 width != null && (opts.width = width);
                 height != null && (opts.height = height);
-                width = getSize(root, 0, opts);
-                height = getSize(root, 1, opts);
-                domRoot.style.display = '';
-                if (this._width !== width || height !== this._height) {
-                    domRoot.style.width = width + 'px';
-                    domRoot.style.height = height + 'px';
-                    eachLayer(this._i, function (layer) {
-                        layer.resize(width, height);
-                    });
-                    this.refresh({ paintAll: true });
+            }
+            var wNum;
+            var hNum;
+            if (isSingleCanvas) {
+                if (isGetSizeWHNumeric(opts, 0) && isGetSizeWHNumeric(opts, 1)) {
+                    setToOpts(width, height);
+                    wNum = getSizeForSingleCanvas(null, 0, opts);
+                    hNum = getSizeForSingleCanvas(null, 1, opts);
                 }
-                this._width = width;
-                this._height = height;
+                else {
+                    wNum = this._width;
+                    hNum = this._height;
+                }
+            }
+            else {
+                setToOpts(width, height);
+                domRoot.style.display = 'none';
+                wNum = getSize(root, 0, opts);
+                hNum = getSize(root, 1, opts);
+                domRoot.style.display = '';
+            }
+            var anythingChanged = this._width !== wNum || this._height !== hNum || devicePixelRatio !== this.dpr;
+            this._width = wNum;
+            this._height = hNum;
+            this.dpr = devicePixelRatio;
+            if (anythingChanged) {
+                if (isSingleCanvas) {
+                    this._ensureLayer(CANVAS_ZLEVEL).resize(wNum, hNum, devicePixelRatio);
+                }
+                else {
+                    domRoot.style.width = wNum + 'px';
+                    domRoot.style.height = hNum + 'px';
+                    eachLayer(this._i, function (layer) {
+                        layer.resize(wNum, hNum, devicePixelRatio);
+                    });
+                }
+                this.refresh({ paintAll: true });
             }
             return this;
         };
@@ -37009,7 +37219,8 @@
             if (this._singleCanvas && !this._compositeManually) {
                 return this._i.layers[CANVAS_ZLEVEL][0].dom;
             }
-            var imageLayer = new Layer('image', this, opts.pixelRatio || this.dpr);
+            var dpr = opts.pixelRatio || this.dpr;
+            var imageLayer = new Layer('image', this, dpr);
             imageLayer.initContext();
             imageLayer.clear(false, opts.backgroundColor || this._backgroundColor);
             var ctx = imageLayer.ctx;
@@ -37033,7 +37244,8 @@
                     inHover: false,
                     viewWidth: this._width,
                     viewHeight: this._height,
-                    beforeBrushParam: {}
+                    dpr: dpr,
+                    beforeBrushParam: { dpr: dpr }
                 };
                 var displayList = this.storage.getDisplayList(true);
                 for (var i = 0, len = displayList.length; i < len; i++) {
@@ -37798,6 +38010,32 @@
       }
       return tyArr;
     }
+    function createCSSVendorProperty(camelPrefixes, camelSuffix
+    // For ease of use, do not return null/undefined even if DOM is not supported or vendor detection failed.
+    ) {
+      var lowerSuffix = camelSuffix.toLowerCase();
+      var style = env.domSupported ? document.documentElement.style : null;
+      var defaultsRet = {
+        c: lowerSuffix,
+        k: lowerSuffix
+      };
+      if (!style || lowerSuffix in style) {
+        return defaultsRet;
+      }
+      for (var i = 0; i < camelPrefixes.length; i++) {
+        var camelProp = camelPrefixes[i] + camelSuffix;
+        if (camelProp in style) {
+          return {
+            c: camelProp,
+            k: "-" + camelPrefixes[i].toLowerCase() + "-" + lowerSuffix
+          };
+        }
+      }
+      return defaultsRet;
+    }
+    var VENDOR_PREFIXES = ['webkit', 'ms', 'Moz', 'O'];
+    var CSS_TRANSFORM_VENDOR = createCSSVendorProperty(VENDOR_PREFIXES, 'Transform');
+    var CSS_TRANSITION_VENDOR = createCSSVendorProperty(VENDOR_PREFIXES, 'Transition');
 
     function diffData(oldData, newData) {
       var diffResult = [];
@@ -37845,7 +38083,7 @@
         var oldIdx2 = void 0;
         var newIdx2 = void 0;
         // FIXME, animation is not so perfect when dataZoom window moves fast
-        // Which is in case remvoing or add more than one data in the tail or head
+        // Which is in case removing or add more than one data in the tail or head
         switch (diffItem.cmd) {
           case '=':
             oldIdx2 = diffItem.idx * 2;
@@ -38037,7 +38275,7 @@
                 nextCpy0 = mathMin$6(nextCpy0, mathMax$6(nextY, y));
                 nextCpx0 = mathMax$6(nextCpx0, mathMin$6(nextX, x));
                 nextCpy0 = mathMax$6(nextCpy0, mathMin$6(nextY, y));
-                // Reclaculate cp1 based on the adjusted cp0 of next seg.
+                // Recalculate cp1 based on the adjusted cp0 of next seg.
                 vx = nextCpx0 - x;
                 vy = nextCpy0 - y;
                 cpx1 = x - vx * lenPrevSeg / lenNextSeg;
@@ -38638,15 +38876,16 @@
         return;
       }
       // Otherwise follow the label interval strategy on category axis.
-      var categoryDataDim = data.mapDimension(categoryAxis.dim);
-      var labelMap = {};
+      var categoryDataDimIdx = mapDimensionIndex(data, categoryAxis.dim);
+      var dataStore = data.getStore();
+      var labelMap = createHashMap();
       each(categoryAxis.getViewLabels(), function (labelItem) {
         if (!labelItem.tick.offInterval) {
-          labelMap[getTickValueOutermost(categoryAxis.scale, labelItem.tick)] = 1;
+          labelMap.set('' + getTickValueOutermost(categoryAxis.scale, labelItem.tick), 1);
         }
       });
       return function (dataIndex) {
-        return !labelMap.hasOwnProperty(data.get(categoryDataDim, dataIndex));
+        return !labelMap.get('' + dataStore.get(categoryDataDimIdx, dataIndex));
       };
     }
     function canShowAllSymbolForCategory(categoryAxis, data) {
@@ -41268,7 +41507,12 @@
                 if (isValueAxisH) {
                   var coord = cartesian.dataToPoint([value, baseValue]);
                   if (stacked) {
-                    baseCoord = cartesian.dataToPoint([stackStartValue, baseValue])[0];
+                    var stackStartCoord = cartesian.dataToPoint([stackStartValue, baseValue])[0];
+                    // On a log axis, a `stackStartValue` that is out of the log domain
+                    // (e.g., 0, resulting from stacking over a null value) maps to a
+                    // non-finite coordinate. Draw the bar from the axis start in that
+                    // case, as if it were the first bar in the stack.
+                    baseCoord = isFinite(stackStartCoord) ? stackStartCoord : valueAxisStart;
                   }
                   x = baseCoord;
                   y = coord[1] + columnOffset;
@@ -41280,7 +41524,9 @@
                 } else {
                   var coord = cartesian.dataToPoint([baseValue, value]);
                   if (stacked) {
-                    baseCoord = cartesian.dataToPoint([baseValue, stackStartValue])[1];
+                    var stackStartCoord = cartesian.dataToPoint([baseValue, stackStartValue])[1];
+                    // See the comment in the horizontal case above.
+                    baseCoord = isFinite(stackStartCoord) ? stackStartCoord : valueAxisStart;
                   }
                   x = coord[0] + columnOffset;
                   y = baseCoord;
@@ -43523,7 +43769,7 @@
         var restAngle = angleRange;
         var valueSumLargerThanMinAngle = 0;
         var currentAngle = startAngle;
-        // Requird by `pieLabelLayout`.
+        // Required by `pieLabelLayout`.
         data.setLayout({
           viewRect: viewRect,
           r: r
@@ -43968,7 +44214,7 @@
         color: tokens.color.axisLabel,
         // In scenarios like axis labels, when labels text's progression direction matches the label
         // layout direction (e.g., when all letters are in a single line), extra start/end margin is
-        // needed to prevent the text from appearing visually joined. In the other case, when lables
+        // needed to prevent the text from appearing visually joined. In the other case, when labels
         // are stacked (e.g., having rotation or horizontal labels on yAxis), the layout needs to be
         // compact, so NO extra top/bottom margin should be applied.
         textMargin: [0, 3]
@@ -45901,7 +46147,7 @@
         }
         var result = str;
         each(keyValues, function (value, key) {
-          result = result.replace(new RegExp('\\{\\s*' + key + '\\s*\\}', 'g'), value);
+          result = stringReplace(result, new RegExp('\\{\\s*' + key + '\\s*\\}', 'g'), value);
         });
         return result;
       }
