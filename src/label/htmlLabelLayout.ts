@@ -73,6 +73,7 @@ const state = makeInner<{
     result?: HTMLLayoutResult
     restore?: (() => void)[]
     cancel?: () => void
+    stateful?: boolean
 }, ExtensionAPI>();
 
 function priorityOf<P>(score: (params: P) => number, params: P): number {
@@ -150,6 +151,18 @@ export function resetHTMLLayout(api: ExtensionAPI) {
         current.restore = null;
     }
     current.result = null;
+    current.stateful = false;
+}
+
+// A DOM resize can lay out a non-normal state. Restore those placements before
+// applying the next state, without relayout on ordinary emphasis changes.
+export function resetHTMLLayoutOnStateChange(api: ExtensionAPI): boolean {
+    const current = state(api);
+    if (current.stateful && current.restore && current.restore.length) {
+        resetHTMLLayout(api);
+        return true;
+    }
+    return false;
 }
 
 function screenBox(el: Element): RectLike {
@@ -335,6 +348,7 @@ export function layoutHTMLLabels(ecModel: GlobalModel, api: ExtensionAPI) {
         return;
     }
     const current = state(api);
+    current.stateful = false;
     const zr = api.getZr();
     const restore = current.restore = [] as (() => void)[];
     const result: HTMLLayoutResult = {moved: 0, hidden: 0};
@@ -355,6 +369,9 @@ export function layoutHTMLLabels(ecModel: GlobalModel, api: ExtensionAPI) {
             const text = child instanceof ZRText ? child : child.getTextContent();
             if (!text || text.ignore || text.invisible || text.style.opacity === 0) {
                 return;
+            }
+            if (text.currentStates.length) {
+                current.stateful = true;
             }
             // Reserve plain and rich labels in their final LabelManager positions.
             // Only HTML labels opt into displacement by this pass.

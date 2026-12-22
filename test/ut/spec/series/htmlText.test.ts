@@ -213,6 +213,74 @@ describe('HTML series labels', function () {
         }
     });
 
+    it.each([
+        ['highlight', 'downplay', 'emphasis'],
+        ['select', 'unselect', 'select']
+    ])('restores normal layout after a resized %s label leaves its state', async (enter, leave, stateName) => {
+        enable();
+        const width = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return parseFloat((this.firstElementChild as HTMLElement)?.style.width || '20');
+        });
+        const height = jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
+        chart = createChart();
+        const root = chart.getDom();
+        document.body.appendChild(root);
+        const normalNodes: HTMLElement[] = [];
+        const stateNodes: HTMLElement[] = [];
+        const factory = (nodes: HTMLElement[]) => (params: {dataIndex: number}) => {
+            const node = document.createElement('span');
+            node.style.width = '20px';
+            nodes[params.dataIndex] = node;
+            return node;
+        };
+        const paint = () => {
+            root.querySelectorAll('canvas').forEach(canvas => canvas.dispatchEvent(new Event('paint')));
+            chart.getZr().flush();
+        };
+        try {
+            chart.setOption({
+                animation: false,
+                grid: {left: 100, top: 50, width: 400, height: 200},
+                xAxis: {min: 0, max: 100}, yAxis: {min: 0, max: 100},
+                series: [{
+                    type: 'scatter', selectedMode: 'multiple', data: [[10, 50], [20, 50]],
+                    label: {
+                        show: true, position: 'inside', renderMode: 'html', htmlFormatter: factory(normalNodes),
+                        htmlLayout: {avoidOverlap: true, candidates: ['current'], gap: 0}
+                    },
+                    [stateName]: {label: {show: true, renderMode: 'html', htmlFormatter: factory(stateNodes)}}
+                }]
+            });
+            paint();
+            const normalLayout = chart.getHTMLLabelLayout();
+            expect(normalLayout.hidden).toBe(0);
+            chart.dispatchAction({type: enter, seriesIndex: 0, dataIndex: 0});
+            const entered = chart.whenHTMLTextReady(100);
+            paint();
+            expect(await entered).toBe(true);
+            expect(chart.getHTMLLabelLayout()).toBe(normalLayout);
+
+            stateNodes[0].style.width = '100px';
+            paint();
+            expect(chart.getHTMLLabelLayout().hidden).toBe(1);
+            expect(normalNodes[1].isConnected).toBe(false);
+
+            chart.dispatchAction({type: leave, seriesIndex: 0, dataIndex: 0});
+            const restored = chart.whenHTMLTextReady(100);
+            paint();
+            expect(await restored).toBe(true);
+            expect(chart.getHTMLLabelLayout().hidden).toBe(0);
+            expect(normalNodes.every(node => node.isConnected)).toBe(true);
+            expect(leaves().map(leaf => leaf.getBoundingRect().width)).toEqual([20, 20]);
+        }
+        finally {
+            chart.dispose();
+            root.remove();
+            width.mockRestore();
+            height.mockRestore();
+        }
+    });
+
     it('keeps title, name, series layout and canvas tooltip factories out of SVG SSR', () => {
         enable();
         chart = init(null, null, {renderer: 'svg', ssr: true, width: 480, height: 320});

@@ -166,6 +166,42 @@ async function checkHTMLGlobalLayout(ec, root, supported) {
         chart.setOption({graphic: {elements: [{id: 'growing', renderMode: 'html'}]}});
         check(await chart.whenHTMLTextReady() && growing.isConnected,
             'partial graphic renderMode retains its HTML formatter');
+
+        for (const [enter, leave, stateName] of [
+            ['highlight', 'downplay', 'emphasis'], ['select', 'unselect', 'select']
+        ]) {
+            const normalNodes = [];
+            const stateNodes = [];
+            const make = nodes => p => {
+                const node = document.createElement('span');
+                node.style.cssText = 'display:block;width:20px;height:20px';
+                nodes[p.dataIndex] = node;
+                return node;
+            };
+            chart.setOption({
+                animation: false,
+                grid: {left: 100, top: 50, width: 400, height: 200},
+                xAxis: {min: 0, max: 100}, yAxis: {min: 0, max: 100},
+                series: [{
+                    type: 'scatter', selectedMode: 'multiple', data: [[10, 50], [20, 50]],
+                    label: {
+                        show: true, position: 'inside', renderMode: 'html', htmlFormatter: make(normalNodes),
+                        htmlLayout: {avoidOverlap: true, candidates: ['current'], gap: 0}
+                    },
+                    [stateName]: {label: {show: true, renderMode: 'html', htmlFormatter: make(stateNodes)}}
+                }]
+            }, true);
+            await chart.whenHTMLTextReady();
+            chart.dispatchAction({type: enter, seriesIndex: 0, dataIndex: 0});
+            check(await chart.whenHTMLTextReady(), stateName + ' label settled before DOM growth');
+            stateNodes[0].style.width = '100px';
+            await afterDOMPaint();
+            check(await chart.whenHTMLTextReady() && stats().hidden === 1 && !normalNodes[1].isConnected,
+                stateName + ' DOM growth hides the overlapping neighbour');
+            chart.dispatchAction({type: leave, seriesIndex: 0, dataIndex: 0});
+            check(await chart.whenHTMLTextReady() && !stats().hidden && normalNodes.every(node => node.isConnected),
+                stateName + ' exit restores the normal neighbour');
+        }
     }
     finally {
         chart.dispose();

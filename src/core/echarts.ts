@@ -17,7 +17,9 @@
 * under the License.
 */
 import * as zrender from 'zrender/src/zrender';
-import {getHTMLLayoutResult, resetHTMLLayout, layoutHTMLLabels} from '../label/htmlLabelLayout';
+import {
+    getHTMLLayoutResult, resetHTMLLayout, layoutHTMLLabels, resetHTMLLayoutOnStateChange
+} from '../label/htmlLabelLayout';
 import {supportsHTMLText} from 'zrender/src/graphic/HTMLText';
 import {
     assert,
@@ -2655,6 +2657,8 @@ class ECharts extends Eventful<ECEventDefinition> {
                 return;
             }
 
+            const relayoutHTML = !ecIns[PENDING_UPDATE] && !ecIns._scheduler.unfinished
+                && resetHTMLLayoutOnStateChange(ecIns._api);
             ecIns.getZr().storage.traverse(function (el: ECElement) {
                 // Not applied on removed elements, it may still in fading.
                 if (graphic.isElementRemoved(el)) {
@@ -2664,6 +2668,9 @@ class ECharts extends Eventful<ECEventDefinition> {
             });
 
             ecIns[STATUS_NEEDS_UPDATE_KEY] = false;
+            if (relayoutHTML) {
+                layoutHTMLLabels(ecIns._model, ecIns._api);
+            }
         };
 
         function applyElementStates(el: ECElement) {
