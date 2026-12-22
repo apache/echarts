@@ -99,8 +99,9 @@ class CalendarView extends ComponentView {
 
             const point = coordSys.dataToCalendarLayout([i], false).tl;
 
-            // every rect
+            // Keep day cells behind series regardless of view insertion order.
             const rect = new graphic.Rect({
+                z2: -1,
                 shape: {
                     x: point[0],
                     y: point[1],
