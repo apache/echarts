@@ -23,7 +23,7 @@ import Cartesian from './Cartesian';
 import { ScaleDataValue } from '../../util/types';
 import Axis2D from './Axis2D';
 import { CoordinateSystem } from '../CoordinateSystem';
-import GridModel, { COORD_SYS_TYPE_CARTESIAN_2D } from './GridModel';
+import GridModel, { COORD_SYS_TYPE_CARTESIAN_2D, getExplicitBaseAxisDimension } from './GridModel';
 import Grid from './Grid';
 import Scale from '../../scale/Scale';
 import { invert } from 'zrender/src/core/matrix';
@@ -91,14 +91,17 @@ class Cartesian2D extends Cartesian<Axis2D> implements CoordinateSystem {
      * Base axis will be used on stacking and series such as 'bar', 'pictorialBar', etc.
      */
     getBaseAxis(): Axis2D {
+        const baseAxis = getExplicitBaseAxisDimension(this.model, this.getAxis('x').model, this.getAxis('y').model);
+        if (baseAxis) {
+            return this.getAxis(baseAxis);
+        }
         // FIXME:
-        //  (1) We should allow series (e.g., bar) to specify a base axis when
-        //      both axes are type "value", rather than force to xAxis or angleAxis.
+        //  (1) A grid-level base axis cannot select different axes per series.
         //      NOTE: At present BoxplotSeries has its own overide `getBaseAxis`.
         //      `CoordinateSystem['getBaseAxis']` probably should not exist, since it
         //      may introduce inconsistency with `Series['getBaseAxis']`.
         //  (2) "base axis" info is required in "createSeriesData" stage for "stack",
-        //      (see `dataStackHelper.ts` for details). Currently it is hard coded there.
+        //      (see `dataStackHelper.ts` for default axis selection).
         return this.getAxesByScale('ordinal')[0]
             || this.getAxesByScale('time')[0]
             || this.getAxis('x');

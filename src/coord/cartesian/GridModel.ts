@@ -24,6 +24,7 @@ import {
     ComponentOnCalendarOptionMixin, ComponentOnMatrixOptionMixin
 } from '../../util/types';
 import type Grid from './Grid';
+import type CartesianAxisModel from './AxisModel';
 import { CoordinateSystemHostModel } from '../CoordinateSystem';
 import type GlobalModel from '../../model/Global';
 import { getLayoutParams, mergeLayoutParam } from '../../util/layout';
@@ -36,6 +37,23 @@ export const OUTER_BOUNDS_CLAMP_DEFAULT = ['25%', '25%'];
 
 export const COORD_SYS_TYPE_CARTESIAN_2D = 'cartesian2d';
 
+/** Match the stack schema to the base axis used by cartesian layout. */
+export function getExplicitBaseAxisDimension(
+    grid: GridModel,
+    xAxis: CartesianAxisModel,
+    yAxis: CartesianAxisModel
+): 'x' | 'y' | undefined {
+    const baseAxis = grid.get('baseAxis', true);
+    const xType = xAxis.get('type');
+    const yType = yAxis.get('type');
+    if ((baseAxis === 'x' || baseAxis === 'y')
+        && (xType === 'value' || xType === 'log')
+        && (yType === 'value' || yType === 'log')
+    ) {
+        return baseAxis;
+    }
+}
+
 export interface GridOption extends ComponentOption,
     ComponentOnCalendarOptionMixin, ComponentOnMatrixOptionMixin,
     BoxLayoutOptionMixin, ShadowOptionMixin {
@@ -43,6 +61,9 @@ export interface GridOption extends ComponentOption,
     mainType?: 'grid';
 
     show?: boolean;
+
+    /** Base axis for pairs of value or log axes. Category and time axes are inferred. */
+    baseAxis?: 'x' | 'y';
 
     /**
      * @deprecated Use `grid.outerBounds` instead.
