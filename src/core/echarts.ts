@@ -2374,6 +2374,15 @@ class ECharts extends Eventful<ECEventDefinition> {
          * (5) no delayed setOption needs to be processed.
          */
         bindRenderedEvent = function (zr: zrender.ZRenderType, ecIns: ECharts): void {
+            zr.on('htmltextsizechanged', function () {
+                const model = ecIns._model;
+                // Pending updates and progressive chunks run label layout when
+                // their full display list is available.
+                if (model && !ecIns[IN_EC_CYCLE_KEY] && !ecIns[PENDING_UPDATE] && !ecIns._scheduler.unfinished) {
+                    resetHTMLLayout(ecIns._api);
+                    layoutHTMLLabels(model, ecIns._api);
+                }
+            });
             zr.on('rendered', function (params: RenderedEventParam) {
 
                 // ARIA runs before painting. Only the painter knows which live nodes

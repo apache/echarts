@@ -267,7 +267,8 @@ function mergeNewElOptionToExist(
             if (existElOption.type === 'text' || existElOption.type === 'html') {
                 const patch = newElOption as GraphicComponentTextOption;
                 const merged = existElOption as GraphicComponentTextOption;
-                if ('htmlLayout' in patch || 'htmlPriority' in patch || 'htmlFormatter' in patch) {
+                if ('htmlLayout' in patch || 'htmlPriority' in patch || 'htmlFormatter' in patch
+                    || 'renderMode' in patch) {
                     patch.htmlLayout = merged.htmlLayout;
                     patch.htmlPriority = merged.htmlPriority;
                     patch.renderMode = merged.renderMode;

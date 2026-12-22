@@ -138,6 +138,34 @@ async function checkHTMLGlobalLayout(ec, root, supported) {
         chart.setOption({...option, graphic: {elements: [{...blocker,
             clipPath: {type: 'rect', shape: {x: 200, y: 0, width: 10, height: 10}}}]}}, true);
         check(!stats().hidden, 'fully clipped text does not block placement');
+
+        const growing = document.createElement('button');
+        const neighbour = document.createElement('button');
+        growing.style.cssText = neighbour.style.cssText = 'width:30px;height:20px;border:0;padding:0';
+        const factory = p => p.id === 'growing' ? growing : neighbour;
+        chart.setOption({
+            animation: false, htmlLayout: {...policy, gap: 0},
+            graphic: {elements: [
+                {id: 'growing', type: 'html', x: 100, y: 100, htmlFormatter: factory, style: {text: 'Growing'}},
+                {id: 'neighbour', type: 'html', x: 150, y: 100, htmlFormatter: factory, style: {text: 'Neighbour'}}
+            ]}
+        }, true);
+        check(await chart.whenHTMLTextReady() && !stats().hidden, 'intrinsic labels initially fit');
+        const afterDOMPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        growing.style.width = '100px';
+        await afterDOMPaint();
+        check(await chart.whenHTMLTextReady() && stats().hidden === 1 && !neighbour.isConnected,
+            'DOM growth reflows overlapping labels without setOption');
+        growing.style.width = '30px';
+        await afterDOMPaint();
+        check(await chart.whenHTMLTextReady() && !stats().hidden && neighbour.isConnected,
+            'DOM shrink restores the hidden neighbour');
+        chart.setOption({graphic: {elements: [{id: 'growing', renderMode: 'richText'}]}});
+        await chart.whenHTMLTextReady();
+        check(!growing.isConnected, 'partial graphic renderMode restores fallback');
+        chart.setOption({graphic: {elements: [{id: 'growing', renderMode: 'html'}]}});
+        check(await chart.whenHTMLTextReady() && growing.isConnected,
+            'partial graphic renderMode retains its HTML formatter');
     }
     finally {
         chart.dispose();

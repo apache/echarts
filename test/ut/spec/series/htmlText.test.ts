@@ -160,6 +160,59 @@ describe('HTML series labels', function () {
         expect(chart.getHTMLLabelLayout()).toEqual({moved: 0, hidden: 0});
     });
 
+    it('updates overlap after intrinsic DOM sizes change without an option update', async () => {
+        enable();
+        const width = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return parseFloat((this.firstElementChild as HTMLElement)?.style.width || '30');
+        });
+        const height = jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
+        chart = createChart();
+        const root = chart.getDom();
+        document.body.appendChild(root);
+        const first = document.createElement('button');
+        const second = document.createElement('button');
+        first.style.width = second.style.width = '30px';
+        const factory = jest.fn((params: {id: string}) => params.id === 'first' ? first : second);
+        const paint = () => {
+            root.querySelectorAll('canvas').forEach(canvas => canvas.dispatchEvent(new Event('paint')));
+            chart.getZr().flush();
+        };
+        try {
+            chart.setOption({
+                animation: false,
+                htmlLayout: {avoidOverlap: true, candidates: ['current'], gap: 0},
+                graphic: {elements: [
+                    {id: 'first', type: 'html', x: 100, y: 100, htmlFormatter: factory, style: {text: 'first'}},
+                    {id: 'second', type: 'html', x: 150, y: 100, htmlFormatter: factory, style: {text: 'second'}}
+                ]}
+            });
+            paint();
+            expect(chart.getHTMLLabelLayout().hidden).toBe(0);
+            first.style.width = '100px';
+            paint();
+            expect(leaves()[0].getBoundingRect().width).toBe(100);
+            expect(chart.getHTMLLabelLayout().hidden).toBe(1);
+            expect(leaves()).toHaveLength(1);
+            expect(second.isConnected).toBe(false);
+            expect(await chart.whenHTMLTextReady(50)).toBe(true);
+
+            first.style.width = '30px';
+            paint();
+            expect(chart.getHTMLLabelLayout().hidden).toBe(0);
+            expect(leaves()).toHaveLength(2);
+            expect(second.isConnected).toBe(true);
+            paint();
+            expect(await chart.whenHTMLTextReady(50)).toBe(true);
+            expect(factory).toHaveBeenCalledTimes(2);
+        }
+        finally {
+            chart.dispose();
+            root.remove();
+            width.mockRestore();
+            height.mockRestore();
+        }
+    });
+
     it('keeps title, name, series layout and canvas tooltip factories out of SVG SSR', () => {
         enable();
         chart = init(null, null, {renderer: 'svg', ssr: true, width: 480, height: 320});
