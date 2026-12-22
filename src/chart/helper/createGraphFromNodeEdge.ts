@@ -31,6 +31,7 @@ import {
 } from '../../util/types';
 import SeriesModel from '../../model/Series';
 import { convertOptionIdName } from '../../util/model';
+import { throwError } from '../../util/log';
 
 export default function createGraphFromNodeEdge(
     nodes: OptionSourceDataOriginal<OptionDataValue, OptionDataItemObject<OptionDataValue>>,
@@ -43,10 +44,17 @@ export default function createGraphFromNodeEdge(
     // support dataset?
     const graph = new Graph(directed);
     for (let i = 0; i < nodes.length; i++) {
-        graph.addNode(zrUtil.retrieve(
-            // Id, name, dataIndex
-            nodes[i].id, nodes[i].name, i
-        ), i);
+        // Id, name, dataIndex
+        const nodeId = zrUtil.retrieve(nodes[i].id, nodes[i].name, i);
+        // A skipped node would misalign the node list with nodeData in `graph.update()`.
+        if (!graph.addNode(nodeId, i)) {
+            let errMsg = '';
+            if (__DEV__) {
+                errMsg = 'Duplicate node name or id "' + nodeId + '" in ' + seriesModel.subType
+                    + ' series. Each node must have a unique name or id.';
+            }
+            throwError(errMsg);
+        }
     }
 
     const linkNameList = [];
