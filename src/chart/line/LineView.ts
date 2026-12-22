@@ -614,6 +614,7 @@ class LineView extends ChartView {
     _points: ArrayLike<number>;
 
     _step: LineSeriesOption['step'];
+    _connectNulls: LineSeriesOption['connectNulls'];
     _valueOrigin: LineSeriesOption['areaStyle']['origin'];
 
     _clipShapeForSymbol: CoordinateSystemClipArea;
@@ -639,7 +640,7 @@ class LineView extends ChartView {
         const lineStyleModel = seriesModel.getModel('lineStyle');
         const areaStyleModel = seriesModel.getModel('areaStyle');
 
-        let points = data.getLayout('points') as number[] || [];
+        const points = data.getLayout('points') as number[] || [];
 
         const isCoordSysPolar = coordSys.type === 'polar';
         const prevCoordSys = this._coordSys;
@@ -657,7 +658,7 @@ class LineView extends ChartView {
         const valueOrigin = areaStyleModel.get('origin');
         const dataCoordInfo = prepareDataCoordInfo(coordSys, data, valueOrigin);
 
-        let stackedOnPoints = isAreaChart && getStackedOnPoints(coordSys, data, dataCoordInfo);
+        const stackedOnPoints = isAreaChart && getStackedOnPoints(coordSys, data, dataCoordInfo);
 
         const showSymbol = seriesModel.get('showSymbol');
 
@@ -722,18 +723,21 @@ class LineView extends ChartView {
                 clipShapeForSymbol
             );
 
+            // Keep the original `points` and `stackedOnPoints`, the next update diffs with them by data index.
+            let shapePoints: ArrayLike<number> = points;
+            let shapeStackedOnPoints = stackedOnPoints;
             if (step) {
                 if (stackedOnPoints) {
-                    stackedOnPoints = turnPointsIntoStep(stackedOnPoints, points, coordSys, step, connectNulls);
+                    shapeStackedOnPoints = turnPointsIntoStep(stackedOnPoints, points, coordSys, step, connectNulls);
                 }
                 // TODO If stacked series is not step
-                points = turnPointsIntoStep(points, null, coordSys, step, connectNulls);
+                shapePoints = turnPointsIntoStep(points, null, coordSys, step, connectNulls);
             }
 
-            polyline = this._newPolyline(points);
+            polyline = this._newPolyline(shapePoints);
             if (isAreaChart) {
                 polygon = this._newPolygon(
-                    points, stackedOnPoints
+                    shapePoints, shapeStackedOnPoints
                 );
             }// If areaStyle is removed
             else if (polygon) {
@@ -797,6 +801,8 @@ class LineView extends ChartView {
             // Data may not change if line has a category axis. So it should animate nothing.
             if (!isPointsSame(this._stackedOnPoints, stackedOnPoints)
                 || !isPointsSame(this._points, points)
+                // The step points depend on `connectNulls`.
+                || (step && connectNulls !== this._connectNulls)
             ) {
                 if (hasAnimation) {
                     this._doUpdateAnimation(
@@ -804,21 +810,25 @@ class LineView extends ChartView {
                     );
                 }
                 else {
+                    let shapePoints: ArrayLike<number> = points;
+                    let shapeStackedOnPoints = stackedOnPoints;
                     // Not do it in update with animation
                     if (step) {
                         if (stackedOnPoints) {
-                            stackedOnPoints = turnPointsIntoStep(stackedOnPoints, points, coordSys, step, connectNulls);
+                            shapeStackedOnPoints = turnPointsIntoStep(
+                                stackedOnPoints, points, coordSys, step, connectNulls
+                            );
                         }
                         // TODO If stacked series is not step
-                        points = turnPointsIntoStep(points, null, coordSys, step, connectNulls);
+                        shapePoints = turnPointsIntoStep(points, null, coordSys, step, connectNulls);
                     }
 
                     polyline.setShape({
-                        points: points
+                        points: shapePoints
                     });
                     polygon && polygon.setShape({
-                        points: points,
-                        stackedOnPoints: stackedOnPoints
+                        points: shapePoints,
+                        stackedOnPoints: shapeStackedOnPoints
                     });
                 }
             }
@@ -905,6 +915,7 @@ class LineView extends ChartView {
         this._stackedOnPoints = stackedOnPoints;
         this._points = points;
         this._step = step;
+        this._connectNulls = connectNulls;
         this._valueOrigin = valueOrigin;
 
         const triggerEvent = seriesModel.get('triggerEvent');
