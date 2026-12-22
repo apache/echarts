@@ -36,6 +36,7 @@ import {
     AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM, scaleRawExtentInfoCreate,
     ScaleRawExtentResultForZoom,
 } from '../../coord/scaleRawExtentInfo';
+import { getDataDimensionsOnAxis } from '../../coord/axisHelper';
 
 
 interface MinMaxSpan {
@@ -412,7 +413,7 @@ class AxisProxy {
 
         each(seriesModels, function (seriesModel) {
             let seriesData = seriesModel.getData();
-            const dataDims = seriesData.mapDimensionsAll(axisDim);
+            const dataDims = getDataDimensionsOnAxis(seriesData, axisDim);
 
             if (!dataDims.length) {
                 return;
