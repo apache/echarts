@@ -29,7 +29,7 @@ import {
     BoxLayoutOptionMixin,
     ItemStyleOption,
     ZRColor,
-    LabelOption,
+    LabelOption, HTMLTextOption,
     DisplayState,
     RoamOptionMixin,
     AnimationOptionMixin,
@@ -51,7 +51,7 @@ import tokens from '../../visual/tokens';
 export interface GeoItemStyleOption<TCbParams = never> extends ItemStyleOption<TCbParams> {
     areaColor?: ZRColor;
 };
-interface GeoLabelOption extends LabelOption {
+interface GeoLabelOption extends LabelOption, HTMLTextOption<GeoLabelFormatterDataParams> {
     formatter?: string | ((params: GeoLabelFormatterDataParams) => string);
 }
 export interface GeoStateOption {
@@ -294,11 +294,14 @@ class GeoModel extends ComponentModel<GeoOption> implements RoamHostModel {
      * Format label
      * @param name Region name
      */
-    getFormattedLabel(name: string, status?: DisplayState) {
+    getFormattedLabel(
+        name: string, status?: DisplayState, dataType?: string, labelDimIndex?: number,
+        override?: GeoLabelOption['formatter']
+    ) {
         const regionModel = this.getRegionModel(name);
-        const formatter = status === 'normal'
+        const formatter = override != null ? override : (status === 'normal'
             ? regionModel.get(['label', 'formatter'])
-            : regionModel.get(['emphasis', 'label', 'formatter']);
+            : regionModel.get(['emphasis', 'label', 'formatter']));
         const params = {
             name: name
         } as GeoLabelFormatterDataParams;

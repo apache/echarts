@@ -18,7 +18,7 @@
 */
 
 import {
-    retrieve, defaults, extend, each, isObject, isString, isNumber, isFunction, retrieve2,
+    retrieve, defaults, extend, each, isString, isNumber, isFunction, retrieve2,
     assert,
     map,
     retrieve3,
@@ -27,7 +27,7 @@ import {
 import * as graphic from '../../util/graphic';
 import {getECData} from '../../util/innerStore';
 import {createTextStyle} from '../../label/labelStyle';
-import Model from '../../model/Model';
+import {applyAxisHTMLLabel, applyAxisHTMLName, axisLabelModelForTick} from '../../coord/axisHTMLText';
 import {isRadianAroundZero, remRadian} from '../../util/number';
 import {createSymbol, normalizeSymbolOffset} from '../../util/symbol';
 import * as matrixUtil from 'zrender/src/core/matrix';
@@ -932,6 +932,8 @@ const builders: Record<AxisBuilderAxisPartName, AxisElementsBuilder> = {
             z2: 1
         }) as AxisLabelText;
 
+        applyAxisHTMLName(axisModel.axis, textStyleModel, name, textEl);
+
         graphic.setTooltipConfig({
             el: textEl,
             componentModel: axisModel,
@@ -1383,16 +1385,8 @@ function buildAxisLabel(
         const formattedLabel = labelItem.formattedLabel;
         const rawLabel = labelItem.rawLabel;
 
-        let itemLabelModel = labelModel;
         const tickValue = getTickValueOutermost(axis.scale, labelItemTick);
-        if (rawCategoryData && rawCategoryData[tickValue]) {
-            const rawCategoryItem = rawCategoryData[tickValue];
-            if (isObject(rawCategoryItem) && rawCategoryItem.textStyle) {
-                itemLabelModel = new Model(
-                    rawCategoryItem.textStyle, labelModel, axisModel.ecModel
-                );
-            }
-        }
+        const itemLabelModel = axisLabelModelForTick(labelModel, rawCategoryData, tickValue);
 
         const textColor = itemLabelModel.getTextColor() as AxisBaseOption['axisLabel']['color']
             || axisModel.get(['axisLine', 'lineStyle', 'color']);
@@ -1463,6 +1457,7 @@ function buildAxisLabel(
             })
         });
 
+        applyAxisHTMLLabel(axis, itemLabelModel, tickValue, rawLabel, formattedLabel, index, textEl);
         textEl.anid = 'label_' + tickValue;
 
         const inner = getLabelInner(textEl);

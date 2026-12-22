@@ -22,7 +22,7 @@ import {
     mergeLayoutParam,
     getLayoutParams
 } from '../../util/layout';
-import { ZRColor, LabelOption } from '../../util/types';
+import { ZRColor, LabelOption, HTMLTextOption } from '../../util/types';
 import Model from '../../model/Model';
 import GlobalModel from '../../model/Global';
 import { inheritDefaultOption } from '../../util/component';
@@ -48,7 +48,12 @@ export interface ScrollableLegendOption extends LegendOption {
     pageIconColor?: ZRColor
     pageIconInactiveColor?: ZRColor
     pageIconSize?: number
-    pageTextStyle?: LabelOption
+    pageTextStyle?: LabelOption & HTMLTextOption<{
+        current: number
+        total: number
+        text: string
+        componentIndex: number
+    }>
 
     animationDurationUpdate?: number
 }

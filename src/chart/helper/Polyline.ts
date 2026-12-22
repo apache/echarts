@@ -17,6 +17,8 @@
 * under the License.
 */
 
+import { dist, lerp } from 'zrender/src/core/vector';
+import { setPathLabel } from './labelHelper';
 import * as graphic from '../../util/graphic';
 import { toggleHoverEmphasis } from '../../util/states';
 import type { LineDrawSeriesScope } from './LineDraw';
@@ -83,6 +85,25 @@ class Polyline extends graphic.Group {
 
         const lineEmphasisState = line.ensureState('emphasis');
         lineEmphasisState.style = emphasisLineStyle;
+
+        setPathLabel(line, lineData, idx, itemModel, position => {
+            const points = line.shape.points;
+            if (position === 'middle') {
+                let length = 0;
+                for (let i = 1; i < points.length; i++) {
+                    length += dist(points[i - 1], points[i]);
+                }
+                let remaining = length / 2;
+                for (let i = 1; i < points.length; i++) {
+                    const segment = dist(points[i - 1], points[i]);
+                    if (segment > 0 && remaining <= segment) {
+                        return lerp([], points[i - 1], points[i], remaining / segment);
+                    }
+                    remaining -= segment;
+                }
+            }
+            return points[position === 'start' ? 0 : points.length - 1] || [0, 0];
+        });
 
         toggleHoverEmphasis(this, focus, blurScope, emphasisDisabled);
     };

@@ -17,6 +17,7 @@
 * under the License.
 */
 
+import LargeLabelDraw from '../helper/LargeLabelDraw';
 import LineDraw from '../helper/LineDraw';
 import EffectLine from '../helper/EffectLine';
 import Line from '../helper/Line';
@@ -43,6 +44,8 @@ class LinesView extends ChartView {
 
     static readonly type = 'lines';
     readonly type = LinesView.type;
+
+    private _largeLabels = new LargeLabelDraw();
 
     private _lastZlevel: number;
     private _finished: boolean;
@@ -101,6 +104,7 @@ class LinesView extends ChartView {
 
         this._lastZlevel = zlevel;
 
+        this._largeLabels.update(this.group, seriesModel);
         this._finished = true;
     }
 
@@ -123,11 +127,13 @@ class LinesView extends ChartView {
     ) {
         this._lineDraw.incrementalUpdate(taskParams, seriesModel.getData() as any, getIncrementalId(seriesModel));
 
+        this._largeLabels.update(this.group, seriesModel, taskParams);
         this._finished = taskParams.end === seriesModel.getData().count();
     }
 
     eachRendered(cb: (el: Element) => boolean | void) {
         this._lineDraw && this._lineDraw.eachRendered(cb);
+        this._largeLabels.eachRendered(cb);
     }
 
     updateTransform(seriesModel: LinesSeriesModel, ecModel: GlobalModel, api: ExtensionAPI) {
@@ -153,6 +159,7 @@ class LinesView extends ChartView {
                 }, data);
             }
             lineDraw.updateLayout();
+            this._largeLabels.update(this.group, seriesModel);
             this._clearLayer(api);
         }
     }
@@ -207,6 +214,7 @@ class LinesView extends ChartView {
     }
 
     remove(ecModel: GlobalModel, api: ExtensionAPI) {
+        this._largeLabels.remove();
         this._lineDraw && this._lineDraw.remove();
         this._lineDraw = null;
         // Clear motion when lineDraw is removed

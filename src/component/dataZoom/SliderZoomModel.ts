@@ -25,6 +25,7 @@ import {
     AreaStyleOption,
     ItemStyleOption,
     LabelOption,
+    HTMLTextOption,
     ComponentOnMatrixOptionMixin,
     ComponentOnCalendarOptionMixin
 } from '../../util/types';
@@ -35,14 +36,18 @@ interface SliderHandleLabelOption {
     show?: boolean
 }
 
+interface SliderHTMLParams {
+    value: number
+    text: string
+    handleIndex: 0 | 1
+    componentIndex: number
+}
+
 export interface SliderDataZoomOption
     extends DataZoomOption, BoxLayoutOptionMixin,
     ComponentOnCalendarOptionMixin, ComponentOnMatrixOptionMixin {
 
     show?: boolean
-    /**
-     * Slider dataZoom don't support textStyle
-     */
 
     /**
      * Background of slider zoom component
@@ -122,7 +127,7 @@ export interface SliderDataZoomOption
 
     zoomLock?: boolean
 
-    textStyle?: LabelOption
+    textStyle?: LabelOption & HTMLTextOption<SliderHTMLParams>
 
     /**
      * If eable select by brushing

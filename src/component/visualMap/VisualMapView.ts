@@ -18,14 +18,15 @@
 */
 
 import * as zrUtil from 'zrender/src/core/util';
-import {Group, Rect} from '../../util/graphic';
+import {Group, Rect, Text} from '../../util/graphic';
+import {applyModelHTMLText} from '../../label/labelStyle';
 import * as formatUtil from '../../util/format';
 import * as layout from '../../util/layout';
 import VisualMapping from '../../visual/VisualMapping';
 import ComponentView from '../../view/Component';
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
-import VisualMapModel from './VisualMapModel';
+import VisualMapModel, {VisualMapHTMLParams} from './VisualMapModel';
 import { VisualOptionUnit, ColorString } from '../../util/types';
 
 type VisualState = VisualMapModel['stateList'][number];
@@ -64,6 +65,25 @@ class VisualMapView extends ComponentView {
         }
 
         this.doRender(visualMapModel, ecModel, api, payload);
+    }
+
+    protected applyHTMLLabel(
+        label: Text,
+        target: VisualMapHTMLParams['target'],
+        value: VisualMapHTMLParams['value'],
+        index: number
+    ) {
+        const model = this.visualMapModel;
+        const style = model.textStyleModel;
+        if (model.ecModel.supportsHTMLText && style.get('renderMode') === 'html') {
+            applyModelHTMLText<VisualMapHTMLParams>(label, style, {
+                componentIndex: model.componentIndex,
+                target,
+                index,
+                value: zrUtil.isArray(value) ? [value[0], value[1]] : value,
+                text: label.style.text
+            });
+        }
     }
 
     /**

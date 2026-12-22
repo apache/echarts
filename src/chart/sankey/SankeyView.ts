@@ -298,8 +298,10 @@ class SankeyView extends ChartView implements RoamHostView {
                 rect, getLabelStatesModels(itemModel),
                 {
                     labelFetcher: {
-                        getFormattedLabel(dataIndex, stateName) {
-                            return seriesModel.getFormattedLabel(dataIndex, stateName, 'node');
+                        getFormattedLabel(dataIndex, stateName, dataType, dim, formatter, extendParams) {
+                            return seriesModel.getFormattedLabel(
+                                dataIndex, stateName, 'node', dim, formatter, extendParams
+                            );
                         }
                     },
                     labelDataIndex: node.dataIndex,

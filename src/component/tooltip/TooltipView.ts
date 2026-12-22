@@ -139,7 +139,10 @@ class TooltipView extends ComponentView {
     static type = 'tooltip' as const;
     type = TooltipView.type;
 
+    // Canvas DOM tooltips use the rich text markup path. Never parse formatted strings as HTML.
     private _renderMode: TooltipRenderMode;
+    private _htmlCanvas: boolean;
+    private _requestId = 0;
 
     private _tooltipModel: TooltipModel;
 
@@ -162,15 +165,30 @@ class TooltipView extends ComponentView {
     private _cbParamsList: TooltipCallbackDataParams[];
 
     init(ecModel: GlobalModel, api: ExtensionAPI) {
-        if (env.node || !api.getDom()) {
+        if (!env.node && api.getDom()) {
+            this._updateRenderer(ecModel.getComponent('tooltip') as TooltipModel, ecModel, api);
+        }
+    }
+
+    private _updateRenderer(tooltipModel: TooltipModel, ecModel: GlobalModel, api: ExtensionAPI) {
+        const mode = tooltipModel.get('renderMode');
+        const htmlCanvas = mode === 'htmlCanvas';
+        const renderMode = mode === 'htmlCanvas' ? 'richText' : getTooltipRenderMode(mode);
+        if (this._tooltipContent && this._renderMode === renderMode && this._htmlCanvas === htmlCanvas) {
             return;
         }
-
-        const tooltipModel = ecModel.getComponent('tooltip') as TooltipModel;
-        const renderMode = this._renderMode = getTooltipRenderMode(tooltipModel.get('renderMode'));
-
+        if (this._tooltipContent) {
+            clearTimeout(this._showTimout);
+            clearTimeout(this._refreshUpdateTimeout);
+            this._requestId++;
+            this._tooltipContent.dispose();
+            this._cbParamsList = null;
+            this._lastDataByCoordSys = null;
+        }
+        this._htmlCanvas = htmlCanvas;
+        this._renderMode = renderMode;
         this._tooltipContent = renderMode === 'richText'
-            ? new TooltipRichContent(api)
+            ? new TooltipRichContent(api, htmlCanvas, ecModel.supportsHTMLText)
             : new TooltipHTMLContent(api, {
                 appendTo: tooltipModel.get('appendToBody', true) ? 'body' : tooltipModel.get('appendTo', true)
             });
@@ -185,6 +203,7 @@ class TooltipView extends ComponentView {
             return;
         }
 
+        this._updateRenderer(tooltipModel, ecModel, api);
         // Reset
         this.group.removeAll();
 
@@ -195,6 +214,13 @@ class TooltipView extends ComponentView {
         this._api = api;
 
         const tooltipContent = this._tooltipContent;
+        if (this._htmlCanvas && (!tooltipModel.get('show') || !tooltipModel.get('showContent'))) {
+            this._requestId++;
+            clearTimeout(this._showTimout);
+            tooltipContent.hide();
+            this._lastDataByCoordSys = null;
+            this._cbParamsList = null;
+        }
         tooltipContent.update(tooltipModel);
         tooltipContent.setEnterable(tooltipModel.get('enterable'));
 
@@ -394,6 +420,10 @@ class TooltipView extends ComponentView {
     ) {
         const tooltipContent = this._tooltipContent;
 
+        if (this._htmlCanvas) {
+            this._requestId++;
+            clearTimeout(this._showTimout);
+        }
         if (this._tooltipModel) {
             tooltipContent.hideLater(this._tooltipModel.get('hideDelay'));
         }
@@ -832,6 +862,7 @@ class TooltipView extends ComponentView {
         const tooltipContent = this._tooltipContent;
         tooltipContent.setEnterable(tooltipModel.get('enterable'));
 
+        const requestId = ++this._requestId;
         const formatter = tooltipModel.get('formatter');
         positionExpr = positionExpr || tooltipModel.get('position');
         let html: string | HTMLElement | HTMLElement[] = defaultHtml;
@@ -844,7 +875,12 @@ class TooltipView extends ComponentView {
         );
         const nearPointColor = nearPoint.color;
 
-        if (formatter) {
+        const node = this._htmlCanvas && tooltipContent instanceof TooltipRichContent
+            && tooltipContent.formatHTML(tooltipModel, params);
+        if (node) {
+            html = node;
+        }
+        else if (formatter) {
             if (isString(formatter)) {
                 const useUTC = tooltipModel.ecModel.get('useUTC');
                 const params0 = isArray(params) ? params[0] : params;
@@ -853,11 +889,11 @@ class TooltipView extends ComponentView {
                 if (isTimeAxis) {
                     html = timeFormat(params0.axisValue, html, useUTC);
                 }
-                html = formatTpl(html, params, true);
+                html = formatTpl(html, params, !this._htmlCanvas);
             }
             else if (isFunction(formatter)) {
                 const callback = bind(function (cbTicket: string, html: string | HTMLElement | HTMLElement[]) {
-                    if (cbTicket === this._ticket) {
+                    if (cbTicket === this._ticket && requestId === this._requestId) {
                         tooltipContent.setContent(html, markupStyleCreator, tooltipModel, nearPointColor, positionExpr);
                         this._updatePosition(
                             tooltipModel, positionExpr, x, y, tooltipContent, params, el
@@ -1057,7 +1093,8 @@ class TooltipView extends ComponentView {
             return;
         }
         clear(this, '_updatePosition');
-        this._tooltipContent.dispose();
+        this._requestId++;
+        this._tooltipContent && this._tooltipContent.dispose();
         globalListener.unregister('itemTooltip', api);
 
         this._tooltipContent = null;

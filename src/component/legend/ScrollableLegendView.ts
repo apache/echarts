@@ -25,6 +25,7 @@ import * as zrUtil from 'zrender/src/core/util';
 import * as graphic from '../../util/graphic';
 import * as layoutUtil from '../../util/layout';
 import LegendView from './LegendView';
+import { applyModelHTMLText } from '../../label/labelStyle';
 import { LegendSelectorButtonOption } from './LegendModel';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import GlobalModel from '../../model/Global';
@@ -261,7 +262,7 @@ class ScrollableLegendView extends LegendView {
         );
 
         const contentRect = contentGroup.getBoundingRect();
-        const controllerRect = controllerGroup.getBoundingRect();
+        let controllerRect = controllerGroup.getBoundingRect();
         const showController = this._showController = contentRect[wh] > maxSize[wh];
 
         // In case that the inner elements of contentGroup layout do not based on [0, 0]
@@ -279,6 +280,23 @@ class ScrollableLegendView extends LegendView {
         const pageButtonGap = zrUtil.retrieve2(
             legendModel.get('pageButtonGap', true), legendModel.get('itemGap', true)
         );
+
+        // The HTML page counter can be wider than the 'xx/xx' placeholder. Measure it
+        // before clipping the legend and correct the page count if fewer items fit.
+        let measured: PageInfo;
+        if (showController && legendModel.ecModel.supportsHTMLText
+            && legendModel.get(['pageTextStyle', 'renderMode']) === 'html'
+        ) {
+            containerGroup.__rectSize = Math.max(maxSize[wh] - controllerRect[wh] - pageButtonGap, 0);
+            measured = this._getPageInfo(legendModel);
+            this._updatePageInfoView(legendModel, measured);
+            if ((controllerGroup.childOfName('pageText') as graphic.Text).style.html) {
+                layoutUtil.box('horizontal', controllerGroup, legendModel.get('pageButtonItemGap', true));
+                controllerRect = controllerGroup.getBoundingRect();
+                controllerPos[0] = -controllerRect.x;
+                controllerPos[1] = -controllerRect.y;
+            }
+        }
 
         // Place containerGroup and controllerGroup and contentGroup.
         if (showController) {
@@ -342,7 +360,12 @@ class ScrollableLegendView extends LegendView {
             showController ? legendModel : null
         );
 
-        this._updatePageInfoView(legendModel, pageInfo);
+        if (!measured || measured.pageCount !== pageInfo.pageCount || measured.pageIndex !== pageInfo.pageIndex
+            || measured.pageNextDataIndex !== pageInfo.pageNextDataIndex
+            || measured.pagePrevDataIndex !== pageInfo.pagePrevDataIndex
+        ) {
+            this._updatePageInfoView(legendModel, pageInfo);
+        }
 
         return mainRect;
     }
@@ -395,6 +418,14 @@ class ScrollableLegendView extends LegendView {
                     .replace('{total}', total == null ? '' : total + '')
                 : pageFormatter({current: current, total: total})
         );
+        if (pageText && pageFormatter && this._showController && legendModel.ecModel.supportsHTMLText) {
+            const model = legendModel.getModel('pageTextStyle');
+            if (model.get('renderMode') === 'html') {
+                applyModelHTMLText(pageText, model, {
+                    current, total, text: pageText.style.text + '', componentIndex: legendModel.componentIndex
+                });
+            }
+        }
     }
 
     /**

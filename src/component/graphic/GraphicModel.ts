@@ -20,6 +20,7 @@
 import * as zrUtil from 'zrender/src/core/util';
 import * as modelUtil from '../../util/model';
 import {
+    HTMLTextOption, GraphicHTMLParams,
     ComponentOption,
     BoxLayoutOptionMixin,
     Dictionary,
@@ -164,8 +165,9 @@ export interface GraphicComponentImageOption
 //     style?: ImageStyleProps;
 // }
 export interface GraphicComponentTextOption
-    extends Omit<GraphicComponentDisplayableOption, 'textContent' | 'textConfig'>, TransitionOptionMixin<TextProps> {
-    type?: 'text';
+    extends Omit<GraphicComponentDisplayableOption, 'textContent' | 'textConfig'>,
+    TransitionOptionMixin<TextProps>, HTMLTextOption<GraphicHTMLParams> {
+    type?: 'text' | 'html';
     style?: TextStyleProps & TransitionOptionMixin<TextStyleProps>;
 
     keyframeAnimation?: ElementKeyframeAnimationOption<TextProps> | ElementKeyframeAnimationOption<TextProps>[];
@@ -260,6 +262,18 @@ function mergeNewElOptionToExist(
             copyTransitionInfo(newElOption, existElOption, 'shape');
             copyTransitionInfo(newElOption, existElOption, 'style');
             copyTransitionInfo(newElOption, existElOption, 'extra');
+
+            // A partial policy change needs the retained factory and its render mode.
+            if (existElOption.type === 'text' || existElOption.type === 'html') {
+                const patch = newElOption as GraphicComponentTextOption;
+                const merged = existElOption as GraphicComponentTextOption;
+                if ('htmlLayout' in patch || 'htmlPriority' in patch || 'htmlFormatter' in patch) {
+                    patch.htmlLayout = merged.htmlLayout;
+                    patch.htmlPriority = merged.htmlPriority;
+                    patch.renderMode = merged.renderMode;
+                    patch.htmlFormatter = merged.htmlFormatter;
+                }
+            }
 
             // Copy clipPath
             newElOption.clipPath = existElOption.clipPath;

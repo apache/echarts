@@ -28,7 +28,10 @@ import { getSectorCornerRadius } from '../helper/sectorHelper';
 import { saveOldStyle } from '../../animation/basicTransition';
 import ChordSeriesModel, { ChordEdgeItemOption, ChordEdgeLineStyleOption, ChordNodeItemOption } from './ChordSeries';
 import { setStatesStylesFromModel, toggleHoverEmphasis } from '../../util/states';
+import { setPathLabel } from '../helper/labelHelper';
 import { getECData } from '../../util/innerStore';
+
+const controlRatio = 0.7;
 
 export class ChordPathShape {
     // Souce node, two points forming an arc
@@ -73,7 +76,7 @@ export class ChordEdge extends graphic.Path<ChordEdgePathProps> {
         // Start from n11
         ctx.moveTo(shape.s1[0], shape.s1[1]);
 
-        const ratio = 0.7;
+        const ratio = controlRatio;
         const clockwise = shape.clockwise;
 
         // Draw the arc from n11 to n12
@@ -132,6 +135,7 @@ export class ChordEdge extends graphic.Path<ChordEdgePathProps> {
         if (isNaN(shape.sStartAngle) || isNaN(shape.tStartAngle)) {
             // Use NaN shape to avoid drawing shape.
             el.setShape(shape);
+            el.removeTextContent();
             return;
         }
 
@@ -147,6 +151,20 @@ export class ChordEdge extends graphic.Path<ChordEdgePathProps> {
                 shape: shape
             }, seriesModel, edgeIdx);
         }
+
+        setPathLabel(el, edgeData, edgeIdx, edgeModel, position => {
+            const {cx, cy, r, sStartAngle, sEndAngle, tStartAngle, tEndAngle, s1, s2, t1, t2} = el.shape;
+            if (position === 'middle') {
+                // Average the two cubic boundaries at t = 0.5.
+                const weight = controlRatio * 0.75;
+                return [
+                    cx * weight + (s1[0] + s2[0] + t1[0] + t2[0]) * (1 - weight) / 4,
+                    cy * weight + (s1[1] + s2[1] + t1[1] + t2[1]) * (1 - weight) / 4
+                ];
+            }
+            const angle = position === 'start' ? (sStartAngle + sEndAngle) / 2 : (tStartAngle + tEndAngle) / 2;
+            return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+        });
 
         toggleHoverEmphasis(
             this,

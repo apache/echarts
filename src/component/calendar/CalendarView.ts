@@ -19,7 +19,7 @@
 
 import { isString, extend, map, isFunction } from 'zrender/src/core/util';
 import * as graphic from '../../util/graphic';
-import {createTextStyle} from '../../label/labelStyle';
+import {applyModelHTMLText, createTextStyle} from '../../label/labelStyle';
 import { formatTplSimple } from '../../util/format';
 import { parsePercent } from '../../util/number';
 import type CalendarModel from '../../coord/calendar/CalendarModel';
@@ -342,6 +342,11 @@ class CalendarView extends ComponentView {
         });
         yearText.attr(this._yearTextPositionControl(yearText, posPoints[pos], orient, pos, margin));
 
+        if (calendarModel.ecModel.supportsHTMLText && yearLabel.get('renderMode') === 'html') {
+            applyModelHTMLText(yearText, yearLabel,
+                extend({text: content, componentIndex: calendarModel.componentIndex}, params)
+            );
+        }
         group.add(yearText);
     }
 
@@ -456,6 +461,11 @@ class CalendarView extends ComponentView {
                 silent: labelSilent
             });
 
+            if (calendarModel.ecModel.supportsHTMLText && monthLabel.get('renderMode') === 'html') {
+                applyModelHTMLText(monthText, monthLabel,
+                    extend({text: content, componentIndex: calendarModel.componentIndex}, params)
+                );
+            }
             group.add(monthText);
         }
     }
@@ -554,6 +564,11 @@ class CalendarView extends ComponentView {
                 silent: labelSilent
             });
 
+            if (calendarModel.ecModel.supportsHTMLText && dayLabel.get('renderMode') === 'html') {
+                applyModelHTMLText(weekText, dayLabel, {
+                    day, nameMap: nameMap[day], text: nameMap[day], componentIndex: calendarModel.componentIndex
+                });
+            }
             group.add(weekText);
         }
     }

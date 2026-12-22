@@ -278,6 +278,7 @@ class LargeSymbolDraw implements ISymbolDraw {
                 const byteOffset = child.startIndex * 4 * 2;
                 points = new Float32Array(points.buffer, byteOffset, len);
             }
+            child.softClipShape = opt.clipShape || null;
             child.setShape('points', points);
             // Reset draw cursor.
             child.reset();
@@ -287,6 +288,7 @@ class LargeSymbolDraw implements ISymbolDraw {
 
     incrementalPrepareUpdate(data: SeriesData) {
         this._clear();
+        this._data = data;
     }
 
     incrementalUpdate(

@@ -26,6 +26,7 @@ import { registerLegacyGridContainLabelImpl } from './Grid';
 import { ScaleTick } from '../../util/types';
 import OrdinalScale from '../../scale/Ordinal';
 import { makeLabelFormatter } from '../axisHelper';
+import { createAxisHTMLLabelMeasurer } from '../axisHTMLText';
 
 /**
  * [CAUTION] Never export methods other than `installLegacyGridContainLabel`.
@@ -83,6 +84,7 @@ function estimateLabelUnionRect(axis: Axis) {
 
     const axisLabelModel = axis.getLabelModel();
     const labelFormatter = makeLabelFormatter(axis);
+    const measureHTML = createAxisHTMLLabelMeasurer(axis);
 
     let rect;
     let step = 1;
@@ -97,7 +99,8 @@ function estimateLabelUnionRect(axis: Axis) {
                 value: categoryScaleExtent[0] + i
             };
         const label = labelFormatter(tick, i);
-        const unrotatedSingleRect = axisLabelModel.getTextRect(label);
+        const unrotatedSingleRect = (measureHTML && measureHTML(tick, label, i))
+            || axisLabelModel.getTextRect(label);
         const singleRect = rotateTextRect(unrotatedSingleRect, axisLabelModel.get('rotate') || 0);
 
         rect ? rect.union(singleRect) : (rect = singleRect);

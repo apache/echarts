@@ -26,6 +26,7 @@ export {
     Group,
     Image,
     Text,
+    HTMLText,
     Circle,
     Ellipse,
     Sector,

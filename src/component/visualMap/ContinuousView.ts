@@ -51,6 +51,7 @@ const HANDLE_LABEL_MERGE_MARGIN = 2;
 
 const elInner = modelUtil.makeInner<{
     hdlIdx: ContinuousVisualMapHandleIndex
+    htmlValue?: number
 }, Element>();
 
 type ContinuousVisualMapHandleIndex = 0 | 1 | 'all';
@@ -193,7 +194,7 @@ class ContinuousView extends VisualMapView {
         const orient = this._orient;
         const textStyleModel = this.visualMapModel.textStyleModel;
 
-        this.group.add(new graphic.Text({
+        const label = new graphic.Text({
             style: createTextStyle(textStyleModel, {
                 x: position[0],
                 y: position[1],
@@ -203,7 +204,9 @@ class ContinuousView extends VisualMapView {
                     || (orient === 'horizontal' ? align as TextAlign : 'center'),
                 text
             })
-        }));
+        });
+        this.applyHTMLLabel(label, 'end', text, 1 - endsIndex);
+        this.group.add(label);
     }
 
     private _renderBar(targetGroup: graphic.Group) {
@@ -661,17 +664,24 @@ class ContinuousView extends VisualMapView {
                     textPoint[1] += minimumOffset;
                 }
 
+                const value = this._dataInterval[handleIndex];
                 handleLabels[handleIndex].setStyle({
                     x: textPoint[0],
                     y: textPoint[1],
-                    text: visualMapModel.formatValueText(this._dataInterval[handleIndex]),
+                    text: visualMapModel.formatValueText(value),
                     verticalAlign: 'middle',
                     align:
                         isVertical
                             ? (this._applyTransform('left', barGroup) as TextAlign)
                             : 'center',
                 });
-                elInner(handleLabels[handleIndex]).hdlIdx = handleIndex; // May be updated if previously overlapped.
+                const info = elInner(handleLabels[handleIndex]);
+                // Background measurement and final layout use the same handle values.
+                if (info.htmlValue !== value) {
+                    this.applyHTMLLabel(handleLabels[handleIndex], 'handle', value, handleIndex);
+                    info.htmlValue = value;
+                }
+                info.hdlIdx = handleIndex; // May be updated if previously overlapped.
 
                 textPosPair[handleIndex] = new graphic.Point(textPoint[0], textPoint[1]);
                 textRectPair[handleIndex] = handleLabels[handleIndex].getBoundingRect().clone();
@@ -747,6 +757,7 @@ class ContinuousView extends VisualMapView {
             verticalAlign: isHorizontal ? align as TextVerticalAlign : 'middle',
             align: isHorizontal ? 'center' : align as TextAlign
         });
+        this.applyHTMLLabel(indicatorLabel, 'indicator', textValue, 0);
 
         const indicatorNewProps = {
             x: x,

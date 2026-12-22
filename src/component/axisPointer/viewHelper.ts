@@ -31,14 +31,13 @@ import {
 import { VectorArray } from 'zrender/src/core/vector';
 import GlobalModel from '../../model/Global';
 import IntervalScale from '../../scale/Interval';
-import Axis2D from '../../coord/cartesian/Axis2D';
 import { AxisPointerElementOptions } from './BaseAxisPointer';
 import { AxisBaseModel } from '../../coord/AxisBaseModel';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import type CartesianAxisModel from '../../coord/cartesian/AxisModel';
 import Model from '../../model/Model';
 import { PathStyleProps } from 'zrender/src/graphic/Path';
-import { createTextStyle } from '../../label/labelStyle';
+import { applyHTMLText, createTextStyle } from '../../label/labelStyle';
 import type SingleAxisModel from '../../coord/single/AxisModel';
 import { calcBandWidth } from '../../coord/axisBand';
 import { mathMax, mathMin } from '../../util/number';
@@ -84,34 +83,42 @@ export function buildLabelElOption(
     }
 ) {
     const value = axisPointerModel.get('value');
-    const text = getValueLabel(
-        value, axisModel.axis, axisModel.ecModel,
-        axisPointerModel.get('seriesDataIndices'),
-        {
-            precision: axisPointerModel.get(['label', 'precision']),
-            formatter: axisPointerModel.get(['label', 'formatter'])
-        }
-    );
     const labelModel = axisPointerModel.getModel('label');
+    const axis = axisModel.axis;
+    const seriesData = axisPointerModel.get('seriesDataIndices');
+    const html = axisModel.ecModel.supportsHTMLText && labelModel.get('show')
+        && labelModel.get('renderMode') === 'html';
+    const params = html && getLabelParams(axis.scale.parse(value), axis, axisModel.ecModel, seriesData);
+    const text = getValueLabel(value, axis, axisModel.ecModel, seriesData, {
+        precision: labelModel.get('precision'),
+        formatter: labelModel.get('formatter'),
+        params
+    });
     const paddings = formatUtil.normalizeCssArray(labelModel.get('padding') || 0);
-
     const font = labelModel.getFont();
-    const textRect = textContain.getBoundingRect(text, font);
 
-    const position = labelPos.position;
-    const width = textRect.width + paddings[1] + paddings[3];
-    const height = textRect.height + paddings[0] + paddings[2];
-
-    // Adjust by align.
-    const align = labelPos.align;
-    align === 'right' && (position[0] -= width);
-    align === 'center' && (position[0] -= width / 2);
-    const verticalAlign = labelPos.verticalAlign;
-    verticalAlign === 'bottom' && (position[1] -= height);
-    verticalAlign === 'middle' && (position[1] -= height / 2);
-
-    // Not overflow ec container
-    confineInContainer(position, width, height, api);
+    // Resolve the factory on the actual label so a moving pointer can reuse its DOM node.
+    // Confinement and animation must use the resulting dimensions, including at the chart edges.
+    elOption.layoutLabel = labelEl => {
+        if (html || labelEl.style.html) {
+            applyHTMLText(labelEl, {
+                renderMode: html ? 'html' : 'richText',
+                htmlFormatter: labelModel.get('htmlFormatter'),
+                htmlLayout: labelModel.get('htmlLayout'),
+                htmlPriority: labelModel.get('htmlPriority')
+            }, zrUtil.extend({text}, params), false, labelModel.ecModel);
+        }
+        const rect = labelEl.style.html ? labelEl.getBoundingRect() : textContain.getBoundingRect(text, font);
+        const width = labelEl.style.html ? rect.width : rect.width + paddings[1] + paddings[3];
+        const height = labelEl.style.html ? rect.height : rect.height + paddings[0] + paddings[2];
+        const {position, align, verticalAlign} = labelPos;
+        align === 'right' && (position[0] -= width);
+        align === 'center' && (position[0] -= width / 2);
+        verticalAlign === 'bottom' && (position[1] -= height);
+        verticalAlign === 'middle' && (position[1] -= height / 2);
+        confineInContainer(position, width, height, api);
+        return {x: position[0], y: position[1]};
+    };
 
     let bgColor = labelModel.get('backgroundColor') as ZRColor;
     if (!bgColor || bgColor === 'auto') {
@@ -119,9 +126,6 @@ export function buildLabelElOption(
     }
 
     elOption.label = {
-        // shape: {x: 0, y: 0, width: width, height: height, r: labelModel.get('borderRadius')},
-        x: position[0],
-        y: position[1],
         style: createTextStyle(labelModel, {
             text: text,
             font: font,
@@ -144,6 +148,27 @@ function confineInContainer(position: number[], width: number, height: number, a
     position[1] = Math.max(position[1], 0);
 }
 
+function getLabelParams(
+    value: number,
+    axis: Axis,
+    ecModel: GlobalModel,
+    seriesDataIndices: CommonAxisPointerOption['seriesDataIndices']
+) {
+    const params = {
+        value: axisHelper.getAxisRawValue(axis, {value}),
+        axisDimension: axis.dim,
+        axisIndex: axis.model.componentIndex,
+        seriesData: [] as CallbackDataParams[]
+    };
+    zrUtil.each(seriesDataIndices, function (idxItem) {
+        const series = ecModel.getSeriesByIndex(idxItem.seriesIndex);
+        const dataIndex = idxItem.dataIndexInside;
+        const dataParams = series && series.getDataParams(dataIndex);
+        dataParams && params.seriesData.push(dataParams);
+    });
+    return params;
+}
+
 export function getValueLabel(
     value: ScaleDataValue,
     axis: Axis,
@@ -152,6 +177,7 @@ export function getValueLabel(
     opt?: {
         precision?: number | 'auto'
         formatter?: CommonAxisPointerOption['label']['formatter']
+        params?: ReturnType<typeof getLabelParams>
     }
 ): string {
     value = axis.scale.parse(value);
@@ -167,24 +193,11 @@ export function getValueLabel(
     const formatter = opt.formatter;
 
     if (formatter) {
-        const params = {
-            value: axisHelper.getAxisRawValue(axis, {value}),
-            axisDimension: axis.dim,
-            axisIndex: (axis as Axis2D).index,  // Only Carteian Axis has index
-            seriesData: [] as CallbackDataParams[]
-        };
-        zrUtil.each(seriesDataIndices, function (idxItem) {
-            const series = ecModel.getSeriesByIndex(idxItem.seriesIndex);
-            const dataIndex = idxItem.dataIndexInside;
-            const dataParams = series && series.getDataParams(dataIndex);
-            dataParams && params.seriesData.push(dataParams);
-        });
-
         if (zrUtil.isString(formatter)) {
             text = zrUtil.stringReplace(formatter, '{value}', text);
         }
         else if (zrUtil.isFunction(formatter)) {
-            text = formatter(params);
+            text = formatter(opt.params || getLabelParams(value, axis, ecModel, seriesDataIndices));
         }
     }
 

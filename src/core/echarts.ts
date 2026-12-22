@@ -17,6 +17,8 @@
 * under the License.
 */
 import * as zrender from 'zrender/src/zrender';
+import {getHTMLLayoutResult, resetHTMLLayout, layoutHTMLLabels} from '../label/htmlLabelLayout';
+import {supportsHTMLText} from 'zrender/src/graphic/HTMLText';
 import {
     assert,
     each,
@@ -446,6 +448,7 @@ export type EChartsInitOpts = {
     renderer?: RendererType,
     devicePixelRatio?: number,
     useDirtyRect?: boolean,
+    htmlText?: zrender.ZRenderInitOpt['htmlText'],
     useCoarsePointer?: boolean,
     pointerSize?: number,
     ssr?: boolean,
@@ -468,6 +471,8 @@ class ECharts extends Eventful<ECEventDefinition> {
     private _ssr: boolean;
 
     private _zr: zrender.ZRenderType;
+
+    private _htmlReadyWaiters: ((updated: boolean) => void)[];
 
     private _dom: HTMLElement;
 
@@ -575,6 +580,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             height: opts.height,
             ssr: opts.ssr,
             useDirtyRect: retrieve2(opts.useDirtyRect, defaultUseDirtyRect),
+            htmlText: opts.htmlText,
             useCoarsePointer: retrieve2(opts.useCoarsePointer, defaultCoarsePointer),
             pointerSize: opts.pointerSize
         });
@@ -642,6 +648,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             catch (e) {
                 this[IN_EC_CYCLE_KEY] = false;
                 this[PENDING_UPDATE] = null;
+                this._resolveHTMLUpdate(false);
                 throw e;
             }
 
@@ -698,6 +705,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             // Call flush explicitly for trigger finished event.
             if (!scheduler.unfinished) {
                 this._zr.flush();
+                this._resolveHTMLUpdate(true);
             }
             // Else, zr flushing be ensue within the same frame,
             // because zr flushing is after onframe event.
@@ -714,6 +722,59 @@ class ECharts extends Eventful<ECEventDefinition> {
 
     getZr(): zrender.ZRenderType {
         return this._zr;
+    }
+
+    /** Latest placement counts and optional screen-space diagnostics. */
+    getHTMLLabelLayout() {
+        return getHTMLLayoutResult(this._api);
+    }
+
+    /** Wait for the pending option and its HTML paint within a single timeout budget. */
+    whenHTMLTextReady(timeout?: number) {
+        if (this._disposed) {
+            // This opt-in API must preserve ZRender's promise contract after _zr is released.
+            // eslint-disable-next-line no-restricted-globals
+            return Promise.resolve(false);
+        }
+        if (!this[PENDING_UPDATE] && !this._scheduler.unfinished) {
+            // dispatchAction normally applies emphasis, blur and selection on the next frame.
+            if (!this[IN_EC_CYCLE_KEY]) {
+                applyChangedStates(this);
+            }
+            return this._zr.whenHTMLTextReady(timeout == null ? undefined : timeout);
+        }
+        const budget = timeout == null ? 2500 : timeout;
+        const start = +(new Date());
+        // The public updated event is suppressed by silent updates.
+        // eslint-disable-next-line no-restricted-globals
+        return new Promise<boolean>(resolve => {
+            const waiters = this._htmlReadyWaiters || (this._htmlReadyWaiters = []);
+            const done = (updated: boolean) => {
+                clearTimeout(timer);
+                const remaining = budget - (+(new Date()) - start);
+                resolve(updated && !this._disposed && remaining >= 0
+                    ? this._zr.whenHTMLTextReady(remaining) : false);
+            };
+            const timer = setTimeout(() => {
+                waiters.splice(indexOf(waiters, done), 1);
+                done(false);
+            }, budget);
+            waiters.push(done);
+        });
+    }
+
+    private _resolveHTMLUpdate(updated: boolean) {
+        // Lazy updates, appendData and interrupted progressive renders share one deadline.
+        if (updated && (this[PENDING_UPDATE] || this._scheduler.unfinished)) {
+            return;
+        }
+        const waiters = this._htmlReadyWaiters;
+        if (waiters) {
+            this._htmlReadyWaiters = null;
+            for (let i = 0; i < waiters.length; i++) {
+                waiters[i](updated);
+            }
+        }
     }
 
     isSSR(): boolean {
@@ -772,6 +833,8 @@ class ECharts extends Eventful<ECEventDefinition> {
             const ecModel = this._model = new GlobalModel();
             ecModel.scheduler = this._scheduler;
             ecModel.ssr = this._ssr;
+            ecModel.supportsHTMLText = !this._ssr && this._zr.painter.getType() === 'canvas'
+                && supportsHTMLText();
             ecModel.init(null, null, null, theme, this._locale, optionManager);
         }
 
@@ -801,6 +864,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             catch (e) {
                 this[PENDING_UPDATE] = null;
                 this[IN_EC_CYCLE_KEY] = false;
+                this._resolveHTMLUpdate(false);
 
                 throw e;
             }
@@ -1407,6 +1471,7 @@ class ECharts extends Eventful<ECEventDefinition> {
             return;
         }
         this._disposed = true;
+        this._resolveHTMLUpdate(false);
 
         const dom = this.getDom();
         if (dom) {
@@ -1783,12 +1848,17 @@ class ECharts extends Eventful<ECEventDefinition> {
 
             ecModel.setUpdatePayload(payload);
 
+            const relayout = ecModel.supportsHTMLText && method === 'updateAxisPointer'
+                && !ecIns._scheduler.unfinished;
+            relayout && resetHTMLLayout(ecIns._api);
+
             // broadcast (e.g., for ':updateAxisPointer')
             if (!mainType) {
                 // FIXME
                 // Chart will not be update directly here, except set dirty.
                 // But there is no such scenario now.
                 each([].concat(ecIns._componentsViews).concat(ecIns._chartsViews), callView);
+                relayout && layoutHTMLLabels(ecModel, ecIns._api);
                 return;
             }
 
@@ -1860,6 +1930,8 @@ class ECharts extends Eventful<ECEventDefinition> {
                     mainType === 'series' ? '_chartsMap' : '_componentsMap'
                 ][model.__viewId]);
             }, ecIns);
+
+            relayout && layoutHTMLLabels(ecModel, ecIns._api);
 
             function callView(view: ComponentView | ChartView) {
                 view && view.__alive && (view as any)[method] && (view as any)[method](
@@ -2283,6 +2355,9 @@ class ECharts extends Eventful<ECEventDefinition> {
         };
 
         triggerUpdatedEvent = function (this: ECharts, silent): void {
+            if (!this[PENDING_UPDATE]) {
+                this._resolveHTMLUpdate(true);
+            }
             !silent && this.trigger('updated');
         };
 
@@ -2301,7 +2376,21 @@ class ECharts extends Eventful<ECEventDefinition> {
         bindRenderedEvent = function (zr: zrender.ZRenderType, ecIns: ECharts): void {
             zr.on('rendered', function (params: RenderedEventParam) {
 
+                // ARIA runs before painting. Only the painter knows which live nodes
+                // survived culling, fallback and layer changes in the current frame.
+                const model = ecIns._model;
+                if (model && model.htmlAriaRole && zr.painter && zr.painter.hasInteractiveHTMLText) {
+                    const role = zr.painter.hasInteractiveHTMLText() ? 'group' : 'img';
+                    if (role !== model.htmlAriaRole && zr.dom && zr.dom.getAttribute('role') === model.htmlAriaRole) {
+                        zr.dom.setAttribute('role', role);
+                        model.htmlAriaRole = role;
+                    }
+                }
                 ecIns.trigger('rendered', params);
+                // The canvas paint listener schedules the next render. Avoid a busy refresh loop.
+                if (zr.painter && zr.painter.hasPendingHTMLText && zr.painter.hasPendingHTMLText()) {
+                    return;
+                }
                 // The `finished` event should not be triggered repeatedly,
                 // so it should only be triggered when rendering indeed happens
                 // in zrender. (Consider the case that dispatchAction is keep
@@ -2436,6 +2525,7 @@ class ECharts extends Eventful<ECEventDefinition> {
         ) => {
             allocateZlevels(ecModel);
 
+            resetHTMLLayout(api);
             renderComponents(ecIns, ecModel, api, payload, updateParams);
 
             each(ecIns._chartsViews, function (chart: ChartView) {

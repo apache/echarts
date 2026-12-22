@@ -20,12 +20,12 @@
 import * as zrUtil from 'zrender/src/core/util';
 import * as graphic from '../../util/graphic';
 import { toggleHoverEmphasis, SPECIAL_STATES, DISPLAY_STATES } from '../../util/states';
-import { createTextStyle } from '../../label/labelStyle';
+import { createTextStyle, setHTMLLabel } from '../../label/labelStyle';
 import { TreeNode } from '../../data/Tree';
 import SunburstSeriesModel, { SunburstSeriesNodeItemOption, SunburstSeriesOption } from './SunburstSeries';
 import GlobalModel from '../../model/Global';
 import { PathStyleProps } from 'zrender/src/graphic/Path';
-import { ColorString } from '../../util/types';
+import { ColorString, SeriesLabelOption } from '../../util/types';
 import Model from '../../model/Model';
 import { getECData } from '../../util/innerStore';
 import { getSectorCornerRadius } from '../helper/sectorHelper';
@@ -181,7 +181,8 @@ class SunburstPiece extends graphic.Sector {
             && !(labelMinAngle != null && Math.abs(angle) < labelMinAngle);
         label.ignore = !isNormalShown;
 
-        // TODO use setLabelStyle
+        // Keep the sunburst sector-specific alignment and rotation, but share HTML ownership.
+        const useHTML = normalLabelModel.get('renderMode') === 'html';
         zrUtil.each(DISPLAY_STATES, (stateName) => {
 
             const labelStateModel = stateName === 'normal' ? itemModel.getModel('label')
@@ -202,6 +203,14 @@ class SunburstPiece extends graphic.Sector {
             const isShown = labelStateModel.get('show');
             if (isShown != null && !isNormal) {
                 state.ignore = !isShown;
+            }
+
+            if (seriesModel.ecModel.supportsHTMLText) {
+                setHTMLLabel(
+                    label, state.style, labelStateModel as Model<SeriesLabelOption>, stateName,
+                    {labelFetcher: seriesModel, labelDataIndex: dataIndex},
+                    useHTML, isNormal || isShown == null ? isNormalShown : isShown
+                );
             }
 
             const labelPosition = getLabelAttr(labelStateModel, 'position');

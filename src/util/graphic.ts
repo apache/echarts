@@ -24,6 +24,7 @@ import Path, { PathProps } from 'zrender/src/graphic/Path';
 import Transformable, { copyTransform } from 'zrender/src/core/Transformable';
 import ZRImage, { ImageStyleProps } from 'zrender/src/graphic/Image';
 import Group from 'zrender/src/graphic/Group';
+import HTMLText from 'zrender/src/graphic/HTMLText';
 import ZRText from 'zrender/src/graphic/Text';
 import Circle from 'zrender/src/graphic/shape/Circle';
 import Ellipse from 'zrender/src/graphic/shape/Ellipse';
@@ -964,6 +965,7 @@ export {
     Group,
     ZRImage as Image,
     ZRText as Text,
+    HTMLText,
     Circle,
     Ellipse,
     Sector,
