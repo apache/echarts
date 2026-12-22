@@ -19,7 +19,7 @@
 
 import Path, {PathProps} from 'zrender/src/graphic/Path';
 import Group from 'zrender/src/graphic/Group';
-import {extend, each, map} from 'zrender/src/core/util';
+import {defaults, extend, each, map} from 'zrender/src/core/util';
 import {BuiltinTextPosition} from 'zrender/src/core/types';
 import {SectorProps} from 'zrender/src/graphic/shape/Sector';
 import {RectProps} from 'zrender/src/graphic/shape/Rect';
@@ -32,7 +32,7 @@ import {
     traverseElements
 } from '../../util/graphic';
 import { getECData } from '../../util/innerStore';
-import { setStatesStylesFromModel, toggleHoverEmphasis } from '../../util/states';
+import { toggleHoverEmphasis } from '../../util/states';
 import { setLabelStyle, getLabelStatesModels, setLabelValueAnimation, labelInner } from '../../label/labelStyle';
 import {throttle} from '../../util/throttle';
 import {createClipPath} from '../helper/createClipPathFromCoordSys';
@@ -237,9 +237,14 @@ class BarView extends ChartView {
             bgEls[dataIndex] = bgEl;
             return bgEl;
         };
+
+        // Without item options, all bars share the options of the series.
+        const seriesItemModel = data.hasItemOption ? null : seriesModel as Model<BarDataItemOption>;
+        const seriesScope = seriesItemModel && makeStyleScope(seriesItemModel);
+
         data.diff(oldData)
             .add(function (dataIndex) {
-                const itemModel = data.getItemModel<BarDataItemOption>(dataIndex);
+                const itemModel = seriesItemModel || data.getItemModel<BarDataItemOption>(dataIndex);
                 const layout = getLayout[coord.type](data, dataIndex, itemModel);
                 if (!layout) {
                     return;
@@ -285,7 +290,7 @@ class BarView extends ChartView {
                 }
 
                 updateStyle(
-                    el, data, dataIndex, itemModel, layout,
+                    el, data, dataIndex, itemModel, seriesScope || makeStyleScope(itemModel), layout,
                     seriesModel, isHorizontalOrRadial, coord.type === 'polar'
                 );
                 if (isInitSort) {
@@ -313,7 +318,7 @@ class BarView extends ChartView {
                 el.ignore = isClipped;
             })
             .update(function (newIndex, oldIndex) {
-                const itemModel = data.getItemModel<BarDataItemOption>(newIndex);
+                const itemModel = seriesItemModel || data.getItemModel<BarDataItemOption>(newIndex);
                 const layout = getLayout[coord.type](data, newIndex, itemModel);
                 if (!layout) {
                     return;
@@ -403,7 +408,7 @@ class BarView extends ChartView {
                 // Especially not change label.
                 else {
                     updateStyle(
-                        el, data, newIndex, itemModel, layout,
+                        el, data, newIndex, itemModel, seriesScope || makeStyleScope(itemModel), layout,
                         seriesModel, isHorizontalOrRadial, coord.type === 'polar'
                     );
                 }
@@ -981,11 +986,30 @@ function createPolarPositionMapping(isRadial: boolean)
     })(isRadial);
 }
 
+function makeStyleScope(itemModel: Model<BarDataItemOption>) {
+    const emphasisModel = itemModel.getModel('emphasis');
+    return {
+        borderRadius: itemModel.get(['itemStyle', 'borderRadius']) as number | number[] || 0,
+        cursor: itemModel.getShallow('cursor'),
+        labelStatesModels: getLabelStatesModels(itemModel),
+        focus: emphasisModel.get('focus'),
+        blurScope: emphasisModel.get('blurScope'),
+        emphasisDisabled: emphasisModel.get('disabled'),
+        stateStyles: {
+            emphasis: emphasisModel.getModel('itemStyle').getItemStyle(),
+            blur: itemModel.getModel(['blur', 'itemStyle']).getItemStyle(),
+            select: itemModel.getModel(['select', 'itemStyle']).getItemStyle()
+        }
+    };
+}
+
 function updateStyle(
     el: BarPossiblePath,
     data: SeriesData,
     dataIndex: number,
     itemModel: Model<BarDataItemOption>,
+    // May be shared by all bars of the series, do not modify.
+    scope: ReturnType<typeof makeStyleScope>,
     layout: RectLayout | SectorLayout,
     seriesModel: BarSeriesModel,
     isHorizontalOrRadial: boolean,
@@ -994,9 +1018,7 @@ function updateStyle(
     const style = data.getItemVisual(dataIndex, 'style');
 
     if (!isPolar) {
-        const borderRadius = itemModel
-            .get(['itemStyle', 'borderRadius']) as number | number[] || 0;
-        (el as Rect).setShape('r', borderRadius);
+        (el as Rect).setShape('r', scope.borderRadius);
     }
     else if (!seriesModel.get('roundCap')) {
         const sectorShape = (el as Sector).shape;
@@ -1011,8 +1033,7 @@ function updateStyle(
 
     el.useStyle(style);
 
-    const cursorStyle = itemModel.getShallow('cursor');
-    cursorStyle && (el as Path).attr('cursor', cursorStyle);
+    scope.cursor && (el as Path).attr('cursor', scope.cursor);
 
     const labelPositionOutside = isPolar
         ? (isHorizontalOrRadial
@@ -1026,7 +1047,7 @@ function updateStyle(
             ? getLabelPositionForHorizontal(layout as RectLayout, seriesModel.coordinateSystem)
             : getLabelPositionForVertical(layout as RectLayout, seriesModel.coordinateSystem));
 
-    const labelStatesModels = getLabelStatesModels(itemModel);
+    const labelStatesModels = scope.labelStatesModels;
 
     setLabelStyle(
         el, labelStatesModels,
@@ -1059,16 +1080,17 @@ function updateStyle(
         (value: number) => getDefaultInterpolatedLabel(data, value)
     );
 
-    const emphasisModel = itemModel.getModel(['emphasis']);
-    toggleHoverEmphasis(el, emphasisModel.get('focus'), emphasisModel.get('blurScope'), emphasisModel.get('disabled'));
-    setStatesStylesFromModel(el, itemModel);
+    toggleHoverEmphasis(el, scope.focus, scope.blurScope, scope.emphasisDisabled);
+    each(scope.stateStyles, (style, stateName) => {
+        el.ensureState(stateName).style = style;
+    });
 
     if (isZeroOnPolar(layout as SectorLayout)) {
         el.style.fill = 'none';
         el.style.stroke = 'none';
         each(el.states, (state) => {
             if (state.style) {
-                state.style.fill = state.style.stroke = 'none';
+                state.style = defaults({fill: 'none', stroke: 'none'}, state.style);
             }
         });
     }
