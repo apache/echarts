@@ -177,4 +177,43 @@ describe('radar_axisType', function () {
         expect(radarModel2.get('indicator')[0]).not.toHaveProperty('min');
         expect(radarModel2.coordinateSystem.getIndicatorAxes()[0].model.get('min')).toBeUndefined();
     });
+
+    it('falls back to center for non-positive values on log radar axis', function () {
+        chart.setOption({
+            radar: {
+                axisType: 'log',
+                startAngle: 90,
+                indicator: [
+                    { name: 'A', max: 10000 },
+                    { name: 'B', max: 10000 },
+                    { name: 'C', max: 10000 }
+                ]
+            },
+            series: [{
+                type: 'radar',
+                data: [
+                    { value: [0, 100, 1000] },
+                    { value: [-10, 100, 1000] }
+                ]
+            }]
+        });
+
+        const radarModel = getECModel(chart).getComponent('radar', 0) as RadarModel;
+        const coordSys = radarModel.coordinateSystem;
+        const center = [coordSys.cx, coordSys.cy];
+        const data = getECModel(chart).getSeriesByIndex(0).getData();
+
+        [0, 1].forEach(function (dataIndex) {
+            const points = data.getItemLayout(dataIndex) as number[][];
+            expect(points.length).toBe(4);
+            points.forEach(function (pt) {
+                expect(isFinite(pt[0])).toBe(true);
+                expect(isFinite(pt[1])).toBe(true);
+            });
+            expect(points[0]).toEqual(center);
+            expect(points[1]).toEqual(coordSys.dataToPoint(100, 1));
+            expect(points[2]).toEqual(coordSys.dataToPoint(1000, 2));
+            expect(points[3]).toEqual(points[0]);
+        });
+    });
 });
