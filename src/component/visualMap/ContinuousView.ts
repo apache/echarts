@@ -32,7 +32,7 @@ import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import Element, { ElementEvent } from 'zrender/src/Element';
 import { TextVerticalAlign, TextAlign } from 'zrender/src/core/types';
-import { ColorString, Payload } from '../../util/types';
+import { ColorString, Payload, ZRColor } from '../../util/types';
 import { parsePercent } from 'zrender/src/contain/text';
 import { setAsHighDownDispatcher } from '../../util/states';
 import { createSymbol } from '../../util/symbol';
@@ -77,7 +77,7 @@ type TargetDataIndices = ReturnType<ContinuousModel['findTargetDataIndices']>;
 type BarVisual = {
     barColor: LinearGradient,
     barPoints: number[][]
-    handlesColor: ColorString[]
+    handlesColor: ZRColor[]
 };
 
 type Direction = 'left' | 'right' | 'top' | 'bottom';
@@ -525,6 +525,7 @@ class ContinuousView extends VisualMapView {
             convertOpacityToAlpha: true
         };
         const colorStops = this._makeColorGradient(dataInterval, opts);
+        const handleColor = this.visualMapModel.get(['handleStyle', 'color']);
 
         const symbolSizes = [
             this.getControllerVisual(dataInterval[0], 'symbolSize', opts) as number,
@@ -535,7 +536,7 @@ class ContinuousView extends VisualMapView {
         return {
             barColor: new LinearGradient(0, 0, 0, 1, colorStops),
             barPoints: barPoints,
-            handlesColor: [
+            handlesColor: handleColor != null ? [handleColor, handleColor] : [
                 colorStops[0].color,
                 colorStops[colorStops.length - 1].color
             ]

@@ -18,6 +18,7 @@
 * under the License.
 */
 
+import Path from 'zrender/src/graphic/Path';
 import { createChart, getECModel } from '../../../core/utHelper';
 import { EChartsType } from '../../../../../src/echarts';
 import { EChartsOption } from '../../../../../src/export/option';
@@ -35,6 +36,30 @@ describe('vsiaulMap_setOption', function () {
 
     afterEach(function () {
         chart.dispose();
+    });
+
+    it('uses the range colors until a handle color is specified', function () {
+        function getHandleColors() {
+            return chart.getZr().storage.getDisplayList(true)
+                .filter((el): el is Path => el instanceof Path && el.style.stroke === '#123456')
+                .map(el => el.style.fill);
+        }
+
+        chart.setOption({
+            animation: false,
+            visualMap: {
+                type: 'continuous',
+                calculable: true,
+                min: 0,
+                max: 100,
+                inRange: { color: ['blue', 'red'] },
+                handleStyle: { borderColor: '#123456' }
+            }
+        });
+        expect(getHandleColors()).toEqual(['rgba(0,0,255,1)', 'rgba(255,0,0,1)']);
+
+        chart.setOption({ visualMap: { handleStyle: { color: 'green' } } });
+        expect(getHandleColors()).toEqual(['green', 'green']);
     });
 
     it('defaultTargetController', function (done) {
