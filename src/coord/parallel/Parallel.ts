@@ -499,7 +499,9 @@ function layoutAxisWithoutExpand(
     axisIndex: number,
     layoutInfo: ParallelCoordinateSystemLayoutInfo
 ): ParallelAxisLayoutPositionInfo {
-    const step = layoutInfo.layoutLength / (layoutInfo.axisCount - 1);
+    // A single-axis parallel chart has no gap to divide by; without the clamp
+    // `step` is Infinity and every position becomes NaN.
+    const step = layoutInfo.layoutLength / mathMax(layoutInfo.axisCount - 1, 1);
     return {
         position: step * axisIndex,
         axisNameAvailableWidth: step,
