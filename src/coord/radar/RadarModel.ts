@@ -76,8 +76,7 @@ export interface RadarOption extends
 
     shape?: 'polygon' | 'circle'
 
-    // TODO. axisType seems to have issue.
-    // axisType?: 'value' | 'log'
+    axisType?: 'value' | 'log'
 
     axisLine?: AxisBaseOption['axisLine']
     axisTick?: AxisBaseOption['axisTick']
@@ -104,8 +103,7 @@ export interface RadarOption extends
 }
 
 export type InnerIndicatorAxisOption = AxisBaseOption & {
-    // TODO Use type?
-    // axisType?: 'value' | 'log'
+    axisType?: 'value' | 'log'
     showName?: boolean
 };
 
@@ -124,7 +122,7 @@ class RadarModel extends ComponentModel<RadarOption> implements CoordinateSystem
         const scale = this.get('scale');
         const axisLine = this.get('axisLine');
         const axisTick = this.get('axisTick');
-        // let axisType = this.get('axisType');
+        const axisType = this.get('axisType');
         const axisLabel = this.get('axisLabel');
         const nameTextStyle = this.get('axisName');
         const showName = this.get(['axisName', 'show']);
@@ -133,12 +131,15 @@ class RadarModel extends ComponentModel<RadarOption> implements CoordinateSystem
         const triggerEvent = this.get('triggerEvent');
 
         const indicatorModels = zrUtil.map(this.get('indicator') || [], function (indicatorOpt) {
+            const indicatorAxisType = indicatorOpt.axisType || axisType;
             // PENDING
-            if (indicatorOpt.max != null && indicatorOpt.max > 0 && !indicatorOpt.min) {
-                indicatorOpt.min = 0;
-            }
-            else if (indicatorOpt.min != null && indicatorOpt.min < 0 && !indicatorOpt.max) {
-                indicatorOpt.max = 0;
+            if (indicatorAxisType !== 'log') {
+                if (indicatorOpt.max != null && indicatorOpt.max > 0 && !indicatorOpt.min) {
+                    indicatorOpt.min = 0;
+                }
+                else if (indicatorOpt.min != null && indicatorOpt.min < 0 && !indicatorOpt.max) {
+                    indicatorOpt.max = 0;
+                }
             }
             let iNameTextStyle = nameTextStyle;
             if (indicatorOpt.color != null) {
@@ -154,7 +155,7 @@ class RadarModel extends ComponentModel<RadarOption> implements CoordinateSystem
                 scale: scale,
                 axisLine: axisLine,
                 axisTick: axisTick,
-                // axisType: axisType,
+                axisType: axisType,
                 axisLabel: axisLabel,
                 // Compatible with 2 and use text
                 name: indicatorOpt.text,
@@ -238,7 +239,7 @@ class RadarModel extends ComponentModel<RadarOption> implements CoordinateSystem
         ),
         axisLabel: defaultsShow(valueAxisDefault.axisLabel, false),
         axisTick: defaultsShow(valueAxisDefault.axisTick, false),
-        // axisType: 'value',
+        axisType: 'value',
         splitLine: defaultsShow(valueAxisDefault.splitLine, true),
         splitArea: defaultsShow(valueAxisDefault.splitArea, true),
 
