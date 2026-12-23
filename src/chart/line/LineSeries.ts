@@ -113,6 +113,13 @@ export interface LineSeriesOption extends SeriesOption<LineStateOption<CallbackD
 
     connectNulls?: boolean
 
+    /**
+     * Style of the line segments that connect across null data.
+     * Only works when `connectNulls` is `true`.
+     * Unspecified properties are inherited from `lineStyle`.
+     */
+    nullLineStyle?: LineStyleOption
+
     showSymbol?: boolean
     // false | 'auto': follow the label interval strategy.
     // true: show all symbols.

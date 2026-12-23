@@ -42,6 +42,7 @@ import type {
     ECElement,
     DisplayState,
     LabelOption,
+    LineStyleOption,
     ParsedValue
 } from '../../util/types';
 import type OrdinalScale from '../../scale/Ordinal';
@@ -146,6 +147,9 @@ function getStackedOnPoints(
  * @param coordSys coordinate system
  * @param stepTurnAt 'start' | 'end' | 'middle' | true
  * @param connectNulls whether to connect nulls
+ * @param markNulls whether to separate the points of the segments that connect
+ *        across null data with illegal points, so that these segments can be
+ *        recognized when drawing. Only used when `connectNulls` is true.
  * @returns converted point positions
  */
 function turnPointsIntoStep(
@@ -153,7 +157,8 @@ function turnPointsIntoStep(
     basePoints: ArrayLike<number> | null,
     coordSys: Cartesian2D | Polar,
     stepTurnAt: 'start' | 'end' | 'middle',
-    connectNulls: boolean
+    connectNulls: boolean,
+    markNulls: boolean
 ): number[] {
     const baseAxis = coordSys.getBaseAxis();
     const baseIndex = baseAxis.dim === 'x' || baseAxis.dim === 'radius' ? 0 : 1;
@@ -164,7 +169,10 @@ function turnPointsIntoStep(
     const pt: number[] = [];
     const nextPt: number[] = [];
     const filteredPoints = [];
+    // Whether the segment before the filtered point should be marked.
+    const acrossNull: boolean[] = [];
     if (connectNulls) {
+        let hasNull = false;
         for (i = 0; i < points.length; i += 2) {
             /**
              * For areaStyle of stepped lines, `stackedOnPoints` should be
@@ -174,10 +182,21 @@ function turnPointsIntoStep(
             const reference = basePoints || points;
             if (!isPointIllegal(reference[i], reference[i + 1])) {
                 filteredPoints.push(points[i], points[i + 1]);
+                acrossNull.push(markNulls && hasNull);
+                hasNull = false;
+            }
+            else {
+                hasNull = true;
             }
         }
         points = filteredPoints;
     }
+
+    function pushTurningPoint(pt: number[], isAcrossNull: boolean) {
+        isAcrossNull && stepPoints.push(NaN, NaN);
+        stepPoints.push(pt[0], pt[1]);
+    }
+
     for (i = 0; i < points.length - 2; i += 2) {
         nextPt[0] = points[i + 2];
         nextPt[1] = points[i + 3];
@@ -185,11 +204,12 @@ function turnPointsIntoStep(
         pt[1] = points[i + 1];
         stepPoints.push(pt[0], pt[1]);
 
+        const isAcrossNull = acrossNull[i / 2 + 1];
         switch (stepTurnAt) {
             case 'end':
                 stepPt[baseIndex] = nextPt[baseIndex];
                 stepPt[1 - baseIndex] = pt[1 - baseIndex];
-                stepPoints.push(stepPt[0], stepPt[1]);
+                pushTurningPoint(stepPt, isAcrossNull);
                 break;
             case 'middle':
                 const middle = (pt[baseIndex] + nextPt[baseIndex]) / 2;
@@ -197,15 +217,16 @@ function turnPointsIntoStep(
                 stepPt[baseIndex] = stepPt2[baseIndex] = middle;
                 stepPt[1 - baseIndex] = pt[1 - baseIndex];
                 stepPt2[1 - baseIndex] = nextPt[1 - baseIndex];
-                stepPoints.push(stepPt[0], stepPt[1]);
-                stepPoints.push(stepPt2[0], stepPt2[1]);
+                pushTurningPoint(stepPt, isAcrossNull);
+                pushTurningPoint(stepPt2, isAcrossNull);
                 break;
             default:
                 // default is start
                 stepPt[baseIndex] = pt[baseIndex];
                 stepPt[1 - baseIndex] = nextPt[1 - baseIndex];
-                stepPoints.push(stepPt[0], stepPt[1]);
+                pushTurningPoint(stepPt, isAcrossNull);
         }
+        isAcrossNull && stepPoints.push(NaN, NaN);
     }
     // Last points
     stepPoints.push(points[i++], points[i++]);
@@ -608,6 +629,8 @@ class LineView extends ChartView {
     _endLabel: graphic.Text;
 
     _polyline: ECPolyline;
+    // Draws the segments across null data if `nullLineStyle` is specified.
+    _nullPolyline?: ECPolyline;
     _polygon?: ECPolygon;
 
     _stackedOnPoints: ArrayLike<number>;
@@ -662,6 +685,8 @@ class LineView extends ChartView {
         const showSymbol = seriesModel.get('showSymbol');
 
         const connectNulls = seriesModel.get('connectNulls');
+        const nullLineStyleModel = seriesModel.getModel('nullLineStyle', lineStyleModel);
+        const showNullLine = !!connectNulls && !nullLineStyleModel.isEmpty();
 
         const isIgnoreFunc = showSymbol && !isCoordSysPolar
             && getIsIgnoreFunc(seriesModel, data, coordSys as Cartesian2D);
@@ -724,10 +749,12 @@ class LineView extends ChartView {
 
             if (step) {
                 if (stackedOnPoints) {
-                    stackedOnPoints = turnPointsIntoStep(stackedOnPoints, points, coordSys, step, connectNulls);
+                    stackedOnPoints = turnPointsIntoStep(
+                        stackedOnPoints, points, coordSys, step, connectNulls, showNullLine
+                    );
                 }
                 // TODO If stacked series is not step
-                points = turnPointsIntoStep(points, null, coordSys, step, connectNulls);
+                points = turnPointsIntoStep(points, null, coordSys, step, connectNulls, showNullLine);
             }
 
             polyline = this._newPolyline(points);
@@ -797,20 +824,24 @@ class LineView extends ChartView {
             // Data may not change if line has a category axis. So it should animate nothing.
             if (!isPointsSame(this._stackedOnPoints, stackedOnPoints)
                 || !isPointsSame(this._points, points)
+                // Null data are marked in the step points only if `nullLineStyle` is used.
+                || (step && !!this._nullPolyline !== showNullLine)
             ) {
                 if (hasAnimation) {
                     this._doUpdateAnimation(
-                        data, stackedOnPoints, coordSys, api, step, valueOrigin, connectNulls
+                        data, stackedOnPoints, coordSys, api, step, valueOrigin, connectNulls, showNullLine
                     );
                 }
                 else {
                     // Not do it in update with animation
                     if (step) {
                         if (stackedOnPoints) {
-                            stackedOnPoints = turnPointsIntoStep(stackedOnPoints, points, coordSys, step, connectNulls);
+                            stackedOnPoints = turnPointsIntoStep(
+                                stackedOnPoints, points, coordSys, step, connectNulls, showNullLine
+                            );
                         }
                         // TODO If stacked series is not step
-                        points = turnPointsIntoStep(points, null, coordSys, step, connectNulls);
+                        points = turnPointsIntoStep(points, null, coordSys, step, connectNulls, showNullLine);
                     }
 
                     polyline.setShape({
@@ -824,31 +855,38 @@ class LineView extends ChartView {
             }
         }
 
+        const nullPolyline = this._updateNullPolyline(showNullLine);
+
         const emphasisModel = seriesModel.getModel('emphasis');
         const focus = emphasisModel.get('focus');
         const blurScope = emphasisModel.get('blurScope');
         const emphasisDisabled = emphasisModel.get('disabled');
 
-        polyline.useStyle(zrUtil.defaults(
-            // Use color in lineStyle first
-            lineStyleModel.getLineStyle(),
-            {
-                fill: 'none',
-                stroke: visualColor,
-                lineJoin: 'bevel' as CanvasLineJoin
+        const updatePolylineStyle = (line: ECPolyline, styleModel: Model<LineStyleOption>) => {
+            line.useStyle(zrUtil.defaults(
+                // Use color in lineStyle first
+                styleModel.getLineStyle(),
+                {
+                    fill: 'none',
+                    stroke: visualColor,
+                    lineJoin: 'bevel' as CanvasLineJoin
+                }
+            ));
+
+            setStatesStylesFromModel(line, seriesModel, 'lineStyle');
+
+            if (line.style.lineWidth > 0 && seriesModel.get(['emphasis', 'lineStyle', 'width']) === 'bolder') {
+                const emphasisLineStyle = line.getState('emphasis').style;
+                emphasisLineStyle.lineWidth = +line.style.lineWidth + 1;
             }
-        ));
 
-        setStatesStylesFromModel(polyline, seriesModel, 'lineStyle');
+            // Needs seriesIndex for focus
+            getECData(line).seriesIndex = seriesModel.seriesIndex;
+            toggleHoverEmphasis(line, focus, blurScope, emphasisDisabled);
+        };
 
-        if (polyline.style.lineWidth > 0 && seriesModel.get(['emphasis', 'lineStyle', 'width']) === 'bolder') {
-            const emphasisLineStyle = polyline.getState('emphasis').style;
-            emphasisLineStyle.lineWidth = +polyline.style.lineWidth + 1;
-        }
-
-        // Needs seriesIndex for focus
-        getECData(polyline).seriesIndex = seriesModel.seriesIndex;
-        toggleHoverEmphasis(polyline, focus, blurScope, emphasisDisabled);
+        updatePolylineStyle(polyline, lineStyleModel);
+        nullPolyline && updatePolylineStyle(nullPolyline, nullLineStyleModel);
 
         const smooth = getSmooth(seriesModel.get('smooth'));
         const smoothMonotone = seriesModel.get('smoothMonotone');
@@ -856,7 +894,14 @@ class LineView extends ChartView {
         polyline.setShape({
             smooth,
             smoothMonotone,
-            connectNulls
+            connectNulls,
+            segmentFilter: nullPolyline ? 'normal' : null
+        });
+        nullPolyline && nullPolyline.setShape({
+            smooth,
+            smoothMonotone,
+            connectNulls,
+            segmentFilter: 'connected'
         });
 
         if (polygon) {
@@ -898,6 +943,7 @@ class LineView extends ChartView {
         });
 
         (this._polyline as ECElement).onHoverStateChange = changePolyState;
+        nullPolyline && ((nullPolyline as ECElement).onHoverStateChange = changePolyState);
 
         this._data = data;
         // Save the coordinate system for transition animation when data changed
@@ -918,6 +964,7 @@ class LineView extends ChartView {
         const shouldTriggerAreaEvent = triggerLineEvent === true || triggerEvent === true || triggerEvent === 'area';
 
         this.packEventData(seriesModel, polyline, shouldTriggerLineEvent);
+        nullPolyline && this.packEventData(seriesModel, nullPolyline, shouldTriggerLineEvent);
         polygon && this.packEventData(seriesModel, polygon, shouldTriggerAreaEvent);
     }
 
@@ -1028,7 +1075,9 @@ class LineView extends ChartView {
 
     _changePolyState(toState: DisplayState) {
         const polygon = this._polygon;
+        const nullPolyline = this._nullPolyline;
         setStatesFlag(this._polyline, toState);
+        nullPolyline && setStatesFlag(nullPolyline, toState);
         polygon && setStatesFlag(polygon, toState);
     }
 
@@ -1052,6 +1101,30 @@ class LineView extends ChartView {
         this._polyline = polyline;
 
         return polyline;
+    }
+
+    /**
+     * Should be called after points of `_polyline` are updated.
+     */
+    _updateNullPolyline(show: boolean): ECPolyline {
+        let nullPolyline = this._nullPolyline;
+        if (!show) {
+            nullPolyline && this._lineGroup.remove(nullPolyline);
+            return (this._nullPolyline = null);
+        }
+
+        if (!nullPolyline) {
+            nullPolyline = this._nullPolyline = new ECPolyline({
+                segmentIgnoreThreshold: 2,
+                z2: 10
+            });
+            this._lineGroup.add(nullPolyline);
+        }
+        // Reuse the points with polyline, which may be in animation.
+        nullPolyline.setShape({
+            points: this._polyline.shape.points
+        });
+        return nullPolyline;
     }
 
     _newPolygon(points: ArrayLike<number>, stackedOnPoints: ArrayLike<number>) {
@@ -1286,7 +1359,9 @@ class LineView extends ChartView {
                     valueAnimation && (value = seriesModel.getRawValue(indices[0]) as ParsedValue);
                 }
                 else {
-                    const pt = polyline.getPointOn(xOrY, dim);
+                    const nullPolyline = this._nullPolyline;
+                    const pt = polyline.getPointOn(xOrY, dim)
+                        || (nullPolyline && nullPolyline.getPointOn(xOrY, dim));
                     pt && endLabel.attr({
                         x: pt[0] + distanceX,
                         y: pt[1] + distanceY
@@ -1331,7 +1406,8 @@ class LineView extends ChartView {
         api: ExtensionAPI,
         step: LineSeriesOption['step'],
         valueOrigin: LineSeriesOption['areaStyle']['origin'],
-        connectNulls: boolean
+        connectNulls: boolean,
+        showNullLine: boolean
     ) {
         const polyline = this._polyline;
         const polygon = this._polygon;
@@ -1350,10 +1426,14 @@ class LineView extends ChartView {
         let stackedOnNext = diff.stackedOnNext;
         if (step) {
             // TODO If stacked series is not step
-            stackedOnCurrent = turnPointsIntoStep(diff.stackedOnCurrent, diff.current, coordSys, step, connectNulls);
-            current = turnPointsIntoStep(diff.current, null, coordSys, step, connectNulls);
-            stackedOnNext = turnPointsIntoStep(diff.stackedOnNext, diff.next, coordSys, step, connectNulls);
-            next = turnPointsIntoStep(diff.next, null, coordSys, step, connectNulls);
+            stackedOnCurrent = turnPointsIntoStep(
+                diff.stackedOnCurrent, diff.current, coordSys, step, connectNulls, showNullLine
+            );
+            current = turnPointsIntoStep(diff.current, null, coordSys, step, connectNulls, showNullLine);
+            stackedOnNext = turnPointsIntoStep(
+                diff.stackedOnNext, diff.next, coordSys, step, connectNulls, showNullLine
+            );
+            next = turnPointsIntoStep(diff.next, null, coordSys, step, connectNulls, showNullLine);
         }
         // Don't apply animation if diff is large.
         // For better result and avoid memory explosion problems like
@@ -1430,8 +1510,10 @@ class LineView extends ChartView {
             }
         }
         if (polyline.animators && polyline.animators.length) {
-            polyline.animators[0].during(function () {
+            polyline.animators[0].during(() => {
                 polygon && polygon.dirtyShape();
+                // It may be created or removed after the animation started.
+                this._nullPolyline && this._nullPolyline.dirtyShape();
                 const points = (polyline.shape as any).__points;
                 for (let i = 0; i < updatedDataInfo.length; i++) {
                     const el = updatedDataInfo[i].el;
@@ -1458,6 +1540,7 @@ class LineView extends ChartView {
         });
 
         this._polyline =
+            this._nullPolyline =
             this._polygon =
             this._coordSys =
             this._points =
