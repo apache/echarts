@@ -556,6 +556,7 @@ export function blurSeriesFromHighlightPayload(
         return;
     }
     let dataIndex = queryDataIndex(data, payload);
+    const isWholeSeries = dataIndex == null;
     // Pick the first one if there is multiple/none exists.
     dataIndex = (isArray(dataIndex) ? dataIndex[0] : dataIndex) || 0;
     let el = data.getItemGraphicEl(dataIndex as number);
@@ -571,7 +572,11 @@ export function blurSeriesFromHighlightPayload(
     if (el) {
         const ecData = getECData(el);
         blurSeries(
-            seriesIndex, ecData.focus, ecData.blurScope, api
+            seriesIndex,
+            // Focus given by data indices is only meaningful to the item it belongs to.
+            isWholeSeries && isObject(ecData.focus) ? 'series' : ecData.focus,
+            ecData.blurScope,
+            api
         );
     }
     else {
