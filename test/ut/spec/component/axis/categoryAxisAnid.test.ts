@@ -21,15 +21,19 @@ import { createChart } from '../../../core/utHelper';
 import { EChartsType } from '../../../../../src/echarts';
 import type Element from 'zrender/src/Element';
 import type { Line, Text, Rect } from '../../../../../src/util/graphic';
+import { createAxisTickAnidAllocator } from '../../../../../src/coord/axisHelper';
+import OrdinalMeta from '../../../../../src/data/OrdinalMeta';
+import OrdinalScale from '../../../../../src/scale/Ordinal';
+import Axis from '../../../../../src/coord/Axis';
 
-function getXAxisGroup(chart: EChartsType): Element {
-    const xAxisModel = (chart as any).getModel().getComponent('xAxis', 0);
-    return (chart as any).getViewOfComponentModel(xAxisModel).group;
+function getAxisGroup(chart: EChartsType, dim: 'xAxis' | 'yAxis' = 'xAxis'): Element {
+    const axisModel = (chart as any).getModel().getComponent(dim, 0);
+    return (chart as any).getViewOfComponentModel(axisModel).group;
 }
 
-function collectElementsByPrefix(chart: EChartsType, prefix: string): Element[] {
+function collectElementsByPrefix(chart: EChartsType, prefix: string, dim: 'xAxis' | 'yAxis' = 'xAxis'): Element[] {
     const result: Element[] = [];
-    getXAxisGroup(chart).traverse(function (el: Element) {
+    getAxisGroup(chart, dim).traverse(function (el: Element) {
         if (!el.isGroup && el.anid && el.anid.indexOf(prefix) === 0) {
             result.push(el);
         }
@@ -37,9 +41,9 @@ function collectElementsByPrefix(chart: EChartsType, prefix: string): Element[] 
     return result;
 }
 
-function findElementByAnid(chart: EChartsType, anid: string): Element | undefined {
+function findElementByAnid(chart: EChartsType, anid: string, dim: 'xAxis' | 'yAxis' = 'xAxis'): Element | undefined {
     let found: Element | undefined;
-    getXAxisGroup(chart).traverse(function (el: Element) {
+    getAxisGroup(chart, dim).traverse(function (el: Element) {
         if (!found && !el.isGroup && el.anid === anid) {
             found = el;
         }
@@ -47,18 +51,30 @@ function findElementByAnid(chart: EChartsType, anid: string): Element | undefine
     return found;
 }
 
-function getAnimatedTargetValue(el: Element, targetName: string | undefined, propName: string): number | undefined {
+function getAnimatedKeyframes(
+    el: Element,
+    targetName: string | undefined,
+    propName: string
+): { start: number; end: number } | undefined {
     const animators = (el as any).animators || [];
     for (let i = 0; i < animators.length; i++) {
         const animator = animators[i];
         if ((targetName ? animator.targetName === targetName : !animator.targetName) && animator.getTrack) {
             const track = animator.getTrack(propName);
             if (track && track.keyframes && track.keyframes.length >= 2) {
-                return track.keyframes[track.keyframes.length - 1].value;
+                return {
+                    start: track.keyframes[0].value,
+                    end: track.keyframes[track.keyframes.length - 1].value
+                };
             }
         }
     }
     return undefined;
+}
+
+function getAnimatedTargetValue(el: Element, targetName: string | undefined, propName: string): number | undefined {
+    const kf = getAnimatedKeyframes(el, targetName, propName);
+    return kf ? kf.end : undefined;
 }
 
 describe('category axis anid (#17706)', function () {
@@ -228,6 +244,166 @@ describe('category axis anid (#17706)', function () {
         expect(ticks.map(el => el.anid)).toEqual(['ticks_A', 'ticks_A\u00001', 'ticks_B']);
         expect(labels.map(el => el.anid)).toEqual(['label_A', 'label_A\u00001', 'label_B']);
         expect(lines.map(el => el.anid)).toEqual(['line_A', 'line_A\u00001', 'line_B']);
+    });
+
+    it('should keep tick, splitLine, and splitArea anids unsorted on realtimeSort swap', function () {
+        const areaColors = ['#f00', '#0f0'];
+        chart.setOption({
+            animation: true,
+            xAxis: {
+                type: 'value'
+            },
+            yAxis: {
+                type: 'category',
+                boundaryGap: true,
+                inverse: true,
+                data: ['a', 'b', 'c'],
+                axisTick: { show: true },
+                axisLabel: { show: true },
+                splitLine: { show: true },
+                splitArea: {
+                    show: true,
+                    areaStyle: { color: areaColors }
+                }
+            },
+            series: [{
+                type: 'bar',
+                realtimeSort: true,
+                data: [30, 20, 10]
+            }]
+        });
+
+        const initialTicks = collectElementsByPrefix(chart, 'ticks_', 'yAxis');
+        const initialLines = collectElementsByPrefix(chart, 'line_', 'yAxis');
+        const initialAreas = collectElementsByPrefix(chart, 'area_', 'yAxis') as Rect[];
+        const initialLabelA = findElementByAnid(chart, 'label_a', 'yAxis') as Text;
+        const initialLabelB = findElementByAnid(chart, 'label_b', 'yAxis') as Text;
+
+        expect(initialTicks.map(el => el.anid)).toEqual(['ticks_0', 'ticks_1', 'ticks_2']);
+        expect(initialLines.map(el => el.anid)).toEqual(['line_0', 'line_1', 'line_2']);
+        expect(initialAreas.map(el => el.anid)).toEqual(['area_0', 'area_1', 'area_2']);
+        expect(initialAreas.map(el => el.style.fill)).toEqual(['#f00', '#0f0', '#f00']);
+        expect(initialLabelA).toBeDefined();
+        expect(initialLabelB).toBeDefined();
+
+        const oldLabelAY = initialLabelA.y;
+        const oldLabelBY = initialLabelB.y;
+        const oldArea0Y = initialAreas[0].shape.y;
+        const oldArea1Y = initialAreas[1].shape.y;
+
+        // Simulate rank swap: ['a', 'b', 'c'] -> ['b', 'a', 'c'].
+        chart.dispatchAction({
+            type: 'changeAxisOrder',
+            componentType: 'yAxis',
+            yAxisIndex: 0,
+            sortInfo: {
+                ordinalNumbers: [1, 0, 2]
+            }
+        });
+
+        const swappedTicks = collectElementsByPrefix(chart, 'ticks_', 'yAxis');
+        const swappedLines = collectElementsByPrefix(chart, 'line_', 'yAxis');
+        const swappedAreas = collectElementsByPrefix(chart, 'area_', 'yAxis') as Rect[];
+        const swappedLabelA = findElementByAnid(chart, 'label_a', 'yAxis') as Text;
+        const swappedLabelB = findElementByAnid(chart, 'label_b', 'yAxis') as Text;
+
+        expect(swappedTicks.map(el => el.anid)).toEqual(['ticks_0', 'ticks_1', 'ticks_2']);
+        expect(swappedLines.map(el => el.anid)).toEqual(['line_0', 'line_1', 'line_2']);
+        expect(swappedAreas.map(el => el.anid)).toEqual(['area_0', 'area_1', 'area_2']);
+
+        // Alternating splitArea colors must NOT flip on rank swap.
+        expect(swappedAreas.map(el => el.style.fill)).toEqual(['#f00', '#0f0', '#f00']);
+
+        // Slots 0 and 1 must stay anchored instead of crossing over.
+        expect(swappedAreas[0].shape.y).toBeCloseTo(oldArea0Y);
+        expect(swappedAreas[1].shape.y).toBeCloseTo(oldArea1Y);
+        expect(getAnimatedTargetValue(swappedAreas[0], 'shape', 'y')).toBeUndefined();
+        expect(getAnimatedTargetValue(swappedAreas[1], 'shape', 'y')).toBeUndefined();
+
+        // Labels still follow their category identity.
+        expect(swappedLabelA).toBeDefined();
+        expect(swappedLabelB).toBeDefined();
+        const labelAKf = getAnimatedKeyframes(swappedLabelA, undefined, 'y');
+        const labelBKf = getAnimatedKeyframes(swappedLabelB, undefined, 'y');
+        expect(labelAKf).toBeDefined();
+        expect(labelBKf).toBeDefined();
+        expect(labelAKf.start).toBeCloseTo(oldLabelAY);
+        expect(labelAKf.end).toBeCloseTo(oldLabelBY);
+        expect(labelBKf.start).toBeCloseTo(oldLabelBY);
+        expect(labelBKf.end).toBeCloseTo(oldLabelAY);
+    });
+
+    it('should keep stable duplicate category anids when dataZoom hides earlier occurrences', function () {
+        chart.setOption({
+            animation: true,
+            xAxis: {
+                type: 'category',
+                boundaryGap: false,
+                data: ['A', 'A', 'B'],
+                axisTick: { show: true },
+                axisLabel: { show: true },
+                splitLine: { show: true },
+                splitArea: { show: true }
+            },
+            yAxis: {
+                type: 'value'
+            },
+            dataZoom: [{
+                type: 'slider',
+                xAxisIndex: 0,
+                startValue: 0,
+                endValue: 2
+            }],
+            series: [{
+                type: 'line',
+                data: [1, 2, 3]
+            }]
+        });
+
+        expect(collectElementsByPrefix(chart, 'ticks_').map(el => el.anid))
+            .toEqual(['ticks_A', 'ticks_A\u00001', 'ticks_B']);
+        expect(collectElementsByPrefix(chart, 'label_').map(el => el.anid))
+            .toEqual(['label_A', 'label_A\u00001', 'label_B']);
+        expect(collectElementsByPrefix(chart, 'line_').map(el => el.anid))
+            .toEqual(['line_A', 'line_A\u00001', 'line_B']);
+        expect(collectElementsByPrefix(chart, 'area_').map(el => el.anid))
+            .toEqual(['area_A', 'area_A\u00001']);
+
+        // Scroll out index 0 so index 1 (second 'A') is now the first visible category.
+        chart.setOption({
+            dataZoom: [{
+                type: 'slider',
+                xAxisIndex: 0,
+                startValue: 1,
+                endValue: 2
+            }]
+        });
+
+        expect(collectElementsByPrefix(chart, 'ticks_').map(el => el.anid))
+            .toEqual(['ticks_A\u00001', 'ticks_B']);
+        expect(collectElementsByPrefix(chart, 'label_').map(el => el.anid))
+            .toEqual(['label_A\u00001', 'label_B']);
+        expect(collectElementsByPrefix(chart, 'line_').map(el => el.anid))
+            .toEqual(['line_A\u00001', 'line_B']);
+        expect(collectElementsByPrefix(chart, 'area_').map(el => el.anid))
+            .toEqual(['area_A\u00001']);
+    });
+
+    it('should distinguish explicit null category entries from out-of-range trailing onBand ticks', function () {
+        const ordinalMeta = new OrdinalMeta({
+            categories: [null, 'A', undefined]
+        });
+        const scale = new OrdinalScale({ ordinalMeta });
+        const axis = new Axis('x', scale, [0, 300]);
+        axis.type = 'category';
+
+        const nextAnid = createAxisTickAnidAllocator(axis, 'ticks');
+        expect(nextAnid(0)).toBe('ticks_');
+        expect(nextAnid(1)).toBe('ticks_A');
+        expect(nextAnid(2)).toBe('ticks_\u00001');
+        // Trailing onBand tick (categories.length) and negative indices are out of range.
+        expect(nextAnid(3)).toBeNull();
+        expect(nextAnid(-1)).toBeNull();
     });
 
 });

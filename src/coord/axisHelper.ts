@@ -372,10 +372,12 @@ export function isAxisOnBand(scale: Scale, axisModel: AxisBaseModel): boolean {
 
 export function createAxisTickAnidAllocator(
     axis: Axis,
-    prefix: string
+    prefix: string,
+    useUnsortedWhenSorted?: boolean
 ): (tickValue: ScaleTick['value'] | null | undefined) => string | null {
     const isCategory = axis.type === 'category';
-    const seenCounts = isCategory ? zrUtil.createHashMap<number>() : null;
+    const keepUnsorted = useUnsortedWhenSorted !== false;
+    let duplicateIndices: number[] | null = null;
     return function (tickValue: ScaleTick['value'] | null | undefined): string | null {
         if (tickValue == null) {
             return null;
@@ -386,19 +388,35 @@ export function createAxisTickAnidAllocator(
                 return null;
             }
             if (isOrdinalScale(scale)) {
+                const categories = scale.getOrdinalMeta().categories;
                 const rawOrdinal = scale.getRawOrdinalNumber(tickValue);
-                const category = scale.getOrdinalMeta().categories[rawOrdinal];
-                // Trailing onBand tick (dataExtent[1] + 1) has no corresponding category.
-                if (category == null) {
+                // Out-of-range ticks (e.g. trailing onBand tick at dataExtent[1] + 1)
+                // have no corresponding category.
+                if (rawOrdinal < 0 || rawOrdinal >= categories.length) {
                     return null;
                 }
+                if (keepUnsorted && scale.isSorted()) {
+                    return prefix + '_' + tickValue;
+                }
+                if (!duplicateIndices) {
+                    const counts = zrUtil.createHashMap<number>();
+                    duplicateIndices = new Array(categories.length);
+                    for (let i = 0; i < categories.length; i++) {
+                        const category = categories[i];
+                        const key = category == null ? '' : category + '';
+                        const count = counts.get(key) || 0;
+                        duplicateIndices[i] = count;
+                        counts.set(key, count + 1);
+                    }
+                }
+                const category = categories[rawOrdinal];
+                const label = category == null ? '' : category + '';
+                const count = duplicateIndices[rawOrdinal];
+                return count === 0
+                    ? prefix + '_' + label
+                    : prefix + '_' + label + '\0' + count;
             }
-            const label = scale.getLabel({ value: tickValue });
-            const count = seenCounts.get(label) || 0;
-            seenCounts.set(label, count + 1);
-            return count === 0
-                ? prefix + '_' + label
-                : prefix + '_' + label + '\0' + count;
+            return prefix + '_' + scale.getLabel({ value: tickValue });
         }
         return prefix + '_' + tickValue;
     };

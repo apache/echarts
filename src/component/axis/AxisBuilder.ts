@@ -1377,7 +1377,7 @@ function buildAxisLabel(
     const rawCategoryData = axisModel.getCategories && axisModel.getCategories(true);
 
     const labelEls: graphic.Text[] = [];
-    const nextAnid = createAxisTickAnidAllocator(axis, 'label');
+    const nextAnid = createAxisTickAnidAllocator(axis, 'label', false);
     const triggerEvent = axisModel.get('triggerEvent');
     let z2Min = Infinity;
     let z2Max = -Infinity;
