@@ -39,6 +39,11 @@ describe('parallel layout', function () {
                 expect(isFinite(axisLayout.position[0])).toBe(true);
                 expect(isFinite(axisLayout.position[1])).toBe(true);
                 expect(isFinite(axisLayout.axisNameAvailableWidth)).toBe(true);
+
+                // A lone axis sits at the start of the layout area.
+                const rect = parallelModel.coordinateSystem.getRect();
+                const along = layout === 'horizontal' ? 0 : 1;
+                expect(axisLayout.position[along]).toBe(along === 0 ? rect.x : rect.y);
             }
             finally {
                 chart.dispose();
