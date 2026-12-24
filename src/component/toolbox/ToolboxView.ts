@@ -235,10 +235,13 @@ class ToolboxView extends ComponentView {
 
                 // Text position calculation
                 // TODO: extract `textStyle` from `iconStyle` and use `createTextStyle`
+                const textPosition = iconStyleEmphasisModel.get('textPosition');
+                const textAlign = iconStyleEmphasisModel.get('textAlign');
+                const customTitleLayout = textPosition != null || textAlign != null;
                 const textContent = new ZRText({
                     style: {
                         text: titlesMap[iconName],
-                        align: iconStyleEmphasisModel.get('textAlign'),
+                        align: textAlign,
                         borderRadius: iconStyleEmphasisModel.get('textBorderRadius'),
                         padding: iconStyleEmphasisModel.get('textPadding'),
                         fill: null,
@@ -262,7 +265,9 @@ class ToolboxView extends ComponentView {
                     }
                 });
 
-                (path as ExtendedPath).__title = titlesMap[iconName];
+                if (!customTitleLayout) {
+                    (path as ExtendedPath).__title = titlesMap[iconName];
+                }
                 (path as graphic.Path).on('mouseover', function () {
                     // Should not reuse above hoverStyle, which might be modified.
                     const hoverStyle = iconStyleEmphasisModel.getItemStyle();
@@ -283,9 +288,25 @@ class ToolboxView extends ComponentView {
                         backgroundColor: iconStyleEmphasisModel.get('textBackgroundColor')
                     });
                     path.setTextConfig({
-                        position: iconStyleEmphasisModel.get('textPosition') || defaultTextPosition
+                        position: textPosition || defaultTextPosition,
+                        offset: [0, 0]
                     });
                     textContent.ignore = !toolboxModel.get('showTitle');
+
+                    // The default edge adjustment assumes a centered title. For a custom
+                    // layout, fit the actual text bounds without changing the alignment.
+                    if (customTitleLayout && !isVertical && !textContent.ignore) {
+                        const transform = textContent.getComputedTransform();
+                        const rect = textContent.getBoundingRect().clone();
+                        // Align the whole multiline block beside the icon, independently
+                        // of how its individual lines are aligned.
+                        const shift = textPosition === 'left' ? -rect.x - rect.width
+                            : textPosition === 'right' ? -rect.x : 0;
+                        rect.applyTransform(transform);
+                        const dx = Math.max(-rect.x, Math.min(shift, api.getWidth() - rect.x - rect.width));
+                        const dy = Math.max(-rect.y, Math.min(0, api.getHeight() - rect.y - rect.height));
+                        path.setTextConfig({offset: [dx, dy]});
+                    }
 
                     // Use enterEmphasis and leaveEmphasis provide by ec.
                     // There are flags managed by the echarts.
