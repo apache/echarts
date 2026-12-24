@@ -138,6 +138,21 @@ export default function axisTrigger(
             // FIXME: auto detect it?
             dataIndex: finder.dataIndex
         }, ecModel).point;
+        if (!point.length && finder.seriesIndex != null && typeof finder.dataIndex === 'number') {
+            const series = ecModel.getSeriesByIndex(finder.seriesIndex);
+            const source = series && series.getData().getCalculationInfo('dataBeforeSampling');
+            if (source) {
+                const idx = source.indexOfRawIndex(finder.dataIndex);
+                if (idx >= 0) {
+                    // Sampling only affects Cartesian series. Use the original point,
+                    // but do not resurrect observations removed by an earlier filter.
+                    point = series.coordinateSystem.dataToPoint([
+                        source.get(source.mapDimension('x'), idx),
+                        source.get(source.mapDimension('y'), idx)
+                    ]);
+                }
+            }
+        }
     }
     const isIllegalPoint = illegalPoint(point);
 
