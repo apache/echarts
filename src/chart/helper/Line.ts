@@ -123,8 +123,7 @@ function createSymbol(name: 'fromSymbol' | 'toSymbol', lineData: LineList, idx: 
 
 function createLine(points: number[][]) {
     const line = new ECLinePath({
-        name: 'line',
-        subPixelOptimize: true
+        name: 'line'
     });
     setLinePoints(line.shape, points);
     return line;
@@ -258,6 +257,11 @@ class Line extends graphic.Group {
         line.useStyle(lineStyle);
         line.style.fill = null;
         line.style.strokeNoScale = true;
+
+        // Graph edges in view coordinates are scaled after layout. Snapping
+        // them here would magnify a half-pixel offset when zooming in.
+        const coordSys = seriesModel.coordinateSystem;
+        line.subPixelOptimize = !coordSys || coordSys.type !== 'view';
 
         line.ensureState('emphasis').style = emphasisLineStyle;
         line.ensureState('blur').style = blurLineStyle;
