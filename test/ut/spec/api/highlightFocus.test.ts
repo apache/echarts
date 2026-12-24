@@ -21,6 +21,7 @@ import { createChart } from '../../core/utHelper';
 import { EChartsType } from '../../../../src/echarts';
 import { HOVER_STATE_BLUR, HOVER_STATE_EMPHASIS, HOVER_STATE_NORMAL } from '../../../../src/util/states';
 import { ECElement } from '../../../../src/util/types';
+import { each } from 'zrender/src/core/util';
 
 const NORMAL = HOVER_STATE_NORMAL;
 const BLUR = HOVER_STATE_BLUR;
@@ -63,15 +64,20 @@ describe('api/highlightFocus', function () {
         return data.mapArray((idx: number) => (data.getItemGraphicEl(idx) as ECElement).hoverState || NORMAL);
     }
 
-    // This is the payload dispatched when hovering on a legend item.
-    it('should blur all items of other series when highlighting a whole series. #20926', function () {
-        chart.dispatchAction({ type: 'highlight', seriesName: 'A', name: null });
-        expect(getHoverStates(0)).toEqual([EMPHASIS, EMPHASIS, EMPHASIS]);
-        expect(getHoverStates(1)).toEqual([BLUR, BLUR, BLUR]);
+    each([
+        // This is the payload dispatched when hovering on a legend item.
+        { seriesName: 'A', name: null as string },
+        { seriesName: 'A' }
+    ], function (payload) {
+        it(`should blur all items of other series when highlighting ${JSON.stringify(payload)}. #20926`, function () {
+            chart.dispatchAction({ type: 'highlight', ...payload });
+            expect(getHoverStates(0)).toEqual([EMPHASIS, EMPHASIS, EMPHASIS]);
+            expect(getHoverStates(1)).toEqual([BLUR, BLUR, BLUR]);
 
-        chart.dispatchAction({ type: 'downplay', seriesName: 'A', name: null });
-        expect(getHoverStates(0)).toEqual([NORMAL, NORMAL, NORMAL]);
-        expect(getHoverStates(1)).toEqual([NORMAL, NORMAL, NORMAL]);
+            chart.dispatchAction({ type: 'downplay', ...payload });
+            expect(getHoverStates(0)).toEqual([NORMAL, NORMAL, NORMAL]);
+            expect(getHoverStates(1)).toEqual([NORMAL, NORMAL, NORMAL]);
+        });
     });
 
     it('should focus on the given indices of all series when highlighting a data item', function () {
