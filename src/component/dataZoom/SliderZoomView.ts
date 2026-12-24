@@ -17,7 +17,7 @@
 * under the License.
 */
 
-import { bind, each, isFunction, isString, indexOf, stringReplace } from 'zrender/src/core/util';
+import { bind, each, isFunction, isString, indexOf, map, stringReplace, extend } from 'zrender/src/core/util';
 import * as eventTool from 'zrender/src/core/event';
 import * as graphic from '../../util/graphic';
 import * as throttle from '../../util/throttle';
@@ -47,6 +47,7 @@ import tokens from '../../visual/tokens';
 import { isOrdinalScale, isTimeScale } from '../../scale/helper';
 import { AxisProxyWindow } from './AxisProxy';
 import type Scale from '../../scale/Scale';
+import { BreakScaleMapper, getBreaksUnsafe, getScaleBreakHelper, hasBreaks } from '../../scale/break';
 
 
 const Rect = graphic.Rect;
@@ -132,6 +133,7 @@ class SliderZoomView extends DataZoomView {
     };
 
     // Cached raw data. Avoid rendering data shadow multiple times.
+    private _shadowBreakMapper: BreakScaleMapper;
     private _shadowData: SeriesData;
     private _shadowDim: string;
     private _shadowSize: number[];
@@ -359,6 +361,11 @@ class SliderZoomView extends DataZoomView {
 
     private _renderDataShadow() {
         const info = this._dataShadowInfo = this._prepareDataShadowInfo();
+        const mapper = info && getShadowBreakMapper(info.thisAxis, this._shadowBreakMapper);
+        if (mapper !== this._shadowBreakMapper) {
+            this._shadowData = null;
+            this._shadowBreakMapper = mapper;
+        }
 
         this._displayables.dataShadowSegs = [];
 
@@ -416,7 +423,9 @@ class SliderZoomView extends DataZoomView {
                     return;
                 }
 
-                thisCoord = isTimeAxis
+                thisCoord = mapper
+                    ? mapper.normalize(+thisValue) * size[0]
+                    : isTimeAxis
                     ? (+thisValue - thisDataExtent[0]) * normalizationConstant
                     : thisCoord + step;
 
@@ -757,9 +766,27 @@ class SliderZoomView extends DataZoomView {
         return !lastRange || lastRange[0] !== range[0] || lastRange[1] !== range[1];
     }
 
+    // Keep _handleEnds linear for dataZoom percentages and span constraints.
+    // Only the shadow and pointer coordinates use the broken time scale.
+    private _toShadowCoord(x: number): number {
+        const mapper = this._shadowBreakMapper;
+        return mapper
+            ? mapper.normalize(linearMap(x, this._getViewExtent(), mapper.getExtent())) * this._size[0]
+            : x;
+    }
+
+    private _fromShadowCoord(x: number): number {
+        const mapper = this._shadowBreakMapper;
+        return mapper
+            ? linearMap(mapper.scale(x / this._size[0]), mapper.getExtent(), this._getViewExtent())
+            : x;
+    }
+
     private _updateView(nonRealtime?: boolean) {
         const displaybles = this._displayables;
-        const handleEnds = this._handleEnds;
+        const handleEnds = this._shadowBreakMapper
+            ? map(this._handleEnds, x => this._toShadowCoord(x))
+            : this._handleEnds;
         const handleInterval = asc(handleEnds.slice());
         const size = this._size;
 
@@ -817,10 +844,10 @@ class SliderZoomView extends DataZoomView {
             });
         }
 
-        this._updateDataInfo(nonRealtime);
+        this._updateDataInfo(handleInterval, nonRealtime);
     }
 
-    private _updateDataInfo(nonRealtime?: boolean) {
+    private _updateDataInfo(orderedHandleEnds: number[], nonRealtime?: boolean) {
         const dataZoomModel = this.dataZoomModel;
         const displayables = this._displayables;
         const handleLabels = displayables.handleLabels;
@@ -855,8 +882,6 @@ class SliderZoomView extends DataZoomView {
                 ];
             }
         }
-
-        const orderedHandleEnds = asc(this._handleEnds.slice());
 
         setLabel.call(this, 0);
         setLabel.call(this, 1);
@@ -941,7 +966,19 @@ class SliderZoomView extends DataZoomView {
         const barTransform = this._displayables.sliderGroup.getLocalTransform();
         const vertex = graphic.applyTransform([dx, dy], barTransform, true);
 
-        const changed = this._updateInterval(handleIndex, vertex[0]);
+        let delta = vertex[0];
+        if (delta && this._shadowBreakMapper) {
+            if (handleIndex === 'all') {
+                const sliderGroup = this._displayables.sliderGroup;
+                const x = sliderGroup.transformCoordToLocal(event.offsetX, event.offsetY)[0];
+                delta = this._fromShadowCoord(x) - this._fromShadowCoord(x - delta);
+            }
+            else {
+                const end = this._handleEnds[handleIndex];
+                delta = this._fromShadowCoord(this._toShadowCoord(end) + delta) - end;
+            }
+        }
+        const changed = this._updateInterval(handleIndex, delta);
 
         const realtime = this.dataZoomModel.get('realtime');
 
@@ -979,7 +1016,7 @@ class SliderZoomView extends DataZoomView {
         const handleEnds = this._handleEnds;
         const center = (handleEnds[0] + handleEnds[1]) / 2;
 
-        const changed = this._updateInterval('all', localPoint[0] - center);
+        const changed = this._updateInterval('all', this._fromShadowCoord(localPoint[0]) - center);
         this._updateView();
         changed && this._dispatchZoomAction(false);
     }
@@ -1021,7 +1058,10 @@ class SliderZoomView extends DataZoomView {
         const viewExtend = this._getViewExtent();
         const percentExtent = [0, 100];
 
-        const handleEnds = this._handleEnds = [brushShape.x, brushShape.x + brushShape.width];
+        const handleEnds = this._handleEnds = [
+            this._fromShadowCoord(brushShape.x),
+            this._fromShadowCoord(brushShape.x + brushShape.width)
+        ];
         const minMaxSpan = this.dataZoomModel.findRepresentativeAxisProxy().getMinMaxSpan();
         // Restrict range.
         sliderMove(
@@ -1125,6 +1165,36 @@ class SliderZoomView extends DataZoomView {
         return rect;
     }
 
+}
+
+function getShadowBreakMapper(axis: Axis, previous: BreakScaleMapper): BreakScaleMapper {
+    const scale = axis.scale;
+    if (!isTimeScale(scale) || !hasBreaks(scale)) {
+        return;
+    }
+
+    // The preview covers the entire axis, even while zoomed. Computing the
+    // gaps for that extent must not change the visible axis's break sizes.
+    const extent = scale.rawExtentInfo.makeNoZoom();
+    const breaks = getBreaksUnsafe(scale);
+    if (previous && breaks.length === previous.breaks.length) {
+        const oldExtent = previous.getExtent();
+        let unchanged = extent[0] === oldExtent[0] && extent[1] === oldExtent[1];
+        for (let i = 0; unchanged && i < breaks.length; i++) {
+            const old = previous.breaks[i];
+            const brk = breaks[i];
+            unchanged = old.vmin === brk.vmin && old.vmax === brk.vmax
+                && old.gapParsed.type === brk.gapParsed.type && old.gapParsed.val === brk.gapParsed.val;
+        }
+        if (unchanged) {
+            return previous;
+        }
+    }
+    const mapper = getScaleBreakHelper().createBreakScaleMapper({
+        breaks: map(breaks, brk => extend({}, brk))
+    }, null);
+    mapper.setExtent(extent[0], extent[1]);
+    return mapper;
 }
 
 function formatLabel(
