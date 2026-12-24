@@ -180,6 +180,32 @@ describe('dataTransform', function () {
         });
     });
 
+    it('boxplot_transform_source_header', function () {
+        const option: EChartsOption = {
+            dataset: [{
+                sourceHeader: true,
+                source: [
+                    [10, 11, 12, 13, 14],
+                    [1, 2, 3, 4, 5],
+                    [2, 3, 4, 5, 6]
+                ]
+            }, {
+                transform: { type: 'boxplot' }
+            }],
+            xAxis: { type: 'category' },
+            yAxis: {},
+            series: { type: 'boxplot', datasetIndex: 1 }
+        };
+
+        chart.setOption(option);
+        const listData = getECModel(chart).getSeries()[0].getData();
+        // The header row designates dimension names and must not
+        // be treated as an extra sample.
+        expect(listData.count()).toEqual(2);
+        expect(listData.get('Q2', 0)).toEqual(3);
+        expect(listData.get('Q2', 1)).toEqual(4);
+    });
+
 
 });
 
