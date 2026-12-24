@@ -134,6 +134,7 @@ export interface DataCalculationInfo<SERIES_MODEL> {
     stackedOverDimension: DimensionName;
     stackResultDimension: DimensionName;
     stackedOnSeries?: SERIES_MODEL;
+    dataBeforeSampling?: SeriesData;
 }
 
 // -----------------------------
