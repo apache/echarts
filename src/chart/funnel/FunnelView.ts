@@ -136,6 +136,8 @@ class FunnelPiece extends graphic.Polygon {
 
         polygon.setTextConfig({
             local: true,
+            // Reset the offset set by `labelLayout.dx/dy` in the last update.
+            offset: null,
             inside: !!labelLayout.inside,
             insideStroke: overrideColor,
             outsideFill: overrideColor
