@@ -45,10 +45,14 @@ export const boxplotTransform: ExternalDataTransform<BoxplotTransformOption> = {
             throwError(errMsg);
         }
 
-        const result = prepareBoxplotData(
-            upstream.getRawData() as number[][],
-            params.config
-        );
+        // Use the logical rows so that header rows designated by
+        // `sourceHeader` are not treated as samples.
+        const rawData: number[][] = [];
+        for (let i = 0, len = upstream.count(); i < len; i++) {
+            rawData.push(upstream.getRawDataItem(i) as number[]);
+        }
+
+        const result = prepareBoxplotData(rawData, params.config);
 
         return [{
             dimensions: ['ItemName', 'Low', 'Q1', 'Q2', 'Q3', 'High'],
