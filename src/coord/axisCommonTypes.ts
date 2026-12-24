@@ -235,6 +235,21 @@ export interface ValueAxisBaseOption extends NumericAxisBaseOptionCommon {
      * + `true`: the axis may not contain zero position.
      */
     scale?: boolean;
+
+    /**
+     * Like `alignTicks`, but also put zero at the same position as on the axis aligned to.
+     * Both axes are extended if needed. Only available in cartesian.
+     *
+     * Falls back to `alignTicks` if:
+     * + either is a log axis,
+     * + either is zoomed by dataZoom,
+     * + min/max of this axis is fixed by option (including `startValue`), or
+     * + min/max/interval of the axis aligned to is fixed by option, and there is no tick on zero or less
+     *   than one interval on the side of zero where this axis has data.
+     *
+     * Will be ignored if `interval` is set.
+     */
+    alignZero?: boolean;
 }
 export interface LogAxisBaseOption extends NumericAxisBaseOptionCommon {
     type?: 'log';
