@@ -359,7 +359,9 @@ export function createTextConfig(
     if (labelPosition != null) {
         textConfig.position = labelPosition;
     }
-    if (labelOffset != null) {
+    // Always reset it in normal state, because `labelLayout.dx/dy` also use this offset and
+    // it would be kept from the last update otherwise.
+    if (labelOffset != null || !isNotNormal) {
         textConfig.offset = labelOffset;
     }
     if (labelRotate != null) {
