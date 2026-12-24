@@ -40,6 +40,7 @@ under the License.
         <div id="main0"></div>
         <div id="main1"></div>
         <div id="main2"></div>
+        <div id="main3"></div>
 
 
 
@@ -207,6 +208,33 @@ under the License.
                     'AreaStyle should be correct.'
                 ],
                 option: option
+            });
+        });
+        </script>
+        <script>
+        require(['echarts'], function (echarts) {
+            testHelper.create(echarts, 'main3', {
+                title: [
+                    'Step lines with connectNulls: false (#20191)',
+                    'All three lines and their fills should stop at Tue and resume at Thu.'
+                ],
+                option: {
+                    xAxis: {
+                        type: 'category',
+                        data: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+                    },
+                    yAxis: { type: 'value' },
+                    series: ['start', 'middle', 'end'].map(function (step, i) {
+                        var offset = i * 3;
+                        return {
+                            type: 'line',
+                            step: step,
+                            connectNulls: false,
+                            areaStyle: { opacity: 0.1 },
+                            data: [offset + 1, offset + 2, null, offset + 1, offset + 2]
+                        };
+                    })
+                }
             });
         });
         </script>
