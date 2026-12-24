@@ -116,6 +116,31 @@ describe('labelLayout.dx/dy', function () {
         });
     });
 
+    // Case from #16741
+    it('should keep the distance between label and bar after resize when `y` and `dx` are set', function () {
+        chart.setOption({
+            animation: false,
+            xAxis: { data: ['Mon', 'Tue'] },
+            yAxis: {},
+            series: {
+                type: 'bar',
+                data: [120, 200],
+                label: { show: true },
+                labelLayout: { y: 10, dx: -10 }
+            }
+        });
+
+        function getDistances(): number[] {
+            return getLabelPositions().map((pos, i) => pos[0] - chart.convertToPixel({ xAxisIndex: 0 }, i));
+        }
+        const distances = getDistances();
+        expect(distances.length).toEqual(2);
+        [500, 400, 600].forEach(function (width) {
+            chart.resize({ width });
+            getDistances().forEach((distance, i) => expect(distance).toBeCloseTo(distances[i], 5));
+        });
+    });
+
     it('should keep label.offset after updates', function () {
         const others = { animation: false, xAxis: { data: ['a', 'b'] }, yAxis: {} };
         chart.setOption({ ...others, series: scatter } as EChartsOption);
