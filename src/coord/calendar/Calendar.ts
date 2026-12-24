@@ -519,16 +519,18 @@ class Calendar implements CoordinateSystem, CoordinateSystemMaster {
      * get date by nthWeeks and week day in range
      *
      * @private
-     * @param  {number} nthWeek the week
-     * @param  {number} day   the week day
+     * @param  {number} nthWeek the week, from 1
+     * @param  {number} day   the week day, from 0
      * @param  {Array} range [d1, d2]
-     * @return {Object}
+     * @return {Object} null if it is out of range
      */
     private _getDateByWeeksAndDay(nthWeek: number, day: number, range: OptionDataValueDate[]): CalendarParsedDateInfo {
         const rangeInfo = this._getRangeInfo(range);
 
-        if (nthWeek > rangeInfo.weeks
-            || (nthWeek === 0 && day < rangeInfo.fweek)
+        // `nthWeek` starts from 1.
+        if (nthWeek < 1 || nthWeek > rangeInfo.weeks
+            || day < 0 || day > 6
+            || (nthWeek === 1 && day < rangeInfo.fweek)
             || (nthWeek === rangeInfo.weeks && day > rangeInfo.lweek)
         ) {
             return null;
