@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script src="lib/simpleRequire.js"></script>
+        <script src="lib/config.js"></script>
+        <script src="lib/jquery.min.js"></script>
+        <script src="lib/facePrint.js"></script>
+        <script src="lib/testHelper.js"></script>
+        <link rel="stylesheet" href="lib/reset.css" />
+    </head>
+    <body>
+        <style>
+        </style>
+
+        <div id="main_second_negative"></div>
+        <div id="main_first_negative"></div>
+        <div id="main_opposite_signs"></div>
+        <div id="main_three_axes_inverse"></div>
+        <div id="main_x_axis"></div>
+        <div id="main_dataZoom"></div>
+
+        <script>
+            require([
+                'echarts'
+            ], function (echarts) {
+                var categories = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+                function createCase(domId, title, seriesData, opt) {
+                    opt = opt || {};
+                    var valueDim = opt.valueDim || 'y';
+                    var categoryDim = valueDim === 'y' ? 'x' : 'y';
+                    var option = {
+                        tooltip: {trigger: 'axis'},
+                        legend: {},
+                        grid: {left: 80, right: 160},
+                        dataZoom: opt.dataZoom,
+                        series: seriesData.map(function (data, idx) {
+                            var series = {
+                                name: 'series' + idx,
+                                type: idx ? 'line' : 'bar',
+                                data: data
+                            };
+                            series[valueDim + 'AxisIndex'] = idx;
+                            return series;
+                        })
+                    };
+                    option[categoryDim + 'Axis'] = {type: 'category', data: categories};
+                    option[valueDim + 'Axis'] = seriesData.map(function (data, idx) {
+                        return Object.assign({
+                            type: 'value',
+                            name: 'axis' + idx,
+                            offset: idx > 1 ? 70 : 0,
+                            axisLine: {show: true},
+                            alignZero: idx > 0
+                        }, (opt.axes || [])[idx]);
+                    });
+
+                    function createButton(text, axisOption) {
+                        return {
+                            text: text,
+                            onclick: function () {
+                                var newOption = {};
+                                newOption[valueDim + 'Axis'] = seriesData.map(function (data, idx) {
+                                    return idx ? axisOption : {};
+                                });
+                                chart.setOption(newOption);
+                            }
+                        };
+                    }
+
+                    var chart = testHelper.create(echarts, domId, {
+                        title: title,
+                        option: option,
+                        height: 300,
+                        buttons: [
+                            createButton('alignZero: true', {alignZero: true, alignTicks: false}),
+                            createButton('alignTicks: true', {alignZero: false, alignTicks: true}),
+                            createButton('neither', {alignZero: false, alignTicks: false})
+                        ]
+                    });
+                }
+
+                createCase('main_second_negative', [
+                    'Only axis1 has negative data (#16154)',
+                    'Zero and all ticks **should be aligned**; axis0 **should be extended** below zero'
+                ], [
+                    [120, 200, 150, 80, 70, 110, 130],
+                    [-3.2, 1.5, 6.8, 4.1, -1.9, 2.4, 5.5]
+                ]);
+
+                createCase('main_first_negative', [
+                    'Only axis0 has negative data (#18541)',
+                    'Zero and all ticks **should be aligned**; axis1 **should be extended** below zero'
+                ], [
+                    [1.5e9, 1.1e9, -5.9e7, 7.3e8, 9.4e8, -2.1e7, 1.2e9],
+                    [0.08, 0.06, 0.01, 0.05, 0.03, 0.02, 0.07]
+                ]);
+
+                createCase('main_opposite_signs', [
+                    'All data are positive on axis0, and negative on axis1',
+                    'Zero **should be aligned** in the middle'
+                ], [
+                    [120, 200, 150, 80, 70, 110, 130],
+                    [-3.2, -1.5, -6.8, -4.1, -1.9, -2.4, -5.5]
+                ]);
+
+                createCase('main_three_axes_inverse', [
+                    'Three axes; axis2 is inverse',
+                    'Zero and all ticks **should be aligned**'
+                ], [
+                    [120, 200, 150, 80, 70, 110, 130],
+                    [-3.2, 1.5, 6.8, 4.1, -1.9, 2.4, 5.5],
+                    [520, 710, 430, -90, 310, 640, 580]
+                ], {
+                    axes: [{}, {}, {inverse: true}]
+                });
+
+                createCase('main_x_axis', [
+                    'The value axes are x axes',
+                    'Zero and all ticks **should be aligned**'
+                ], [
+                    [120, 200, 150, 80, 70, 110, 130],
+                    [-3.2, 1.5, 6.8, 4.1, -1.9, 2.4, 5.5]
+                ], {
+                    valueDim: 'x'
+                });
+
+                createCase('main_dataZoom', [
+                    'dataZoom controls all y axes',
+                    'Zero **should be aligned** in the full window; only ticks are aligned when zoomed'
+                ], [
+                    [120, 200, 150, 80, 70, 110, 130],
+                    [-3.2, 1.5, 6.8, 4.1, -1.9, 2.4, 5.5]
+                ], {
+                    dataZoom: [{type: 'slider', yAxisIndex: [0, 1], right: 20}]
+                });
+            });
+        </script>
+    </body>
+</html>
