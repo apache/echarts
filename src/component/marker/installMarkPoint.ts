@@ -17,7 +17,7 @@
 * under the License.
 */
 import { EChartsExtensionInstallRegisters } from '../../extension';
-import checkMarkerInSeries from './checkMarkerInSeries';
+import { enableMarkerComponentIfNeeded } from './checkMarkerInSeries';
 import MarkPointModel from './MarkPointModel';
 import MarkPointView from './MarkPointView';
 
@@ -26,9 +26,7 @@ export function install(registers: EChartsExtensionInstallRegisters) {
     registers.registerComponentView(MarkPointView);
 
     registers.registerPreprocessor(function (opt) {
-        if (checkMarkerInSeries(opt.series, 'markPoint')) {
-            // Make sure markPoint component is enabled
-            opt.markPoint = opt.markPoint || {};
-        }
+        // Make sure markPoint component is enabled
+        enableMarkerComponentIfNeeded(opt, 'markPoint');
     });
 }

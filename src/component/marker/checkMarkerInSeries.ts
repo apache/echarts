@@ -18,7 +18,7 @@
 */
 
 import { isArray } from 'zrender/src/core/util';
-import { SeriesOption } from '../../util/types';
+import { ECUnitOption, SeriesOption } from '../../util/types';
 
 type MarkerTypes = 'markPoint' | 'markLine' | 'markArea';
 
@@ -37,4 +37,24 @@ export default function checkMarkerInSeries(
         }
     }
     return false;
+}
+
+/**
+ * Make sure the marker component is enabled if any series uses the marker.
+ *
+ * An empty array should also be replaced, since it declares no component. Notice that
+ * `chart.getOption()` returns an empty array for a marker that has not been used, and
+ * users might pass it back to `setOption`.
+ */
+export function enableMarkerComponentIfNeeded(
+    opt: ECUnitOption,
+    markerType: MarkerTypes
+): void {
+    if (!checkMarkerInSeries(opt.series, markerType)) {
+        return;
+    }
+    const markerOpt = opt[markerType];
+    if (!markerOpt || (isArray(markerOpt) && !markerOpt.length)) {
+        opt[markerType] = {};
+    }
 }
