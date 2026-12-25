@@ -136,7 +136,10 @@ export default function axisTrigger(
             seriesIndex: finder.seriesIndex,
             // Do not use dataIndexInside from other ec instance.
             // FIXME: auto detect it?
-            dataIndex: finder.dataIndex
+            dataIndex: finder.dataIndex,
+            // The value of the data item might be empty (e.g., `null` in a line series).
+            // It should still be able to trigger the axis it is located on.
+            fillEmptyOnAxis: true
         }, ecModel).point;
     }
     const isIllegalPoint = illegalPoint(point);
