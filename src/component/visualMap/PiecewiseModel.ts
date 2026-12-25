@@ -22,7 +22,9 @@ import VisualMapModel, { VisualMapOption, VisualMeta } from './VisualMapModel';
 import VisualMapping, { VisualMappingOption } from '../../visual/VisualMapping';
 import visualDefault from '../../visual/visualDefault';
 import {reformIntervals} from '../../util/number';
-import { VisualOptionPiecewise, BuiltinVisualProperty } from '../../util/types';
+import { VisualOptionPiecewise, BuiltinVisualProperty, DimensionIndex, ParsedValue } from '../../util/types';
+import SeriesData from '../../data/SeriesData';
+import { retrieveRawValue } from '../../data/helper/dataProvider';
 import { Dictionary } from 'zrender/src/core/types';
 import { inheritDefaultOption } from '../../util/component';
 
@@ -297,6 +299,30 @@ class PiecewiseModel extends VisualMapModel<PiecewiseVisualMapOption> {
     }
 
     /**
+     * The value in the data store might not be the category itself:
+     * + If the dimension is ordinal (e.g., it is encoded to a category axis), the value
+     *   in the data store is the ordinal number.
+     * + If the dimension is detected as a number dimension (the type is guessed from the
+     *   first data items), a category string is parsed to `NaN`.
+     * In these cases, use the raw value if it is one of the categories.
+     *
+     * @override
+     */
+    resolveDataValue(data: SeriesData, dimIndex: DimensionIndex, dataIndex: number, value: ParsedValue): ParsedValue {
+        const pieceList = this._pieceList;
+        if (!this.isCategory()
+            // Keep using the value in the data store if it matches a category.
+            || VisualMapping.findPieceIndex(value as number, pieceList) != null
+        ) {
+            return value;
+        }
+        const rawValue = retrieveRawValue(data, dataIndex, dimIndex) as ParsedValue;
+        return VisualMapping.findPieceIndex(rawValue as number, pieceList) != null
+            ? rawValue
+            : value;
+    }
+
+    /**
      * @public
      * @param pieceIndex piece index in visualMapModel.getPieceList()
      */
@@ -313,9 +339,12 @@ class PiecewiseModel extends VisualMapModel<PiecewiseVisualMapOption> {
             const dataIndices: number[] = [];
             const data = seriesModel.getData();
 
-            data.each(this.getDataDimensionIndex(data), function (value: number, dataIndex: number) {
+            const dimIndex = this.getDataDimensionIndex(data);
+            data.each(dimIndex, (value: number, dataIndex: number) => {
                 // Should always base on model pieceList, because it is order sensitive.
-                const pIdx = VisualMapping.findPieceIndex(value, pieceList);
+                const pIdx = VisualMapping.findPieceIndex(
+                    this.resolveDataValue(data, dimIndex, dataIndex, value) as number, pieceList
+                );
                 pIdx === pieceIndex && dataIndices.push(dataIndex);
             }, this);
 
