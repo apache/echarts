@@ -770,15 +770,17 @@ class SliderZoomView extends DataZoomView {
     // Only the shadow and pointer coordinates use the broken time scale.
     private _toShadowCoord(x: number): number {
         const mapper = this._shadowBreakMapper;
-        return mapper
-            ? mapper.normalize(linearMap(x, this._getViewExtent(), mapper.getExtent())) * this._size[0]
+        const span = this._size[0];
+        return mapper && span
+            ? mapper.normalize(linearMap(x, this._getViewExtent(), mapper.getExtent())) * span
             : x;
     }
 
     private _fromShadowCoord(x: number): number {
         const mapper = this._shadowBreakMapper;
-        return mapper
-            ? linearMap(mapper.scale(x / this._size[0]), mapper.getExtent(), this._getViewExtent())
+        const span = this._size[0];
+        return mapper && span
+            ? linearMap(mapper.scale(x / span), mapper.getExtent(), this._getViewExtent())
             : x;
     }
 
