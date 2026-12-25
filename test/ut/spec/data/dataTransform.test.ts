@@ -180,6 +180,65 @@ describe('dataTransform', function () {
         });
     });
 
+    // A wrong `fromDatasetId`/`fromDatasetIndex` used to be reported as
+    // "Invalide sourceFormat: unknown", which gives no clue about the cause. See #15166.
+    it('upstream_dataset_not_found_by_id', function () {
+        const option: EChartsOption = {
+            dataset: [{
+                id: 'raw',
+                source: makeDatasetSourceDetection()
+            }, {
+                id: 'filtered',
+                fromDatasetId: 'notExist',
+                transform: { type: 'filter', config: { dimension: 'product', ne: '' } }
+            }],
+            xAxis: { type: 'category' },
+            yAxis: {},
+            series: { type: 'bar', datasetId: 'filtered' }
+        };
+
+        expect(() => {
+            chart.setOption(option);
+        }).toThrowError(/upstream dataset.*fromDatasetId.*notExist/);
+    });
+
+    it('upstream_dataset_not_found_by_index', function () {
+        const option: EChartsOption = {
+            dataset: [{
+                source: makeDatasetSourceDetection()
+            }, {
+                fromDatasetIndex: 5,
+                transform: { type: 'filter', config: { dimension: 'product', ne: '' } }
+            }],
+            xAxis: { type: 'category' },
+            yAxis: {},
+            series: { type: 'bar', datasetIndex: 1 }
+        };
+
+        expect(() => {
+            chart.setOption(option);
+        }).toThrowError(/upstream dataset.*fromDatasetIndex.*5/);
+    });
+
+    it('upstream_dataset_found_by_id', function () {
+        const option: EChartsOption = {
+            dataset: [{
+                id: 'raw',
+                source: makeDatasetSourceDetection()
+            }, {
+                id: 'filtered',
+                fromDatasetId: 'raw',
+                transform: { type: 'filter', config: { dimension: 'product', '=': 'BBB' } }
+            }],
+            xAxis: { type: 'category' },
+            yAxis: {},
+            series: { type: 'bar', datasetId: 'filtered' }
+        };
+
+        chart.setOption(option);
+        const listData = getECModel(chart).getSeries()[0].getData();
+        expect(listData.count()).toEqual(1);
+        expect(retrieveRawValue(listData, 0, 'product')).toEqual('BBB');
+    });
 
 });
-
