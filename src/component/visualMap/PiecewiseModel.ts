@@ -220,7 +220,7 @@ class PiecewiseModel extends VisualMapModel<PiecewiseVisualMapOption> {
         // Consider 'not specified' means true.
         zrUtil.each(pieceList, function (piece, index) {
             const key = this.getSelectedMapKey(piece);
-            if (!selected.hasOwnProperty(key)) {
+            if (!zrUtil.hasOwn(selected, key)) {
                 selected[key] = true;
             }
         }, this);
