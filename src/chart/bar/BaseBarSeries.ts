@@ -36,6 +36,8 @@ import type Axis2D from '../../coord/cartesian/Axis2D';
 import type Model from '../../model/Model';
 import { CategoryAxisBaseOption } from '../../coord/axisCommonTypes';
 import type Axis from '../../coord/Axis';
+import { calcBandWidth } from '../../coord/axisBand';
+import type OrdinalScale from '../../scale/Ordinal';
 
 
 export interface BaseBarSeriesOption<StateOption, ExtraStateOption extends StatesMixinBase = DefaultStatesMixin>
@@ -106,73 +108,45 @@ class BaseBarSeriesModel<Opts extends BaseBarSeriesOption<unknown> = BaseBarSeri
             const pt = coordSys.dataToPoint(clampData);
             if (startingAtTick) {
                 each(coordSys.getAxes(), function (axis: Axis2D, idx: number) {
-                    // If axis type is category, use tick coords instead
+                    // If axis type is category, the area covers whole categories
                     if (axis.type === 'category' && dims != null) {
-                        const tickCoords = axis.getTicksCoords();
                         const alignTicksWithLabel = (axis.getTickModel() as Model<CategoryAxisBaseOption['axisTick']>)
                             .get('alignWithLabel');
 
-                        let targetTickId = clampData[idx];
-                        // The index of rightmost tick of markArea is 1 larger than x1/y1 index
+                        // The end of markArea is the far side of the x1/y1 category
                         const isEnd = dims[idx] === 'x1' || dims[idx] === 'y1';
-                        if (isEnd && !alignTicksWithLabel) {
-                            targetTickId += 1;
-                        }
+                        // With bands, the area starts and ends between two categories
+                        const onBandEdge = axis.onBand && !alignTicksWithLabel;
+                        const scale = axis.scale as OrdinalScale;
+                        const extent = axis.getExtent();
+                        let coord: number;
 
-                        // The only contains one tick, tickCoords is
-                        // like [{coord: 0, tickValue: 0}, {coord: 0}]
-                        // to the length should always be larger than 1
-                        if (tickCoords.length < 2) {
-                            return;
+                        // Calculate from the category, not from `axis.getTicksCoords()`: ticks are
+                        // left out when labels do not fit, so the wanted one may not be there.
+                        if (scale.count() === (onBandEdge ? 1 : 2)) {
+                            // One band, or two categories without band edges: the whole axis
+                            coord = extent[isEnd ? 1 : 0];
                         }
-                        else if (tickCoords.length === 2) {
-                            // The left value and right value of the axis are
-                            // the same. coord is 0 in both items. Use the max
-                            // value of the axis as the coord
-                            pt[idx] = axis.toGlobalCoord(
-                                axis.getExtent()[isEnd ? 1 : 0]
-                            );
-                            return;
+                        else if (isNaN(clampData[idx])) {
+                            // A category name that does not exist: use the first tick, if any
+                            const firstTick = axis.getTicksCoords()[0];
+                            if (!firstTick) {
+                                return;
+                            }
+                            coord = firstTick.coord;
                         }
-
-                        let leftCoord;
-                        let coord;
-                        let stepTickValue = 1;
-                        for (let i = 0; i < tickCoords.length; i++) {
-                            const tickCoord = tickCoords[i].coord;
-                            // The last item of tickCoords doesn't contain
-                            // tickValue
-                            const tickValue = i === tickCoords.length - 1
-                                ? tickCoords[i - 1].tickValue + stepTickValue
-                                : tickCoords[i].tickValue;
-                            if (tickValue === targetTickId) {
-                                coord = tickCoord;
-                                break;
-                            }
-                            else if (tickValue < targetTickId) {
-                                leftCoord = tickCoord;
-                            }
-                            else if (leftCoord != null && tickValue > targetTickId) {
-                                coord = (tickCoord + leftCoord) / 2;
-                                break;
-                            }
-                            if (i === 1) {
-                                // Here we assume the step of category axes is
-                                // the same
-                                stepTickValue = tickValue - tickCoords[0].tickValue;
-                            }
+                        // `getRawOrdinalNumber`: as with ticks, the value is a position on a sorted axis
+                        else if (onBandEdge) {
+                            const halfBand = calcBandWidth(axis).w / 2 * (extent[1] >= extent[0] ? 1 : -1);
+                            coord = axis.dataToCoord(scale.getRawOrdinalNumber(clampData[idx]))
+                                + (isEnd ? halfBand : -halfBand);
                         }
-                        if (coord == null) {
-                            if (!leftCoord) {
-                                // targetTickId is smaller than all tick ids in the
-                                // visible area, use the leftmost tick coord
-                                coord = tickCoords[0].coord;
-                            }
-                            else if (leftCoord) {
-                                // targetTickId is larger than all tick ids in the
-                                // visible area, use the rightmost tick coord
-                                coord = tickCoords[tickCoords.length - 1].coord;
-                            }
+                        else {
+                            // With `boundaryGap: false` the end is at the next category, if there is one
+                            const next = isEnd && !alignTicksWithLabel ? 1 : 0;
+                            coord = axis.dataToCoord(scale.getRawOrdinalNumber(
+                                Math.min(clampData[idx] + next, scale.getExtent()[1])
+                            ));
                         }
                         pt[idx] = axis.toGlobalCoord(coord);
                     }
