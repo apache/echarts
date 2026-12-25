@@ -50,4 +50,13 @@ describe('template values', function () {
         ])).toBe('$$: 12; $&: 34');
         expect(formatTplSimple('{value}', {value: 12})).toBe('12');
     });
+
+    it('replaces every occurrence of a variable', function () {
+        const param = {$vars: ['seriesName', 'name', 'value'], seriesName: 'Sales', name: 'Mon', value: 12};
+        expect(formatTpl('{b}: {c} ({b}, {c})', param)).toBe('Mon: 12 (Mon, 12)');
+        expect(formatTpl('{b0}: {c0}; {b0}: {c1}', [param, {...param, value: 34}])).toBe('Mon: 12; Mon: 34');
+        expect(formatTpl('<a title="{b}">{b}</a>', {...param, name: 'A&B'}, true))
+            .toBe('<a title="A&amp;B">A&amp;B</a>');
+        expect(formatTplSimple('{MM}/{yyyy} {MM}', {yyyy: '2024', MM: '02'})).toBe('02/2024 02');
+    });
 });
