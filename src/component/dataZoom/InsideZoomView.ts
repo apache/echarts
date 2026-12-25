@@ -113,12 +113,42 @@ const getRangeHandlers: {
                 : (directionInfo.pixel - directionInfo.pixelStart)
             ) / directionInfo.pixelLength * (range[1] - range[0]) + range[0];
 
-        const scale = Math.max(1 / e.scale, 0);
-        range[0] = (range[0] - percentPoint) * scale + percentPoint;
-        range[1] = (range[1] - percentPoint) * scale + percentPoint;
+        let scale = Math.max(1 / e.scale, 0);
 
         // Restrict range.
         const minMaxSpan = this.dataZoomModel.findRepresentativeAxisProxy().getMinMaxSpan();
+        // Clamp zoom scale before transforming around percentPoint so reaching
+        // minSpan/maxSpan does not shift the window via sliderMove.
+        const extentSpan = 100;
+        const minSpan = minMaxSpan.minSpan != null
+            ? Math.min(Math.max(minMaxSpan.minSpan, 0), extentSpan)
+            : null;
+        const maxSpan = minMaxSpan.maxSpan != null
+            ? Math.min(Math.max(minMaxSpan.maxSpan, minSpan != null ? minSpan : 0), extentSpan)
+            : null;
+        const lastSpan = range[1] - range[0];
+
+        if (scale < 1 && minSpan != null) {
+            if (lastSpan <= minSpan) {
+                scale = 1;
+            }
+            else if (lastSpan * scale < minSpan) {
+                scale = minSpan / lastSpan;
+            }
+        }
+        else if (scale > 1 && maxSpan != null) {
+            if (lastSpan >= maxSpan) {
+                scale = 1;
+            }
+            else if (lastSpan * scale > maxSpan) {
+                scale = maxSpan / lastSpan;
+            }
+        }
+
+        if (scale !== 1) {
+            range[0] = (range[0] - percentPoint) * scale + percentPoint;
+            range[1] = (range[1] - percentPoint) * scale + percentPoint;
+        }
 
         sliderMove(0, range, [0, 100], 0, minMaxSpan.minSpan, minMaxSpan.maxSpan);
 
