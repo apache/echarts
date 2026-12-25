@@ -18,7 +18,8 @@
 */
 
 import { quantile, asc } from '../../util/number';
-import { isFunction, isString } from 'zrender/src/core/util';
+import { filter, isFunction, isString } from 'zrender/src/core/util';
+import { parseDataValue } from '../../data/helper/dataValueHelper';
 
 export interface PrepareBoxplotDataOpt {
     boundIQR?: number | 'none';
@@ -58,7 +59,8 @@ export default function prepareBoxplotData(
     const useExtreme = boundIQR === 'none' || boundIQR === 0;
 
     for (let i = 0; i < rawData.length; i++) {
-        const ascList = asc(rawData[i].slice());
+        // Empty values (`null`, `undefined`, '-', ...) are not part of the sample.
+        const ascList = asc(filter(rawData[i], val => !isNaN(parseDataValue(val, null) as number)));
 
         const Q1 = quantile(ascList, 0.25);
         const Q2 = quantile(ascList, 0.5);
