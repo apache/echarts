@@ -33,7 +33,8 @@ describe('aria label text', function () {
                 chart = createChart({ opts: { locale } });
             });
 
-            it.each(['$&', '$$', '$`', '$\'', 'ordinary text'])('preserves %s in names and titles', text => {
+            const texts = ['$&', '$$', '$`', '$\'', '{seriesType}', '{ value }', 'ordinary text'];
+            it.each(texts)('preserves %s in names and titles', text => {
                 const title = 'Title ' + text;
                 const seriesName = 'Series ' + text;
                 const itemName = 'Item ' + text;
