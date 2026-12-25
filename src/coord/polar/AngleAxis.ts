@@ -40,8 +40,27 @@ class AngleAxis extends Axis {
 
     model: AngleAxisModel;
 
+    /**
+     * See `getFullExtent`.
+     */
+    private _fullExtent: [number, number];
+
     constructor(scale?: Scale, angleExtent?: [number, number]) {
         super('angle', scale, angleExtent || [0, 360]);
+    }
+
+    setFullExtent(start: number, end: number): void {
+        this._fullExtent = [start, end];
+    }
+
+    /**
+     * The angle range that the polar occupies, which is determined by `startAngle` and `endAngle`.
+     * It can be different from `getExtent()`: the extent of a category axis with `boundaryGap: false`
+     * is shrunk by one band, to avoid the last category overlapping the first one. But the axis line
+     * and the split lines of the radius axis should still cover the whole range.
+     */
+    getFullExtent(): [number, number] {
+        return this._fullExtent || this.getExtent();
     }
 
     pointToData(point: number[], clamp?: boolean) {
