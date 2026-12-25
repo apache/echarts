@@ -21,6 +21,7 @@ import createSeriesDataSimply from '../helper/createSeriesDataSimply';
 import SeriesModel from '../../model/Series';
 import {
     SeriesOption,
+    BoxLayoutOptionMixin,
     CircleLayoutOptionMixin,
     LineStyleOption,
     ColorString,
@@ -126,7 +127,7 @@ export interface GaugeDataItemOption extends GaugeStateOption,
 export interface GaugeSeriesOption extends SeriesOption<GaugeStateOption, GaugeStatesMixin>,
     GaugeStateOption<CallbackDataParams>,
     ComponentOnCalendarOptionMixin, ComponentOnMatrixOptionMixin,
-    CircleLayoutOptionMixin, SeriesEncodeOptionMixin {
+    BoxLayoutOptionMixin, CircleLayoutOptionMixin, SeriesEncodeOptionMixin {
     type?: 'gauge'
 
     // override radius
@@ -200,6 +201,7 @@ class GaugeSeriesModel extends SeriesModel<GaugeSeriesOption> {
     }
 
     static defaultOption: GaugeSeriesOption = {
+        coordinateSystemUsage: 'box',
         // zlevel: 0,
         z: 2,
         colorBy: 'data',
