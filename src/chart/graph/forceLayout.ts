@@ -99,7 +99,7 @@ function graphForceLayout(ecModel: GlobalModel) {
                 const edgeModel = edge.getModel<GraphEdgeItemOption>();
                 const curveness = zrUtil.retrieve3(
                     edge.getModel<GraphEdgeItemOption>().get(['lineStyle', 'curveness']),
-                    -getCurvenessForEdge(edge, graphSeries, idx, true),
+                    -getCurvenessForEdge(edge, graphSeries, edgeData.getRawIndex(idx), true),
                     0
                 );
                 return {
