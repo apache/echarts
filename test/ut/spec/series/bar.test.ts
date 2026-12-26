@@ -17,10 +17,32 @@
 * under the License.
 */
 
-import { createChart } from '../../core/utHelper';
+import { createChart, getECModel } from '../../core/utHelper';
 
 
 describe('bar', function () {
+
+    it.each([5, '5%'])('should size bars using the distance across an axis break with gap %s', gap => {
+        const chart = createChart({width: 600, height: 400});
+
+        try {
+            chart.setOption({
+                animation: false,
+                xAxis: { type: 'value', breaks: [{ start: 10, end: 990, gap }] },
+                yAxis: { type: 'value' },
+                series: [{ type: 'bar', data: [[1, 10], [1000, 20]] }]
+            });
+
+            const data = getECModel(chart).getSeriesByIndex(0).getData();
+            const first = data.getItemLayout(0);
+            const second = data.getItemLayout(1);
+            expect(first.width).toBeGreaterThan(0);
+            expect(first.x + first.width).toBeLessThan(second.x);
+        }
+        finally {
+            chart.dispose();
+        }
+    });
 
     it('should respect encoded object-row dimensions missing from earlier rows', function () {
         const chart = createChart({width: 400, height: 300});
