@@ -106,7 +106,7 @@ class BreakScaleMapperImpl {
     static decoratedMethods: DecoratedScaleMapperMethods<BreakScaleMapperImpl> = {
 
         needTransform() {
-            return !this.breaks.length;
+            return this.hasBreaks();
         },
 
         getExtent() {
