@@ -73,8 +73,10 @@ const createCurveness = function (seriesModel, appendLength) {
  * @returns {string} key
  */
 const getKeyOfEdges = function (n1, n2, seriesModel) {
-    const source = [n1.id, n1.dataIndex].join('.');
-    const target = [n2.id, n2.dataIndex].join('.');
+    // Category filtering can renumber the nodes after the edge map is built.
+    const nodeData = n1.hostGraph.data;
+    const source = nodeData.getRawIndex(n1.dataIndex);
+    const target = nodeData.getRawIndex(n2.dataIndex);
     return [seriesModel.uid, source, target].join(KEY_DELIMITER);
 };
 
