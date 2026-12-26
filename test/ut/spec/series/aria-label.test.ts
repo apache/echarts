@@ -58,6 +58,31 @@ describe('aria label text', function () {
         });
     });
 
+    it('applies series.maxCount to visible series after legend filtering', function () {
+        chart = createChart({ opts: { locale: 'EN' } });
+        chart.setOption({
+            animation: false,
+            aria: { enabled: true, label: { series: { maxCount: 1 } } },
+            legend: {},
+            xAxis: { data: ['Jan'] },
+            yAxis: {},
+            series: [
+                { type: 'bar', name: 'Sales', data: [120] },
+                { type: 'bar', name: 'Costs', data: [80] }
+            ]
+        });
+
+        const initialLabel = chart.getDom().getAttribute('aria-label');
+        expect(initialLabel).toContain('Sales');
+        expect(initialLabel).not.toContain('Costs');
+
+        chart.dispatchAction({ type: 'legendToggleSelect', name: 'Sales' });
+
+        const updatedLabel = chart.getDom().getAttribute('aria-label');
+        expect(updatedLabel).toContain('Costs');
+        expect(updatedLabel).toContain('80');
+    });
+
     it('replaces repeated and whitespace-padded placeholders, including numeric values', function () {
         chart = createChart({ opts: { locale: 'EN' } });
         chart.setOption({

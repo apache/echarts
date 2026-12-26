@@ -185,8 +185,8 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
                 : labelModel.get(['series', 'single', 'prefix']);
             ariaLabel += replace(prefix, { seriesCount: seriesCnt });
 
-            ecModel.eachSeries(function (seriesModel, idx) {
-                if (idx < displaySeriesCnt) {
+            ecModel.eachSeries(function (seriesModel) {
+                if (seriesLabels.length < displaySeriesCnt) {
                     let seriesLabel;
 
                     const seriesName = seriesModel.get('name');
