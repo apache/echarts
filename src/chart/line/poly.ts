@@ -21,12 +21,20 @@
 
 import Path, { PathProps } from 'zrender/src/graphic/Path';
 import PathProxy from 'zrender/src/core/PathProxy';
+import type BoundingRect from 'zrender/src/core/BoundingRect';
 import { cubicRootAt, cubicAt } from 'zrender/src/core/curve';
 import tokens from '../../visual/tokens';
 import { isPointIllegal } from './helper';
 
 const mathMin = Math.min;
 const mathMax = Math.max;
+
+/**
+ * Which segments should be drawn when `connectNulls` is true.
+ * `connected`: only the segments that connect across null points.
+ * `normal`: all of the other segments.
+ */
+export type ECPolylineSegmentFilter = 'normal' | 'connected';
 
 /**
  * Draw smoothed line in non-monotone, in may cause undesired curve in extreme
@@ -42,7 +50,9 @@ function drawSegment(
     dir: number,
     smooth: number,
     smoothMonotone: 'x' | 'y' | 'none',
-    connectNulls: boolean
+    connectNulls: boolean,
+    // Draw all segments if not specified.
+    segmentFilter?: ECPolylineSegmentFilter
 ) {
     let prevX: number;
     let prevY: number;
@@ -52,6 +62,10 @@ function drawSegment(
     let cpy1: number;
     let idx = start;
     let k = 0;
+    // Whether there are null points between the previous drawn point and the current one.
+    let acrossNull = false;
+    // Whether the pen has to be moved to the previous point before drawing.
+    let penLifted = !!segmentFilter;
     for (; k < segLen; k++) {
 
         let x = points[idx * 2];
@@ -62,6 +76,7 @@ function drawSegment(
         }
         if (isPointIllegal(x, y)) {
             if (connectNulls) {
+                acrossNull = true;
                 idx += dir;
                 continue;
             }
@@ -69,7 +84,9 @@ function drawSegment(
         }
 
         if (idx === start) {
-            ctx[dir > 0 ? 'moveTo' : 'lineTo'](x, y);
+            if (!segmentFilter) {
+                ctx[dir > 0 ? 'moveTo' : 'lineTo'](x, y);
+            }
             cpx0 = x;
             cpy0 = y;
         }
@@ -79,9 +96,18 @@ function drawSegment(
 
             // Ignore tiny segment.
             if ((dx * dx + dy * dy) < 0.5) {
+                // The null points before it have been "connected" by the ignored segment.
+                acrossNull = false;
                 idx += dir;
                 continue;
             }
+
+            const shouldDraw = !segmentFilter || (segmentFilter === 'connected') === acrossNull;
+            acrossNull = false;
+            if (shouldDraw && penLifted) {
+                ctx.moveTo(prevX, prevY);
+            }
+            penLifted = !shouldDraw;
 
             if (smooth > 0) {
                 let nextIdx = idx + dir;
@@ -102,8 +128,11 @@ function drawSegment(
 
                 let tmpK = k + 1;
                 if (connectNulls) {
-                    // Find next point not null
-                    while (isPointIllegal(nextX, nextY) && tmpK < segLen) {
+                    // Find next point not null. Also ignore the duplicate points after null.
+                    while (
+                        (isPointIllegal(nextX, nextY) || (nextX === x && nextY === y))
+                        && tmpK < segLen
+                    ) {
                         tmpK++;
                         nextIdx += dir;
                         nextX = points[nextIdx * 2];
@@ -191,12 +220,12 @@ function drawSegment(
                     }
                 }
 
-                ctx.bezierCurveTo(cpx0, cpy0, cpx1, cpy1, x, y);
+                shouldDraw && ctx.bezierCurveTo(cpx0, cpy0, cpx1, cpy1, x, y);
 
                 cpx0 = nextCpx0;
                 cpy0 = nextCpy0;
             }
-            else {
+            else if (shouldDraw) {
                 ctx.lineTo(x, y);
             }
         }
@@ -215,6 +244,7 @@ class ECPolylineShape {
     smoothConstraint = true;
     smoothMonotone: 'x' | 'y' | 'none';
     connectNulls: boolean;
+    segmentFilter: ECPolylineSegmentFilter;
 }
 
 interface ECPolylineProps extends PathProps {
@@ -227,8 +257,49 @@ export class ECPolyline extends Path<ECPolylineProps> {
 
     shape: ECPolylineShape;
 
+    // Only used to get the bounding rect of the whole line if `segmentFilter` is specified.
+    private _wholeLine: ECPolyline;
+    private _wholeLineDirty: boolean;
+
     constructor(opts?: ECPolylineProps) {
         super(opts);
+    }
+
+    dirtyShape() {
+        this._wholeLineDirty = true;
+        super.dirtyShape();
+    }
+
+    /**
+     * Always use the bounding rect of the whole line even if only part of the
+     * segments are drawn. Otherwise a non-global gradient color will be
+     * stretched differently in each part.
+     */
+    getBoundingRect(): BoundingRect {
+        // Should always be called to make sure the path is updated.
+        const rect = super.getBoundingRect();
+        const shape = this.shape;
+        if (!shape.segmentFilter) {
+            this._wholeLine = null;
+            return rect;
+        }
+
+        let wholeLine = this._wholeLine;
+        if (!wholeLine || this._wholeLineDirty) {
+            wholeLine = this._wholeLine = new ECPolyline({
+                shape: {
+                    points: shape.points,
+                    smooth: shape.smooth,
+                    smoothMonotone: shape.smoothMonotone,
+                    connectNulls: shape.connectNulls
+                }
+            });
+            this._wholeLineDirty = false;
+        }
+        // The line width is also considered in the bounding rect.
+        wholeLine.style = this.style;
+        wholeLine.dirtyStyle(true);
+        return wholeLine.getBoundingRect();
     }
 
     getDefaultStyle() {
@@ -268,7 +339,8 @@ export class ECPolyline extends Path<ECPolylineProps> {
                 ctx, points, i, len, len,
                 1,
                 shape.smooth,
-                shape.smoothMonotone, shape.connectNulls
+                shape.smoothMonotone, shape.connectNulls,
+                shape.segmentFilter
             ) + 1;
         }
     }

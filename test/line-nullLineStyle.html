@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script src="lib/simpleRequire.js"></script>
+        <script src="lib/config.js"></script>
+        <script src="lib/jquery.min.js"></script>
+        <script src="lib/facePrint.js"></script>
+        <script src="lib/testHelper.js"></script>
+        <link rel="stylesheet" href="lib/reset.css" />
+    </head>
+    <body>
+        <div id="main0"></div>
+        <div id="main1"></div>
+        <div id="main2"></div>
+        <div id="main3"></div>
+        <div id="main4"></div>
+        <div id="main5"></div>
+
+        <script>
+        require(['echarts'], function (echarts) {
+            var categories = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            var data0 = [150, 230, null, null, 135, 147, 260];
+            var data1 = [80, null, 120, 60, null, 90, 40];
+
+            function createOption(series) {
+                return {
+                    legend: {},
+                    tooltip: { trigger: 'axis' },
+                    xAxis: { type: 'category', data: categories },
+                    yAxis: {},
+                    series: series.map(function (item, idx) {
+                        return echarts.util.extend({
+                            type: 'line',
+                            name: 'series' + idx,
+                            connectNulls: true,
+                            nullLineStyle: { type: 'dashed' },
+                            data: idx ? data1 : data0
+                        }, item);
+                    })
+                };
+            }
+
+            testHelper.create(echarts, 'main0', {
+                title: [
+                    'Lines across null data should be **dashed** (series0) and **thin gray dotted** (series1).',
+                    'Hover: the solid and the dashed parts should be highlighted together.'
+                ],
+                option: createOption([{}, {
+                    nullLineStyle: { type: 'dotted', color: '#999', width: 1 }
+                }])
+            });
+
+            testHelper.create(echarts, 'main1', {
+                title: [
+                    'smooth + areaStyle: the curve should be **continuous**, the area should be unchanged.'
+                ],
+                option: createOption([{ smooth: true, areaStyle: {} }])
+            });
+
+            testHelper.create(echarts, 'main2', {
+                title: [
+                    'step: start / middle / end. **All parts** of the steps across null data should be dashed.'
+                ],
+                option: createOption([
+                    { step: 'start', areaStyle: {} },
+                    { step: 'middle', data: [350, 430, null, null, 335, 347, 460] },
+                    { step: 'end', data: [550, 630, null, null, 535, 547, 660] }
+                ])
+            });
+
+            testHelper.create(echarts, 'main3', {
+                title: [
+                    'polar: the line from B to D and from E to G should be dashed.'
+                ],
+                option: {
+                    polar: {},
+                    angleAxis: { type: 'category', data: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] },
+                    radiusAxis: {},
+                    series: [{
+                        type: 'line',
+                        coordinateSystem: 'polar',
+                        connectNulls: true,
+                        nullLineStyle: { type: 'dashed' },
+                        data: [3, 4, null, 5, 3, null, 4, 2]
+                    }]
+                }
+            });
+
+            var chart = testHelper.create(echarts, 'main4', {
+                title: [
+                    'Update animation: click the buttons. Dashed parts should move together with the solid parts.',
+                    'The end label should follow the line across null data in the initial animation.'
+                ],
+                option: echarts.util.extend(createOption([{
+                    endLabel: { show: true },
+                    animationDuration: 3000
+                }]), { animationDurationUpdate: 1000 }),
+                buttons: [{
+                    text: 'random data',
+                    onclick: function () {
+                        chart.setOption({
+                            series: [{
+                                data: categories.map(function (name, idx) {
+                                    return idx === 2 || idx === 3 ? null : Math.round(Math.random() * 300);
+                                })
+                            }]
+                        });
+                    }
+                }, {
+                    text: 'move null data',
+                    onclick: function () {
+                        chart.setOption({ series: [{ data: [150, null, 200, 80, null, null, 260] }] });
+                    }
+                }, {
+                    text: 'remove nullLineStyle',
+                    onclick: function () {
+                        chart.setOption({ series: [{ nullLineStyle: null }] });
+                    }
+                }, {
+                    text: 'dashed nullLineStyle',
+                    onclick: function () {
+                        chart.setOption({ series: [{ nullLineStyle: { type: 'dashed' } }] });
+                    }
+                }]
+            });
+
+            testHelper.create(echarts, 'main5', {
+                title: [
+                    'The gradient color should go from red to blue **only once** across the whole line.'
+                ],
+                option: createOption([{
+                    lineStyle: {
+                        width: 5,
+                        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                            { offset: 0, color: 'red' },
+                            { offset: 1, color: 'blue' }
+                        ])
+                    }
+                }])
+            });
+        });
+        </script>
+    </body>
+</html>
