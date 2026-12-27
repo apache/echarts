@@ -81,6 +81,19 @@ describe('dataZoom slider on a log axis', function () {
         expect(zoom.getValueRange('y', 0)).toEqual([1, 234567]);
     });
 
+    it('keeps explicit values when a drag does not move the handle', function () {
+        const zoom = setup({ startValue: 1, endValue: 1000 });
+        let events = 0;
+        chart.on('datazoom', () => {
+            events++;
+        });
+        drag(0, 15); // Clamped at the bottom.
+        drag(0, 0, 12); // Perpendicular to the slider.
+        expect(events).toBe(0);
+        chart.setOption({ yAxis: { max: 1e9 } });
+        expect(zoom.getValueRange('y', 0)).toEqual([1, 1000]);
+    });
+
     it('keeps fractional values at the lower end of a wide range', function () {
         const zoom = setup();
         drag(0, -12);

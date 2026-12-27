@@ -749,7 +749,7 @@ class SliderZoomView extends DataZoomView {
         ];
     }
 
-    private _updateInterval(handleIndex: 0 | 1 | 'all', delta: number): boolean {
+    private _updateInterval(handleIndex: 0 | 1 | 'all', delta: number, fromBrush?: boolean): boolean {
         const dataZoomModel = this.dataZoomModel;
         const handleEnds = this._handleEnds;
         const viewExtent = this._getViewExtent();
@@ -760,7 +760,14 @@ class SliderZoomView extends DataZoomView {
         if (mapper) {
             // Pan in pixels so the window keeps its visual width. Span constraints,
             // like the public start/end options, are percentages of the raw data.
+            const prevStart = handleEnds[0];
+            const prevEnd = handleEnds[1];
             sliderMove(delta, handleEnds, viewExtent, handleIndex, minSpan != null ? 0 : null);
+            // A log round trip on a clamped drag can spuriously switch explicit
+            // values to percentages. Brushing has already moved the handles.
+            if (!fromBrush && handleEnds[0] === prevStart && handleEnds[1] === prevEnd) {
+                return false;
+            }
             const range = [mapper.coordToPercent(handleEnds[0]), mapper.coordToPercent(handleEnds[1])];
             // Recomputing an already valid span can round a tiny lower percentage to zero.
             const span = Math.abs(range[1] - range[0]);
@@ -969,9 +976,10 @@ class SliderZoomView extends DataZoomView {
         // For mobile device, prevent screen slider on the button.
         eventTool.stop(event.event);
 
-        // Transform dx, dy to bar coordination.
+        // Ignore perpendicular motion before rotating the drag into slider
+        // coordinates. A 90-degree rotation can leave a small nonzero delta.
         const barTransform = this._displayables.sliderGroup.getLocalTransform();
-        const vertex = graphic.applyTransform([dx, dy], barTransform, true);
+        const vertex = graphic.applyTransform(this._orient === HORIZONTAL ? [dx, 0] : [0, dy], barTransform, true);
 
         const changed = this._updateInterval(this.dataZoomModel.get('zoomLock') ? 'all' : handleIndex, vertex[0]);
 
@@ -1051,7 +1059,7 @@ class SliderZoomView extends DataZoomView {
         }
 
         this._handleEnds = [brushShape.x, brushShape.x + brushShape.width];
-        this._updateInterval(0, 0);
+        this._updateInterval(0, 0, true);
 
         this._updateView();
 
