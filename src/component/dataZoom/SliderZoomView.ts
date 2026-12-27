@@ -44,7 +44,7 @@ import Displayable from 'zrender/src/graphic/Displayable';
 import { createTextStyle } from '../../label/labelStyle';
 import SeriesData from '../../data/SeriesData';
 import tokens from '../../visual/tokens';
-import { isOrdinalScale, isTimeScale } from '../../scale/helper';
+import { isLogScale, isOrdinalScale, isTimeScale, logScaleLogTick, logScalePowTick } from '../../scale/helper';
 import { AxisProxyWindow } from './AxisProxy';
 import type Scale from '../../scale/Scale';
 
@@ -102,6 +102,7 @@ class SliderZoomView extends DataZoomView {
      * [coord of the first handle, coord of the second handle]
      */
     private _handleEnds: number[];
+    private _logMapper: ReturnType<typeof createLogSliderMapper>;
 
     /**
      * [length, thick]
@@ -368,6 +369,7 @@ class SliderZoomView extends DataZoomView {
 
         const size = this._size;
         const oldSize = this._shadowSize || [];
+        const logMapper = this._logMapper;
         const seriesModel = info.series;
         const data = seriesModel.getRawData();
         const candlestickDim = seriesModel.getShadowDim && seriesModel.getShadowDim();
@@ -410,13 +412,18 @@ class SliderZoomView extends DataZoomView {
 
             data.each([info.thisDim, otherDim], function (thisValue: ParsedValue, otherValue: ParsedValue, index) {
                 if (stride > 0 && (index % stride)) {
-                    if (!isTimeAxis) {
+                    if (!isTimeAxis && !logMapper) {
                         thisCoord += step;
                     }
                     return;
                 }
 
-                thisCoord = isTimeAxis
+                if (logMapper && !(+thisValue > 0)) {
+                    return;
+                }
+                thisCoord = logMapper
+                    ? logMapper.valueToCoord(+thisValue)
+                    : isTimeAxis
                     ? (+thisValue - thisDataExtent[0]) * normalizationConstant
                     : thisCoord + step;
 
@@ -431,7 +438,7 @@ class SliderZoomView extends DataZoomView {
                     ? 0 : linearMap(otherValue as number, otherDataExtent, otherShadowExtent, true);
 
                 // Attempt to draw data shadow precisely when there are empty value.
-                if (isEmpty && !lastIsEmpty && index) {
+                if (isEmpty && !lastIsEmpty && linePoints.length) {
                     areaPoints.push([areaPoints[areaPoints.length - 1][0], 0]);
                     linePoints.push([linePoints[linePoints.length - 1][0], 0]);
                 }
@@ -723,8 +730,20 @@ class SliderZoomView extends DataZoomView {
     private _resetInterval() {
         const range = this._range = this.dataZoomModel.getPercentRange();
         const viewExtent = this._getViewExtent();
-
-        this._handleEnds = [
+        const previous = this._logMapper;
+        const scale = this.dataZoomModel.findRepresentativeAxisProxy().getAxisModel().axis.scale;
+        const mapper = this._logMapper = createLogSliderMapper(scale, viewExtent);
+        // The preview depends on the full axis extent, even if its series hasn't changed.
+        if (mapper && previous
+            ? mapper.extent[0] !== previous.extent[0] || mapper.extent[1] !== previous.extent[1]
+            : mapper !== previous
+        ) {
+            this._shadowData = null;
+        }
+        this._handleEnds = mapper ? [
+            mapper.percentToCoord(range[0]),
+            mapper.percentToCoord(range[1])
+        ] : [
             linearMap(range[0], [0, 100], viewExtent, true),
             linearMap(range[1], [0, 100], viewExtent, true)
         ];
@@ -733,27 +752,38 @@ class SliderZoomView extends DataZoomView {
     private _updateInterval(handleIndex: 0 | 1 | 'all', delta: number): boolean {
         const dataZoomModel = this.dataZoomModel;
         const handleEnds = this._handleEnds;
-        const viewExtend = this._getViewExtent();
-        const minMaxSpan = dataZoomModel.findRepresentativeAxisProxy().getMinMaxSpan();
+        const viewExtent = this._getViewExtent();
+        const {minSpan, maxSpan} = dataZoomModel.findRepresentativeAxisProxy().getMinMaxSpan();
         const percentExtent = [0, 100];
-
-        sliderMove(
-            delta,
-            handleEnds,
-            viewExtend,
-            dataZoomModel.get('zoomLock') ? 'all' : handleIndex,
-            minMaxSpan.minSpan != null
-                ? linearMap(minMaxSpan.minSpan, percentExtent, viewExtend, true) : null,
-            minMaxSpan.maxSpan != null
-                ? linearMap(minMaxSpan.maxSpan, percentExtent, viewExtend, true) : null
-        );
-
         const lastRange = this._range;
-        const range = this._range = asc([
-            linearMap(handleEnds[0], viewExtend, percentExtent, true),
-            linearMap(handleEnds[1], viewExtend, percentExtent, true)
-        ]);
+        const mapper = this._logMapper;
+        if (mapper) {
+            // Pan in pixels so the window keeps its visual width. Span constraints,
+            // like the public start/end options, are percentages of the raw data.
+            sliderMove(delta, handleEnds, viewExtent, handleIndex, minSpan != null ? 0 : null);
+            const range = [mapper.coordToPercent(handleEnds[0]), mapper.coordToPercent(handleEnds[1])];
+            // Recomputing an already valid span can round a tiny lower percentage to zero.
+            const span = Math.abs(range[1] - range[0]);
+            if ((minSpan != null && span < minSpan) || (maxSpan != null && span > maxSpan)) {
+                sliderMove(0, range, percentExtent, handleIndex, minSpan, maxSpan);
+                handleEnds[0] = mapper.percentToCoord(range[0]);
+                handleEnds[1] = mapper.percentToCoord(range[1]);
+            }
+            this._range = asc(range);
+        }
+        else {
+            sliderMove(
+                delta, handleEnds, viewExtent, handleIndex,
+                minSpan != null ? linearMap(minSpan, percentExtent, viewExtent, true) : null,
+                maxSpan != null ? linearMap(maxSpan, percentExtent, viewExtent, true) : null
+            );
+            this._range = asc([
+                linearMap(handleEnds[0], viewExtent, percentExtent, true),
+                linearMap(handleEnds[1], viewExtent, percentExtent, true)
+            ]);
+        }
 
+        const range = this._range;
         return !lastRange || lastRange[0] !== range[0] || lastRange[1] !== range[1];
     }
 
@@ -837,13 +867,15 @@ class SliderZoomView extends DataZoomView {
                 let window: AxisProxyWindow;
                 if (nonRealtime) {
                     // See #4434, data and axis are not processed and reset yet in non-realtime mode.
+                    // A drag supplies percentages even when the initial range used explicit values.
+                    const mode: ['percent', 'percent'] = ['percent', 'percent'];
                     let calcWinInput = {start: range[0], end: range[1]};
                     const alignTo = getAlignTo(dataZoomModel, axisProxy);
                     if (alignTo) {
-                        const alignToWindow = alignTo.calculateDataWindow(calcWinInput).percentInverted;
+                        const alignToWindow = alignTo.calculateDataWindow(calcWinInput, mode).percentInverted;
                         calcWinInput = {start: alignToWindow[0], end: alignToWindow[1]};
                     }
-                    window = axisProxy.calculateDataWindow(calcWinInput);
+                    window = axisProxy.calculateDataWindow(calcWinInput, mode);
                 }
                 else {
                     window = axisProxy.getWindow();
@@ -941,7 +973,7 @@ class SliderZoomView extends DataZoomView {
         const barTransform = this._displayables.sliderGroup.getLocalTransform();
         const vertex = graphic.applyTransform([dx, dy], barTransform, true);
 
-        const changed = this._updateInterval(handleIndex, vertex[0]);
+        const changed = this._updateInterval(this.dataZoomModel.get('zoomLock') ? 'all' : handleIndex, vertex[0]);
 
         const realtime = this.dataZoomModel.get('realtime');
 
@@ -1018,27 +1050,8 @@ class SliderZoomView extends DataZoomView {
             return;
         }
 
-        const viewExtend = this._getViewExtent();
-        const percentExtent = [0, 100];
-
-        const handleEnds = this._handleEnds = [brushShape.x, brushShape.x + brushShape.width];
-        const minMaxSpan = this.dataZoomModel.findRepresentativeAxisProxy().getMinMaxSpan();
-        // Restrict range.
-        sliderMove(
-            0,
-            handleEnds,
-            viewExtend,
-            0,
-            minMaxSpan.minSpan != null
-                ? linearMap(minMaxSpan.minSpan, percentExtent, viewExtend, true) : null,
-            minMaxSpan.maxSpan != null
-                ? linearMap(minMaxSpan.maxSpan, percentExtent, viewExtend, true) : null
-        );
-
-        this._range = asc([
-            linearMap(handleEnds[0], viewExtend, percentExtent, true),
-            linearMap(handleEnds[1], viewExtend, percentExtent, true)
-        ]);
+        this._handleEnds = [brushShape.x, brushShape.x + brushShape.width];
+        this._updateInterval(0, 0);
 
         this._updateView();
 
@@ -1125,6 +1138,38 @@ class SliderZoomView extends DataZoomView {
         return rect;
     }
 
+}
+
+// The slider covers the full axis even as the visible window changes on each drag.
+function createLogSliderMapper(scale: Scale, viewExtent: number[]) {
+    if (!isLogScale(scale)) {
+        return;
+    }
+    const extent = scale.rawExtentInfo.makeNoZoom();
+    const base = scale.base;
+    const logExtent = [logScaleLogTick(extent[0], base), logScaleLogTick(extent[1], base)];
+    if (!isFinite(logExtent[0]) || !isFinite(logExtent[1]) || logExtent[0] === logExtent[1]) {
+        return;
+    }
+    const percentExtent = [0, 100];
+    function valueToCoord(value: number) {
+        return linearMap(logScaleLogTick(value, base), logExtent, viewExtent, true);
+    }
+    return {
+        extent,
+        valueToCoord,
+        percentToCoord(percent: number) {
+            return valueToCoord(linearMap(percent, percentExtent, extent, true));
+        },
+        coordToPercent(coord: number) {
+            // Avoid rounding errors when zooming back out to the full extent.
+            if (coord <= viewExtent[0] || coord >= viewExtent[1]) {
+                return coord <= viewExtent[0] ? 0 : 100;
+            }
+            const logValue = linearMap(coord, viewExtent, logExtent);
+            return linearMap(logScalePowTick(logValue, base, null), extent, percentExtent, true);
+        }
+    };
 }
 
 function formatLabel(
