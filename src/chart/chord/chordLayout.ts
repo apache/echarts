@@ -115,8 +115,6 @@ function chordLayout(seriesModel: ChordSeriesModel, api: ExtensionAPI) {
 
     let totalDeficit = 0; // sum of deficits of nodes with span < minAngle
     let totalSurplus = 0; // sum of (spans - minAngle) of nodes with span > minAngle
-    let totalSurplusSpan = 0; // sum of spans of nodes with span > minAngle
-    let minSurplus = Infinity; // min of (spans - minAngle) of nodes with span > minAngle
     nodeGraph.eachNode(node => {
         const value = nodeValues[node.dataIndex] || 0;
         const spanAngle = unitAngle * (nodeValueSum ? value : 1) * dir;
@@ -124,9 +122,7 @@ function chordLayout(seriesModel: ChordSeriesModel, api: ExtensionAPI) {
             totalDeficit += minAngle - Math.abs(spanAngle);
         }
         else {
-            minSurplus = Math.min(minSurplus, Math.abs(spanAngle) - minAngle);
             totalSurplus += Math.abs(spanAngle) - minAngle;
-            totalSurplusSpan += Math.abs(spanAngle);
         }
         node.setLayout({
             angle: spanAngle,
@@ -134,74 +130,23 @@ function chordLayout(seriesModel: ChordSeriesModel, api: ExtensionAPI) {
         });
     });
 
-    let surplusAsMuchAsPossible = false;
-    if (totalDeficit > totalSurplus) {
-        // Not enough angle to spread the nodes, scale all
-        const scale = totalDeficit / totalSurplus;
+    if (totalDeficit > 0) {
+        // Widen the nodes below `minAngle` and take the angle they need from the other nodes, in
+        // proportion to the surplus of each one, so that no node ends up smaller than `minAngle`.
+        // `minAngle` has been limited above to fit the circle, where the deficit equals the surplus
+        // in theory but may be slightly greater than it due to floating-point rounding.
+        const borrowRatio = totalDeficit < totalSurplus ? totalDeficit / totalSurplus : 1;
         nodeGraph.eachNode(node => {
             const spanAngle = node.getLayout().angle;
-            if (Math.abs(spanAngle) >= minAngle) {
-                node.setLayout({
-                    angle: spanAngle * scale,
-                    ratio: scale
-                }, true);
-            }
-            else {
-                node.setLayout({
-                    angle: minAngle,
-                    ratio: minAngle === 0 ? 1 : spanAngle / minAngle
-                }, true);
-            }
+            const newSpanAngle = spanAngle > minAngle
+                ? spanAngle - (spanAngle - minAngle) * borrowRatio
+                : minAngle;
+            node.setLayout({
+                angle: newSpanAngle,
+                ratio: spanAngle === 0 ? 1 : newSpanAngle / spanAngle
+            }, true);
         });
     }
-    else {
-        // For example, if totalDeficit is 60 degrees and totalSurplus is 70
-        // degrees but one of the sector can only reduced by 1 degree,
-        // if we decrease it with the ratio of value to other surplused nodes,
-        // it will have smaller angle than minAngle itself.
-        // So we need to borrow some angle from other nodes.
-        nodeGraph.eachNode(node => {
-            if (surplusAsMuchAsPossible) {
-                return;
-            }
-            const spanAngle = node.getLayout().angle;
-            const borrowRatio = Math.min(spanAngle / totalSurplusSpan, 1);
-            const borrowAngle = borrowRatio * totalDeficit;
-            if (spanAngle - borrowAngle < minAngle) {
-                // It will have less than minAngle after borrowing
-                surplusAsMuchAsPossible = true;
-            }
-        });
-    }
-
-    let restDeficit = totalDeficit;
-    nodeGraph.eachNode(node => {
-        if (restDeficit <= 0) {
-            return;
-        }
-
-        const spanAngle = node.getLayout().angle;
-        if (spanAngle > minAngle && minAngle > 0) {
-            const borrowRatio = surplusAsMuchAsPossible
-                ? 1
-                : Math.min(spanAngle / totalSurplusSpan, 1);
-            const maxBorrowAngle = spanAngle - minAngle;
-            const borrowAngle = Math.min(maxBorrowAngle,
-                Math.min(restDeficit, totalDeficit * borrowRatio)
-            );
-            restDeficit -= borrowAngle;
-            node.setLayout({
-                angle: spanAngle - borrowAngle,
-                ratio: (spanAngle - borrowAngle) / spanAngle
-            }, true);
-        }
-        else if (minAngle > 0) {
-            node.setLayout({
-                angle: minAngle,
-                ratio: spanAngle === 0 ? 1 : minAngle / spanAngle
-            }, true);
-        }
-    });
 
     let angle = normalizedStartAngle;
     const edgeAccAngle: number[] = [];
