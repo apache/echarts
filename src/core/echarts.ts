@@ -495,6 +495,8 @@ class ECharts extends Eventful<ECEventDefinition> {
 
     private _messageCenter: MessageCenter;
 
+    private _hoveredDispatcher: Element;
+
     // Can't dispatch action during rendering procedure
     private _pendingActions: Payload[] = [];
 
@@ -618,6 +620,15 @@ class ECharts extends Eventful<ECEventDefinition> {
         setAsPrimitive(this);
     }
 
+    private _clearDetachedHover(): void {
+        // Removing a hovered element does not dispatch mouseout.
+        if (this._hoveredDispatcher && !this._hoveredDispatcher.__zr) {
+            this._hoveredDispatcher = null;
+            allLeaveBlur(this._api);
+            markStatusToUpdate(this);
+        }
+    }
+
     private _onframe(): void {
         if (this._disposed) {
             return;
@@ -626,6 +637,7 @@ class ECharts extends Eventful<ECEventDefinition> {
         const ecModel = this._model;
         const api = this._api;
 
+        this._clearDetachedHover();
         applyChangedStates(this);
 
         // Lazy update
@@ -1441,7 +1453,8 @@ class ECharts extends Eventful<ECEventDefinition> {
         chart._throttledZrFlush =
         chart._theme =
         chart._coordSysMgr =
-        chart._messageCenter = null;
+        chart._messageCenter =
+        chart._hoveredDispatcher = null;
 
         delete instances[chart.id];
     }
@@ -2183,6 +2196,7 @@ class ECharts extends Eventful<ECEventDefinition> {
 
             // Only leave blur once if there are multiple batches.
             if (isHighDown) {
+                this._hoveredDispatcher = null;
                 allLeaveBlur(this._api);
             }
 
@@ -2331,6 +2345,8 @@ class ECharts extends Eventful<ECEventDefinition> {
                 const el = e.target;
                 const dispatcher = findEventDispatcher(el, isHighDownDispatcher);
                 if (dispatcher) {
+                    ecIns._clearDetachedHover();
+                    ecIns._hoveredDispatcher = dispatcher;
                     handleGlobalMouseOverForHighDown(dispatcher, e, ecIns._api);
                     markStatusToUpdate(ecIns);
                 }
@@ -2338,6 +2354,7 @@ class ECharts extends Eventful<ECEventDefinition> {
                 const el = e.target;
                 const dispatcher = findEventDispatcher(el, isHighDownDispatcher);
                 if (dispatcher) {
+                    ecIns._hoveredDispatcher = null;
                     handleGlobalMouseOutForHighDown(dispatcher, e, ecIns._api);
                     markStatusToUpdate(ecIns);
                 }
