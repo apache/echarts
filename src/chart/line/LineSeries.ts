@@ -248,9 +248,11 @@ class LineSeriesModel extends SeriesModel<LineSeriesOption> {
         group.add(line);
         line.setStyle(opt.lineStyle);
 
-        const visualType = this.getData().getVisual('symbol');
+        const symbolType = this.getData().getVisual('symbol');
+        if (symbolType === 'none') {
+            return group;
+        }
         const visualRotate = this.getData().getVisual('symbolRotate');
-        const symbolType = visualType === 'none' ? 'circle' : visualType;
 
         // Symbol size is 80% when there is a line
         const size = opt.itemHeight * 0.8;
