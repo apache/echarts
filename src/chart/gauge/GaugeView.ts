@@ -675,9 +675,9 @@ class GaugeView extends ChartView {
                 const detailY = posInfo.cy + parsePercent(detailOffsetCenter[1], posInfo.r);
                 const width = parsePercent(itemDetailModel.get('width'), posInfo.r);
                 const height = parsePercent(itemDetailModel.get('height'), posInfo.r);
-                const detailColor = (
-                    seriesModel.get(['progress', 'show']) ? data.getItemVisual(idx, 'style').fill : autoColor
-                ) as string;
+                const progressColor = seriesModel.get(['progress', 'show'])
+                    && (itemModel.get(['progress', 'itemStyle', 'color']) ?? data.getItemVisual(idx, 'style').fill);
+                const detailColor = (progressColor && progressColor !== 'auto' ? progressColor : autoColor) as string;
                 const labelEl = newDetailEls[idx];
                 const formatter = itemDetailModel.get('formatter');
                 labelEl.attr({
