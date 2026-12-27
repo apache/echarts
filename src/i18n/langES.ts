@@ -31,7 +31,7 @@ export default {
             'domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'
         ],
         dayOfWeekAbbr: [
-            'dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sáb'
+            'dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'
         ]
     },
     legend: {
