@@ -1186,9 +1186,10 @@ class LineView extends ChartView {
         if (anyStateShowEndLabel(seriesModel)) {
             const data = seriesModel.getData();
             const polyline = this._polyline;
-            // series may be filtered.
+            // A filter may remove all rows or leave only invalid points.
             const points = data.getLayout('points');
-            if (!points) {
+            const dataIndex = points ? getLastIndexNotNull(points) : -1;
+            if (dataIndex < 0) {
                 polyline.removeTextContent();
                 this._endLabel = null;
                 return;
@@ -1203,27 +1204,23 @@ class LineView extends ChartView {
                 (polyline as ECElement).disableLabelAnimation = true;
             }
 
-            // Find last non-NaN data to display data
-            const dataIndex = getLastIndexNotNull(points);
-            if (dataIndex >= 0) {
-                setLabelStyle(
-                    polyline,
-                    getLabelStatesModels(seriesModel, 'endLabel'),
-                    {
-                        inheritColor,
-                        labelFetcher: seriesModel,
-                        labelDataIndex: dataIndex,
-                        defaultText(dataIndex, opt, interpolatedValue) {
-                            return interpolatedValue != null
-                                ? getDefaultInterpolatedLabel(data, interpolatedValue)
-                                : getDefaultLabel(data, dataIndex);
-                        },
-                        enableTextSetter: true
+            setLabelStyle(
+                polyline,
+                getLabelStatesModels(seriesModel, 'endLabel'),
+                {
+                    inheritColor,
+                    labelFetcher: seriesModel,
+                    labelDataIndex: dataIndex,
+                    defaultText(dataIndex, opt, interpolatedValue) {
+                        return interpolatedValue != null
+                            ? getDefaultInterpolatedLabel(data, interpolatedValue)
+                            : getDefaultLabel(data, dataIndex);
                     },
-                    getEndLabelStateSpecified(endLabelModel, coordSys)
-                );
-                polyline.textConfig.position = null;
-            }
+                    enableTextSetter: true
+                },
+                getEndLabelStateSpecified(endLabelModel, coordSys)
+            );
+            polyline.textConfig.position = null;
         }
         else if (this._endLabel) {
             this._polyline.removeTextContent();
