@@ -916,6 +916,13 @@ describe('util/number', function () {
             expect(getPercentWithPrecision([0, undefined, '-' as any, null, NaN], 3, 0)).toEqual(0);
             expect(getPercentWithPrecision([0, undefined, '-' as any, null, NaN], 4, 0)).toEqual(0);
         });
+
+        it('equal large values that overflow sum', function () {
+            expect(getPercentWithPrecision([1e308, 1e308], 0, 2)).toEqual(50);
+            expect(getPercentWithPrecision([1e308, 1e308], 1, 2)).toEqual(50);
+            expect(getPercentWithPrecision([1e308, 1e308, 1e308, 1e308], 0, 2)).toEqual(25);
+            expect(getPercentWithPrecision([1e308, 1e308, 1e308, 1e308], 3, 2)).toEqual(25);
+        });
     });
 
     describe('quantityExponent', function () {
