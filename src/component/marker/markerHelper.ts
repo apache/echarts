@@ -110,6 +110,9 @@ export function dataTransform(
         return;
     }
 
+    // Clone the option to keep statistic types like 'max' for the next update.
+    item = clone(item);
+
     const data = seriesModel.getData();
     const coordSys = seriesModel.coordinateSystem;
     const dims = coordSys && coordSys.dimensions;
@@ -122,10 +125,7 @@ export function dataTransform(
     if (!hasXAndY(item) && !isArray(item.coord) && isArray(dims)) {
         const axisInfo = getAxisInfo(item, data, coordSys, seriesModel);
 
-        // Clone the option
         // Transform the properties xAxis, yAxis, radiusAxis, angleAxis, geoCoord to value
-        item = clone(item);
-
         if (item.type
             && markerTypeCalculator[item.type]
             && axisInfo.baseAxis && axisInfo.valueAxis
