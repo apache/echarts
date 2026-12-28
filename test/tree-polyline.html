@@ -32,6 +32,44 @@ under the License.
     </head>
     <body>
 
+        <div id="tree-update"></div>
+        <script>
+            require(['echarts'], function (echarts) {
+                var orient = 'LR';
+                var fork = '25%';
+                var chart = testHelper.create(echarts, 'tree-update', {
+                    title: 'Check that both children connect to the root and the fork moves when requested.',
+                    buttons: [{
+                        text: 'Switch direction',
+                        onclick: function () {
+                            orient = orient === 'LR' ? 'TB' : 'LR';
+                            chart.setOption({series: [{orient: orient}]});
+                        }
+                    }, {
+                        text: 'Move fork',
+                        onclick: function () {
+                            fork = fork === '25%' ? '75%' : '25%';
+                            chart.setOption({series: [{edgeForkPosition: fork}]});
+                        }
+                    }],
+                    option: {
+                        animation: false,
+                        series: [{
+                            type: 'tree',
+                            edgeShape: 'polyline',
+                            orient: orient,
+                            edgeForkPosition: fork,
+                            data: [{name: 'root', children: [{name: 'A'}, {name: 'B'}]}],
+                            symbolSize: 12,
+                            lineStyle: {width: 3},
+                            label: {show: false}
+                        }]
+                    },
+                    height: 300
+                });
+            });
+        </script>
+
         <div id="main0"></div>
 
         <script>
