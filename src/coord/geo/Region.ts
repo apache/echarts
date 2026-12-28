@@ -24,15 +24,18 @@ import * as polygonContain from 'zrender/src/contain/polygon';
 import { GeoJSON, GeoProjection, GeoSVGGraphicRoot } from './geoTypes';
 import * as matrix from 'zrender/src/core/matrix';
 import type Element from 'zrender/src/Element';
-import { each } from 'zrender/src/core/util';
+import { each, map } from 'zrender/src/core/util';
 import type { RegionOption } from './GeoModel';
 
 const TMP_TRANSFORM = [] as number[];
 
 function transformPoints(points: number[][], transform: matrix.MatrixArray) {
-    for (let p = 0; p < points.length; p++) {
-        vec2.applyTransform(points[p], points[p], transform);
-    }
+    // A special area can share its coordinates with another map registered from the same GeoJSON.
+    return map(points, point => {
+        const result = point.slice();
+        vec2.applyTransform(result, point, transform);
+        return result;
+    });
 }
 function updateBBoxFromPoints(
     points: ArrayLike<number>[],
@@ -264,15 +267,11 @@ export class GeoJSONRegion extends Region {
         for (let i = 0; i < geometries.length; i++) {
             const geo = geometries[i];
             if (geo.type === 'polygon') {
-                transformPoints(geo.exterior, transform);
-                each(geo.interiors, interior => {
-                    transformPoints(interior, transform);
-                });
+                geo.exterior = transformPoints(geo.exterior, transform);
+                geo.interiors = map(geo.interiors, ring => transformPoints(ring, transform));
             }
             else {
-                each(geo.points, points => {
-                    transformPoints(points, transform);
-                });
+                geo.points = map(geo.points, line => transformPoints(line, transform));
             }
         }
         rect = this._rect;
