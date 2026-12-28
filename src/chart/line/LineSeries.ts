@@ -96,6 +96,12 @@ export interface LineSeriesOption extends SeriesOption<LineStateOption<CallbackD
     // If clip the overflow value
     clip?: boolean
 
+    /**
+     * Direction of the initial reveal on a horizontal Cartesian base axis.
+     * 'auto' follows the direction of the base axis.
+     */
+    animationDirection?: 'auto' | 'left-to-right' | 'right-to-left'
+
     label?: SeriesLabelOption
     endLabel?: LineEndLabelOption
 
@@ -163,6 +169,7 @@ class LineSeriesModel extends SeriesModel<LineSeriesOption> {
         legendHoverLink: true,
 
         clip: true,
+        animationDirection: 'auto',
 
         label: {
             position: 'top'
