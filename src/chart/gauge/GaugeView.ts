@@ -35,6 +35,7 @@ import {
     extend, isFunction, isString, isNumber, each, stringReplace
 } from 'zrender/src/core/util';
 import {setCommonECData} from '../../util/innerStore';
+import { getCircleLayout } from '../../util/layout';
 import { normalizeArcAngles } from 'zrender/src/core/PathProxy';
 
 type ECSymbol = ReturnType<typeof createSymbol>;
@@ -43,22 +44,6 @@ interface PosInfo {
     cx: number
     cy: number
     r: number
-}
-
-function parsePosition(seriesModel: GaugeSeriesModel, api: ExtensionAPI): PosInfo {
-    const center = seriesModel.get('center');
-    const width = api.getWidth();
-    const height = api.getHeight();
-    const size = Math.min(width, height);
-    const cx = parsePercent(center[0], api.getWidth());
-    const cy = parsePercent(center[1], api.getHeight());
-    const r = parsePercent(seriesModel.get('radius'), size / 2);
-
-    return {
-        cx: cx,
-        cy: cy,
-        r: r
-    };
 }
 
 function formatLabel(value: number, labelFormatter: string | ((value: number) => string)): string {
@@ -90,7 +75,7 @@ class GaugeView extends ChartView {
         this.group.removeAll();
 
         const colorList = seriesModel.get(['axisLine', 'lineStyle', 'color']);
-        const posInfo = parsePosition(seriesModel, api);
+        const posInfo = getCircleLayout(seriesModel, api);
 
         this._renderMain(
             seriesModel, ecModel, api, colorList, posInfo

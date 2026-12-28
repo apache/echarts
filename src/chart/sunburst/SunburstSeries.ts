@@ -23,6 +23,7 @@ import Tree, { TreeNode } from '../../data/Tree';
 import {wrapTreePathInfo} from '../helper/treeHelper';
 import {
     SeriesOption,
+    BoxLayoutOptionMixin,
     CircleLayoutOptionMixin,
     SeriesLabelOption,
     ItemStyleOption,
@@ -126,6 +127,7 @@ export interface SunburstSeriesOption extends
     SunburstColorByMixin,
     ComponentOnCalendarOptionMixin,
     ComponentOnMatrixOptionMixin,
+    BoxLayoutOptionMixin,
     CircleLayoutOptionMixin {
 
     type?: 'sunburst'
@@ -224,6 +226,7 @@ class SunburstSeriesModel extends SeriesModel<SunburstSeriesOption> {
     }
 
     static defaultOption: SunburstSeriesOption = {
+        coordinateSystemUsage: 'box',
         // zlevel: 0,
         z: 2,
 

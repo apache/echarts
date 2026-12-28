@@ -24,6 +24,7 @@ import ExtensionAPI from '../../core/ExtensionAPI';
 import SunburstSeriesModel, { SERIES_TYPE_SUNBURST, SunburstSeriesOption } from './SunburstSeries';
 import { TreeNode } from '../../data/Tree';
 import { createSimpleOverallStageHandler } from '../../util/model';
+import { getCircleLayout } from '../../util/layout';
 
 // let PI2 = Math.PI * 2;
 const RADIAN = Math.PI / 180;
@@ -35,23 +36,8 @@ function sunburstLayout(
     api: ExtensionAPI
 ) {
     ecModel.eachSeriesByType(SERIES_TYPE_SUNBURST, function (seriesModel: SunburstSeriesModel) {
-        let center = seriesModel.get('center');
-        let radius = seriesModel.get('radius');
-
-        if (!zrUtil.isArray(radius)) {
-            radius = [0, radius];
-        }
-        if (!zrUtil.isArray(center)) {
-            center = [center, center];
-        }
-
-        const width = api.getWidth();
-        const height = api.getHeight();
-        const size = Math.min(width, height);
-        const cx = parsePercent(center[0], width);
-        const cy = parsePercent(center[1], height);
-        const r0 = parsePercent(radius[0], size / 2);
-        const r = parsePercent(radius[1], size / 2);
+        const { cx, cy, r, r0, viewRect } = getCircleLayout(seriesModel, api);
+        const size = Math.min(viewRect.width, viewRect.height);
 
         const startAngle = -seriesModel.get('startAngle') * RADIAN;
         const minAngle = seriesModel.get('minAngle') * RADIAN;
