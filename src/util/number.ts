@@ -421,13 +421,13 @@ export function getPercentSeats(valueList: number[], precision: number): number[
             return [];
         }
         sum = zrUtil.reduce(valueList, function (acc, val) {
-            return acc + (isNaN(val) ? 0 : val / maxVal);
+            return acc + (isNaN(val) || !isFinite(val) ? 0 : val / maxVal);
         }, 0);
         if (sum === 0) {
             return [];
         }
         votesPerQuota = zrUtil.map(valueList, function (val) {
-            return (isNaN(val) ? 0 : val / maxVal) / sum * digits * 100;
+            return (isNaN(val) || !isFinite(val) ? 0 : val / maxVal) / sum * digits * 100;
         });
     }
     else {
