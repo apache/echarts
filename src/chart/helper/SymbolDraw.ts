@@ -48,14 +48,47 @@ interface SymbolLikeCtor {
     new(data: SeriesData, idx: number, scope?: SymbolDrawSeriesScope, opt?: SymbolDrawUpdateOpt): SymbolLike
 }
 
-function symbolNeedsDraw(data: SeriesData, point: number[], idx: number, opt: SymbolDrawUpdateOpt | NullUndefined) {
+function isLabelShown(
+    data: SeriesData,
+    idx: number,
+    seriesScope: SymbolDrawSeriesScope | NullUndefined
+): boolean {
+    if (data.hasItemOption) {
+        const itemModel = data.getItemModel(idx);
+        return !!(
+            itemModel.get(['label', 'show'])
+            || itemModel.get(['emphasis', 'label', 'show'])
+            || itemModel.get(['blur', 'label', 'show'])
+            || itemModel.get(['select', 'label', 'show'])
+        );
+    }
+    const labelStatesModels = seriesScope && seriesScope.labelStatesModels;
+    return !!labelStatesModels && !!(
+        labelStatesModels.normal.getShallow('show')
+        || labelStatesModels.emphasis.getShallow('show')
+        || labelStatesModels.blur.getShallow('show')
+        || labelStatesModels.select.getShallow('show')
+    );
+}
+
+function symbolNeedsDraw(
+    data: SeriesData,
+    point: number[],
+    idx: number,
+    opt: SymbolDrawUpdateOpt | NullUndefined,
+    seriesScope?: SymbolDrawSeriesScope
+) {
     return point && !isNaN(point[0]) && !isNaN(point[1])
         && !(opt && opt.isIgnore && opt.isIgnore(idx))
         // We do not set clipShape on group, because it will cut part of
         // the symbol element shape. We use the same clip shape here as
         // the line clip.
         && !(opt && opt.clipShape && !opt.clipShape.contain(point[0], point[1]))
-        && data.getItemVisual(idx, 'symbol') !== 'none';
+        // A label is attached to the symbol element, so an invisible
+        // (`symbol: 'none'`) element is still needed when a label is shown.
+        // See #20694.
+        && (data.getItemVisual(idx, 'symbol') !== 'none'
+            || isLabelShown(data, idx, seriesScope));
 }
 
 function normalizeUpdateOpt(opt: SymbolDrawUpdateOpt) {
@@ -169,7 +202,7 @@ class SymbolDraw implements ISymbolDraw {
         data.diff(oldData)
             .add(function (newIdx) {
                 const point = getSymbolPoint(newIdx);
-                if (symbolNeedsDraw(data, point, newIdx, opt)) {
+                if (symbolNeedsDraw(data, point, newIdx, opt, seriesScope)) {
                     createEl(SymbolCtor, data, newIdx, seriesScope, symbolUpdateOpt, point, group);
                 }
             })
@@ -177,7 +210,7 @@ class SymbolDraw implements ISymbolDraw {
                 let symbolEl = oldData.getItemGraphicEl(oldIdx) as SymbolLike;
 
                 const point = getSymbolPoint(newIdx) as number[];
-                if (!symbolNeedsDraw(data, point, newIdx, opt)) {
+                if (!symbolNeedsDraw(data, point, newIdx, opt, seriesScope)) {
                     group.remove(symbolEl);
                     return;
                 }
@@ -240,7 +273,7 @@ class SymbolDraw implements ISymbolDraw {
             //  and introduce visual artifacts.
 
             // Consider clip, need to handle create or remove.
-            if (symbolNeedsDraw(data, point, idx, opt)) {
+            if (symbolNeedsDraw(data, point, idx, opt, symbolDraw._seriesScope)) {
                 el = el || createEl(
                     symbolDraw._SymbolCtor,
                     data,
@@ -286,7 +319,7 @@ class SymbolDraw implements ISymbolDraw {
         }
         for (let idx = taskParams.start; idx < taskParams.end; idx++) {
             const point = data.getItemLayout(idx) as number[];
-            if (symbolNeedsDraw(data, point, idx, opt)) {
+            if (symbolNeedsDraw(data, point, idx, opt, this._seriesScope)) {
                 const el = new this._SymbolCtor(data, idx, this._seriesScope);
                 el.traverse(updateIncrementalAndHover);
                 el.setPosition(point);
