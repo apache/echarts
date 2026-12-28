@@ -240,8 +240,15 @@ class PieView extends ChartView {
     render(seriesModel: PieSeriesModel, ecModel: GlobalModel, api: ExtensionAPI, payload: Payload): void {
         const data = seriesModel.getData();
 
+        if (seriesModel.get('animationTypeUpdate') === 'expansion') {
+            this._data = null;
+        }
         const oldData = this._data;
         const group = this.group;
+        if (!oldData) {
+            group.removeAll();
+            this._emptyCircleSector = null;
+        }
 
         let startAngle: number;
         // First render
