@@ -240,8 +240,17 @@ class PieView extends ChartView {
     render(seriesModel: PieSeriesModel, ecModel: GlobalModel, api: ExtensionAPI, payload: Payload): void {
         const data = seriesModel.getData();
 
-        const oldData = this._data;
+        let oldData = this._data;
         const group = this.group;
+
+        // Always use initial animation for 'expansion': remove the pieces
+        // of the previous render and create new ones.
+        if (oldData && seriesModel.get('animationTypeUpdate') === 'expansion') {
+            oldData.eachItemGraphicEl(function (piePiece) {
+                group.remove(piePiece);
+            });
+            oldData = null;
+        }
 
         let startAngle: number;
         // First render
@@ -296,10 +305,7 @@ class PieView extends ChartView {
 
         labelLayout(seriesModel);
 
-        // Always use initial animation.
-        if (seriesModel.get('animationTypeUpdate') !== 'expansion') {
-            this._data = data;
-        }
+        this._data = data;
     }
 
     dispose() {}
