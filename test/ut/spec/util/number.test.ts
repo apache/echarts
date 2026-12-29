@@ -1043,6 +1043,10 @@ describe('util/number', function () {
         testNumeric('0. 5', NaN, false);
         testNumeric('0 .5', NaN, false);
         testNumeric('0x11', NaN, false);
+        testNumeric(' 0X00 ', NaN, false);
+        testNumeric('0B0', NaN, false);
+        testNumeric('0O0', NaN, false);
+        testNumeric('0e2', 0, true);
         testNumeric('', NaN, false);
         testNumeric('\n', NaN, false);
         testNumeric('\n\r', NaN, false);

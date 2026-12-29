@@ -755,6 +755,8 @@ export function reformIntervals(list: IntervalItem[]): IntervalItem[] {
     }
 }
 
+const NON_DECIMAL_PREFIX = /0[xbo]/i;
+
 /**
  * [Numeric is defined as]:
  *     `parseFloat(val) == val`
@@ -775,7 +777,8 @@ export function numericToNumber(val: unknown): number {
     const valFloat = parseFloat(val as string);
     return (
         valFloat == val // eslint-disable-line eqeqeq
-        && (valFloat !== 0 || !zrUtil.isString(val) || val.indexOf('x') <= 0) // For case ' 0x0 '.
+        // For non-decimal zero strings like '0X0', parseFloat and numeric coercion both return 0.
+        && (valFloat !== 0 || !zrUtil.isString(val) || !NON_DECIMAL_PREFIX.test(val))
     ) ? valFloat : NaN;
 }
 

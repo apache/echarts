@@ -275,6 +275,9 @@ function eachRelationalComparisonCase(evalFn: EvaluateFunction) {
             expectDual('0x11', 17, TAG.L_Incmpr_R_NumberOrString); // not 17 in int16.
             expectDual('0x11', 0, TAG.L_Incmpr_R_NumberOrString);
             expectDual('0x0', 0, TAG.L_Incmpr_R_NumberOrString);
+            expectDual('0X0', 0, TAG.L_Incmpr_R_NumberOrString);
+            expectDual('0b0', 0, TAG.L_Incmpr_R_NumberOrString);
+            expectDual('0o0', 0, TAG.L_Incmpr_R_NumberOrString);
             expectDual('0. 5', 0.5, TAG.L_Incmpr_R_NumberOrString);
             expectDual('0 .5', 0.5, TAG.L_Incmpr_R_NumberOrString);
             expectDual('', 2, TAG.L_Incmpr_R_NumberOrString);
