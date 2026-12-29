@@ -276,6 +276,9 @@ export type AxisBuilderSharedContextRecord = {
  * @see AxisBuilderLocalContext
  */
 export class AxisBuilderSharedContext {
+    // Stroke centers shared by coincident axis and split lines.
+    readonly edgeLineCoords: {x?: number, y?: number} = {};
+
     /**
      * [CAUTION] Do not modify this data structure outside this class.
      */
@@ -506,6 +509,10 @@ class AxisBuilder {
         return this._cfg.raw;
     }
 
+    getEdgeLineCoord(dim: 'x' | 'y'): number | undefined {
+        return this._shared.edgeLineCoords[dim];
+    }
+
     private _resetCfgDetermined(raw: AxisBuilderCfg): void {
         const axisModel = this._axisModel;
 
@@ -653,6 +660,7 @@ interface AxisElementsBuilder {
 }
 
 interface AxisBuilderBuildExtraParams {
+    gridRect?: BoundingRect
     noPxChange?: boolean
     nameMarginLevel?: 0 | 1 | 2
 }
@@ -669,7 +677,7 @@ export type AxisBuilderAxisPartMap = {[axisPartName in AxisBuilderAxisPartName]?
 
 const builders: Record<AxisBuilderAxisPartName, AxisElementsBuilder> = {
 
-    axisLine(cfg, local, shared, axisModel, group, transformGroup, api) {
+    axisLine(cfg, local, shared, axisModel, group, transformGroup, api, {gridRect}) {
         if (__DEV__) {
             const ready = shared.ensureRecord(axisModel).ready;
             assert(!ready.axisLine);
@@ -715,6 +723,16 @@ const builders: Record<AxisBuilderAxisPartName, AxisElementsBuilder> = {
             getAxisBreakHelper()!.buildAxisBreakLine(axisModel, group, transformGroup, pathBaseProp);
         }
         else {
+            // Positive subpixel rounding puts left and top axis lines inside the grid.
+            const normal = axisModel.axis.dim === 'x' ? 1 : 0;
+            const dim = graphic.XY[normal];
+            const pos = cfg.position[normal];
+            const width = lineStyle.lineWidth;
+            const alignEdge = gridRect && pos === gridRect[dim] && width > 0 && pos >= width;
+            if (alignEdge) {
+                shared.edgeLineCoords[dim] = pos - width / 2;
+                pt1[normal] = pt2[normal] = shared.edgeLineCoords[dim];
+            }
             const line = new graphic.Line(extend({
                 shape: {
                     x1: pt1[0],
@@ -723,7 +741,9 @@ const builders: Record<AxisBuilderAxisPartName, AxisElementsBuilder> = {
                     y2: pt2[1]
                 },
             }, pathBaseProp));
-            graphic.subPixelOptimizeLine(line.shape, line.style.lineWidth);
+            if (!alignEdge) {
+                graphic.subPixelOptimizeLine(line.shape, line.style.lineWidth);
+            }
             line.anid = 'line';
             group.add(line);
         }

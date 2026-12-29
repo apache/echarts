@@ -112,6 +112,8 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
 
         const gridRect = gridModel.coordinateSystem.getRect();
         const isHorizontal = axis.isHorizontal();
+        const dim = isHorizontal ? 'x' : 'y';
+        const edgeCoord = axis.axisBuilder.getEdgeLineCoord(dim);
 
         let lineCount = 0;
 
@@ -126,7 +128,9 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
 
         const lineStyle = lineStyleModel.getLineStyle();
         for (let i = 0; i < ticksCoords.length; i++) {
-            const tickCoord = axis.toGlobalCoord(ticksCoords[i].coord);
+            const coord = axis.toGlobalCoord(ticksCoords[i].coord);
+            const tickCoord = edgeCoord != null && coord === gridRect[dim]
+                ? edgeCoord : graphic.subPixelOptimize(coord, lineStyle.lineWidth, true);
 
             if ((i === 0 && !showMinLine) || (i === ticksCoords.length - 1 && !showMaxLine)) {
                 continue;
@@ -162,7 +166,6 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
                 }, lineStyle),
                 silent: true
             });
-            graphic.subPixelOptimizeLine(line.shape, lineStyle.lineWidth);
             axisGroup.add(line);
         }
     },
