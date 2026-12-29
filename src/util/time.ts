@@ -286,7 +286,8 @@ export function format(
     const d = date[dateGetterName(isUTC)]();
     const e = date['get' + (isUTC ? 'UTC' : '') + 'Day' as 'getDay' | 'getUTCDay']();
     const H = date[hoursGetterName(isUTC)]();
-    const h = (H - 1) % 12 + 1;
+    // 12-hour clock: 12, 1, 2, ..., 11, for both 'am' and 'pm'.
+    const h = (H + 11) % 12 + 1;
     const m = date[minutesGetterName(isUTC)]();
     const s = date[secondsGetterName(isUTC)]();
     const S = date[millisecondsGetterName(isUTC)]();
