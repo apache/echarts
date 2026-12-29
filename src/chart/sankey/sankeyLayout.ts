@@ -324,14 +324,20 @@ function initializeNodeDepth(
         zrUtil.each(nodes, function (node) {
             sum += node.getLayout().value;
         });
-        const ky = orient === 'vertical'
-                    ? (width - (n - 1) * nodeGap) / sum
-                    : (height - (n - 1) * nodeGap) / sum;
+        if (sum > 0) {
+            const ky = orient === 'vertical'
+                        ? (width - (n - 1) * nodeGap) / sum
+                        : (height - (n - 1) * nodeGap) / sum;
 
-        if (ky < minKy) {
-            minKy = ky;
+            if (ky < minKy) {
+                minKy = ky;
+            }
         }
     });
+
+    if (!isFinite(minKy)) {
+        minKy = 0;
+    }
 
     zrUtil.each(nodesByBreadth, function (nodes) {
         zrUtil.each(nodes, function (node, i) {
