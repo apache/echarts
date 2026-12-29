@@ -630,7 +630,17 @@ class ContinuousView extends VisualMapView {
             [0, 1] as const,
             function (handleIndex) {
                 const handleThumb = handleThumbs[handleIndex];
-                handleThumb.setStyle('fill', visualInRange.handlesColor[handleIndex]);
+                const handleColor = visualInRange.handlesColor[handleIndex];
+                const prevStates = handleThumb.currentStates;
+                if (prevStates.length) {
+                    const savedStates = prevStates.slice();
+                    handleThumb.clearStates(true);
+                    handleThumb.setStyle('fill', handleColor);
+                    handleThumb.useStates(savedStates, true);
+                }
+                else {
+                    handleThumb.setStyle('fill', handleColor);
+                }
                 handleThumb.y = handleEnds[handleIndex];
 
                 const val = linearMap(
