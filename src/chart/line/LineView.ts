@@ -330,11 +330,14 @@ function getVisualGradient(
         colorStops, coordDim === 'x' ? api.getWidth() : api.getHeight()
     );
     const inRangeStopLen = colorStopsInRange.length;
-    if (!inRangeStopLen && stopLen) {
-        // All stops are out of range. All will be the same color.
-        return colorStops[0].coord < 0
-            ? (outerColors[1] ? outerColors[1] : colorStops[stopLen - 1].color)
-            : (outerColors[0] ? outerColors[0] : colorStops[0].color);
+    if (!inRangeStopLen) {
+        if (stopLen) {
+            // All stops are out of range. All will be the same color.
+            return colorStops[0].coord < 0
+                ? (outerColors[1] ? outerColors[1] : colorStops[stopLen - 1].color)
+                : (outerColors[0] ? outerColors[0] : colorStops[0].color);
+        }
+        return outerColors[1] || outerColors[0] || 'transparent';
     }
 
     const tinyExtent = 10; // Arbitrary value: 10px
