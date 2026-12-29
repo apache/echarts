@@ -283,6 +283,10 @@ class OrdinalScale extends Scale<OrdinalScale> {
             : ordinal;
     }
 
+    getTickNumber(ordinal: OrdinalNumber): number {
+        return this._getTickNumber(ordinal);
+    }
+
     /**
      * @usage
      * ```js
