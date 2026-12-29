@@ -536,7 +536,7 @@ function createIntervalTicks(
         out.push({
             value: dateTime,
             // extent[1] should be added; deduplication will be performed later.
-            notAdd: dateTime > extent[1]
+            notAdd: dateTime > maxTimestamp || dateTime > extent[1]
         });
     }
 
