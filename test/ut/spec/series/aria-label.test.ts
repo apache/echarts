@@ -98,4 +98,37 @@ describe('aria label text', function () {
             + '1:1:Series $\':Series $\':Item $&:Item $&:42:42.'
         );
     });
+
+    it('omits the data description when data.maxCount is zero', function () {
+        chart = createChart({ opts: { locale: 'EN' } });
+        chart.setOption({
+            animation: false,
+            aria: { enabled: true, label: { data: { maxCount: 0 } } },
+            series: [{ type: 'pie', name: 'Sales', data: [{ name: 'East', value: 42 }] }]
+        });
+
+        expect(chart.getDom().getAttribute('aria-label')).toBe('This is a chart with type Pie chart named Sales.');
+    });
+
+    it('keeps the summary but omits the series list when series.maxCount is zero', function () {
+        chart = createChart({ opts: { locale: 'EN' } });
+        chart.setOption({
+            animation: false,
+            aria: {
+                enabled: true,
+                label: {
+                    series: {
+                        maxCount: 0,
+                        multiple: { prefix: ' ({seriesCount} series)', separator: { end: '!' } }
+                    }
+                }
+            },
+            series: [
+                { type: 'pie', name: 'Sales', data: [42] },
+                { type: 'pie', name: 'Costs', data: [12] }
+            ]
+        });
+
+        expect(chart.getDom().getAttribute('aria-label')).toBe('This is a chart (2 series)');
+    });
 });
