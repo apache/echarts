@@ -42,7 +42,7 @@ import Model from './Model';
 import ComponentModel, {ComponentModelConstructor} from './Component';
 import globalDefault from './globalDefault';
 import {resetSourceDefaulter} from '../data/helper/sourceHelper';
-import SeriesModel from './Series';
+import SeriesModel, { inheritSeriesAutoName } from './Series';
 import {
     Payload,
     OptionPreprocessor,
@@ -470,6 +470,9 @@ echarts.use([${seriesImportName}]);`);
                         );
                         // Assign `keyInfo`
                         extend(componentModel, extraOpt);
+                        if (isSeriesType && resultItem.existing && newCmptOption.name == null) {
+                            inheritSeriesAutoName(componentModel as SeriesModel, resultItem.existing as SeriesModel);
+                        }
                         if (resultItem.brandNew) {
                             componentModel.__requireNewView = true;
                         }
