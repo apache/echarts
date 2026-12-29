@@ -50,12 +50,30 @@ describe('aria label text', function () {
 
                 const expected = locale === 'EN'
                     ? 'This is a chart about "' + title + '" with type Pie chart named '
-                        + seriesName + '.The data is as follows: the data for ' + itemName + ' is 42. '
+                        + seriesName + '. The data is as follows: the data for ' + itemName + ' is 42.'
                     : '这是一个关于“' + title + '”的图表。图表类型是饼图，表示'
                         + seriesName + '。其数据是——' + itemName + '的数据是42。';
                 expect(chart.getDom().getAttribute('aria-label')).toBe(expected);
             });
         });
+    });
+
+    it('separates English series descriptions from partial data summaries', function () {
+        chart = createChart({ opts: { locale: 'EN' } });
+        chart.setOption({
+            animation: false,
+            aria: { enabled: true, label: { data: { maxCount: 2 } } },
+            series: [
+                { type: 'pie', name: 'Sales', data: [1, 2, 3] },
+                { type: 'pie', name: 'Costs', data: [4, 5, 6] }
+            ]
+        });
+
+        expect(chart.getDom().getAttribute('aria-label')).toBe(
+            'This is a chart. It has 2 series.'
+            + ' Series 0 is a Pie chart representing Sales. The first 2 items are: 1, 2.'
+            + ' Series 1 is a Pie chart representing Costs. The first 2 items are: 4, 5.'
+        );
     });
 
     it('replaces repeated and whitespace-padded placeholders, including numeric values', function () {
