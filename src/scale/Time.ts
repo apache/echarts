@@ -644,6 +644,7 @@ function createIntervalTicks(
 
     let tickCount = 0;
     let lastLevelTickCount = 0;
+    const seenTickValues: Record<number, boolean> = {};
     for (let i = 0; i < unitNames.length; ++i) {
         const primaryTimeUnit = getPrimaryTimeUnit(unitNames[i]);
         if (!isPrimaryTimeUnit(unitNames[i])) { // TODO
@@ -662,7 +663,13 @@ function createIntervalTicks(
                     const tickValue = currentLevelTicks[i].value;
                     if (i === 0 || currentLevelTicks[i - 1].value !== tickValue) {
                         levelTicksRemoveDuplicated.push(currentLevelTicks[i]);
-                        if (tickValue >= extent[0] && tickValue <= extent[1]) {
+                        if (
+                            !currentLevelTicks[i].notAdd
+                            && tickValue >= extent[0]
+                            && tickValue <= extent[1]
+                            && !seenTickValues[tickValue]
+                        ) {
+                            seenTickValues[tickValue] = true;
                             tickCount++;
                         }
                     }
