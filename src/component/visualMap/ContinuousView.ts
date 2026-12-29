@@ -385,6 +385,12 @@ class ContinuousView extends VisualMapView {
     private _mountDrag(el: Element, handleIndex: ContinuousVisualMapHandleIndex): void {
         el.attr({
             draggable: true,
+            ondragstart: (e) => {
+                // The in-range bar also exists when the scale is read-only.
+                if (this._useHandle && e.event.stopPropagation) {
+                    e.event.stopPropagation();
+                }
+            },
             drift: zrUtil.bind(this._dragHandle, this, el, false),
             ondragend: zrUtil.bind(this._dragHandle, this, el, true),
         });

@@ -613,6 +613,7 @@ class SliderZoomView extends DataZoomView {
             path.attr({
                 cursor: getCursor(this._orient),
                 draggable: true,
+                ondragstart: stopDragStart,
                 drift: bind(this._onDragMove, this, handleIndex),
                 ondragend: bind(this._onDragEnd, this),
                 onmouseover: bind(this._onOverDataInfoTriggerArea, this, true),
@@ -922,6 +923,7 @@ class SliderZoomView extends DataZoomView {
     }
 
     private _onActualMoveZoneDragStart(event: ZRElementEvent) {
+        stopDragStart(event);
         (event.target as Displayable).attr('cursor', 'grabbing');
         this._showDataInfo(true);
     }
@@ -985,6 +987,7 @@ class SliderZoomView extends DataZoomView {
     }
 
     private _onBrushStart(e: ZRElementEvent) {
+        stopDragStart(e);
         const x = e.offsetX;
         const y = e.offsetY;
         this._brushStart = new graphic.Point(x, y);
@@ -1165,6 +1168,13 @@ function getOtherDim(thisDim: 'x' | 'y' | 'radius' | 'angle' | 'single' | 'z') {
     // 这个逻辑和getOtherAxis里一致，但是写在这里是否不好
     const map = { x: 'y', y: 'x', radius: 'angle', angle: 'radius' };
     return map[thisDim as 'x' | 'y' | 'radius' | 'angle'];
+}
+
+function stopDragStart(e: ZRElementEvent) {
+    // ZRender also accepts synthetic presses with only coordinates.
+    if (e.event.stopPropagation) {
+        e.event.stopPropagation();
+    }
 }
 
 function getCursor(orient: LayoutOrient) {
