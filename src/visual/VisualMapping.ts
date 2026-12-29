@@ -144,7 +144,7 @@ interface VisualMappingInnerOption extends VisualMappingOption {
     /**
      * Map to get category index
      */
-    categoryMap: Dictionary<number>
+    categoryMap: zrUtil.HashMap<number>
     /**
      * Cached parsed rgba array from string to avoid parse every time.
      */
@@ -557,11 +557,11 @@ function preprocessForPiecewise(thisOption: VisualMappingInnerOption) {
 function preprocessForSpecifiedCategory(thisOption: VisualMappingInnerOption) {
     // Hash categories.
     const categories = thisOption.categories;
-    const categoryMap: VisualMappingInnerOption['categoryMap'] = thisOption.categoryMap = {};
+    const categoryMap: VisualMappingInnerOption['categoryMap'] = thisOption.categoryMap = zrUtil.createHashMap();
 
     let visual = thisOption.visual;
     each(categories, function (cate, index) {
-        categoryMap[cate] = index;
+        categoryMap.set(cate, index);
     });
 
     // Process visual map input.
@@ -570,7 +570,7 @@ function preprocessForSpecifiedCategory(thisOption: VisualMappingInnerOption) {
 
         if (zrUtil.isObject(visual)) {
             each(visual, function (v, cate) {
-                const index = categoryMap[cate];
+                const index = categoryMap.get(cate);
                 visualArr[index != null ? index : CATEGORY_DEFAULT_VISUAL_INDEX] = v;
             });
         }
@@ -585,7 +585,7 @@ function preprocessForSpecifiedCategory(thisOption: VisualMappingInnerOption) {
     // then we can mapping them to CATEGORY_DEFAULT_VISUAL_INDEX.
     for (let i = categories.length - 1; i >= 0; i--) {
         if (visual[i] == null) {
-            delete categoryMap[categories[i]];
+            categoryMap.removeKey(categories[i]);
             categories.pop();
         }
     }
@@ -723,7 +723,7 @@ const normalizers: { [key in MappingMethod]: Normalizer } = {
 
     category: function (value: RawValue): NormalizedValue {
         const index: number = this.option.categories
-            ? this.option.categoryMap[value]
+            ? this.option.categoryMap.get(value)
             : value as number; // ordinal value
         return index == null ? CATEGORY_DEFAULT_VISUAL_INDEX : index;
     },
