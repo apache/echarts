@@ -483,20 +483,26 @@ function prepareLayoutInfo(
         const repeatSpecified = isNumeric(symbolRepeat);
         let repeatTimes = repeatSpecified
             ? symbolRepeat as number
-            : toIntTimes((absBoundingLength + endFix) / uLenWithMargin);
+            : (absBoundingLength > 0 && uLenWithMargin > 0
+                ? toIntTimes((absBoundingLength + endFix) / uLenWithMargin)
+                : 0);
 
         // Adjust calculate margin, to ensure each symbol is displayed
         // entirely in the given layout area.
         const mDiff = absBoundingLength - repeatTimes * unitLength;
-        symbolMarginNumeric = mDiff / 2 / (hasEndGap ? repeatTimes : Math.max(repeatTimes - 1, 1));
+        const marginDivisor = hasEndGap ? repeatTimes : Math.max(repeatTimes - 1, 1);
+        symbolMarginNumeric = marginDivisor > 0 ? mDiff / 2 / marginDivisor : 0;
         uLenWithMargin = unitLength + symbolMarginNumeric * 2;
         endFix = hasEndGap ? 0 : symbolMarginNumeric * 2;
 
         // Update repeatTimes when not all symbol will be shown.
         if (!repeatSpecified && symbolRepeat !== 'fixed') {
-            repeatTimes = repeatCutLength
+            repeatTimes = (repeatCutLength && absBoundingLength > 0 && uLenWithMargin > 0)
                 ? toIntTimes((Math.abs(repeatCutLength) + endFix) / uLenWithMargin)
                 : 0;
+        }
+        if (!isFinite(repeatTimes) || repeatTimes < 0) {
+            repeatTimes = 0;
         }
 
         pathLen = repeatTimes * uLenWithMargin - endFix;
