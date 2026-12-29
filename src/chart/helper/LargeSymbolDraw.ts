@@ -227,18 +227,23 @@ class LargeSymbolPath extends graphic.Path<LargeSymbolPathProps> {
             for (let i = 0; i < points.length;) {
                 const x = points[i++];
                 const y = points[i++];
+                if (isNaN(x) || isNaN(y)) {
+                    continue;
+                }
                 minX = Math.min(x, minX);
                 maxX = Math.max(x, maxX);
                 minY = Math.min(y, minY);
                 maxY = Math.max(y, maxY);
             }
 
-            rect = this._rect = new graphic.BoundingRect(
-                minX - w / 2,
-                minY - h / 2,
-                maxX - minX + w,
-                maxY - minY + h
-            );
+            rect = this._rect = minX === Infinity
+                ? new graphic.BoundingRect(0, 0, 0, 0)
+                : new graphic.BoundingRect(
+                    minX - w / 2,
+                    minY - h / 2,
+                    maxX - minX + w,
+                    maxY - minY + h
+                );
         }
         return rect;
     }
