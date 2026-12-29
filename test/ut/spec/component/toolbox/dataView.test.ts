@@ -42,6 +42,11 @@ describe('toolbox.dataView', function () {
         return chart.getDom().querySelector('textarea');
     }
 
+    function applyEdits(textarea: HTMLTextAreaElement) {
+        const buttons = textarea.parentElement.nextElementSibling;
+        (buttons.firstElementChild as HTMLElement).click();
+    }
+
     it('refreshes the open data view in place after setOption', function () {
         const textarea = openDataView();
         expect(textarea.value).toContain('Mon\t10');
@@ -62,7 +67,10 @@ describe('toolbox.dataView', function () {
     });
 
     it('updates a read-only view until it is closed', function () {
-        chart.setOption({toolbox: {feature: {dataView: {readOnly: true}}}});
+        chart.setOption({
+            toolbox: {feature: {dataView: {readOnly: true}}},
+            series: [{name: 'Net\r\nSales'}]
+        });
         const textarea = openDataView();
         chart.setOption({series: [{data: [20]}]}, {lazyUpdate: true});
         chart.resize();
@@ -78,14 +86,25 @@ describe('toolbox.dataView', function () {
     it('applies edits to the current category axis even if the text did not change', function () {
         const textarea = openDataView();
         chart.setOption({
-            xAxis: [{}, {type: 'category', data: ['Mon']}],
-            series: [{xAxisIndex: 1}]
+            xAxis: {type: 'value', data: null},
+            yAxis: {type: 'category', data: ['Mon']}
         });
         textarea.value = textarea.value.replace('Mon', 'Tue');
-        const buttons = textarea.parentElement.nextElementSibling;
-        (buttons.firstElementChild as HTMLElement).click();
+        applyEdits(textarea);
 
-        expect(chart.getOption().xAxis).toMatchObject([{data: ['Mon']}, {data: ['Tue']}]);
+        expect(chart.getOption().xAxis).toMatchObject([{data: null}]);
+        expect(chart.getOption().yAxis).toMatchObject([{data: ['Tue']}]);
+        expect(chart.getOption().yAxis).not.toHaveProperty('0.id');
         expect(chart.getDom().querySelector('textarea')).toBeNull();
+    });
+
+    it('does not recreate a replaced axis when applying an unsaved edit', function () {
+        const textarea = openDataView();
+        textarea.value = textarea.value.replace('Mon', 'Tue');
+        chart.setOption({
+            xAxis: {id: 'current', type: 'category', data: ['Wed']}
+        }, {replaceMerge: ['xAxis']});
+        applyEdits(textarea);
+        expect(chart.getOption().xAxis).toMatchObject([{id: 'current', data: ['Tue']}]);
     });
 });

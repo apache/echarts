@@ -54,7 +54,6 @@ interface ChangeDataViewPayload extends Payload {
 interface SeriesGroupMeta {
     axisDim: string
     axisIndex: number
-    axisId: string
 }
 
 interface SeriesGroup {
@@ -88,8 +87,7 @@ function groupSeries(ecModel: GlobalModel) {
                     });
                     meta.push({
                         axisDim: baseAxis.dim,
-                        axisIndex: baseAxis.index,
-                        axisId: baseAxis.model.id
+                        axisIndex: baseAxis.index
                     });
                 }
                 seriesGroupByCategoryAxis.get(key).series.push(seriesModel);
@@ -172,12 +170,13 @@ function getContentFromModel(ecModel: GlobalModel) {
     const result = groupSeries(ecModel);
 
     return {
+        // Match the line endings returned by textarea.value when checking for edits.
         value: zrUtil.filter([
                 assembleSeriesWithCategoryAxis(result.seriesGroupByCategoryAxis),
                 assembleOtherSeries(result.other)
             ], function (str) {
                 return !!str.replace(/[\n\t\s]/g, '');
-            }).join('\n\n' + BLOCK_SPLITER + '\n\n'),
+            }).join('\n\n' + BLOCK_SPLITER + '\n\n').replace(/\r\n?/g, '\n'),
 
         meta: result.meta
     };
@@ -285,8 +284,6 @@ function parseContents(str: string, blockMetaList: SeriesGroupMeta[]) {
             if (blockMeta) {
                 newOption[axisKey] = newOption[axisKey] || [];
                 (newOption[axisKey] as any)[blockMeta.axisIndex] = {
-                    // Sparse arrays alone do not preserve axis indices during option merging.
-                    id: blockMeta.axisId,
                     data: result.categories
                 };
                 newOption.series = (newOption.series as SeriesOption[]).concat(result.series);
