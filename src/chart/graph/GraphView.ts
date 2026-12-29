@@ -186,12 +186,18 @@ class GraphView extends ChartView implements RoamHostView {
                             this.updateLayout(seriesModel);
                             break;
                         case 'none':
-                        default:
-                            data.setItemLayout(idx, [el.x, el.y]);
+                        default: {
+                            const position = [el.x, el.y];
+                            data.setItemLayout(idx, position);
+                            if (ownCoordSys) {
+                                // Processed data is recreated when the legend selection changes.
+                                seriesModel.getRawData().setItemLayout(data.getRawIndex(idx), position);
+                            }
                             // update edge
                             simpleLayoutEdge(seriesModel.getGraph(), seriesModel);
                             this.updateLayout(seriesModel);
                             break;
+                        }
                     }
                 }).on('dragend', () => {
                     if (forceLayout) {
