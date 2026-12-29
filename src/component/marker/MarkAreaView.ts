@@ -41,6 +41,7 @@ import { getVisualFromData } from '../../visual/helper';
 import { setLabelStyle, getLabelStatesModels } from '../../label/labelStyle';
 import { getECData } from '../../util/innerStore';
 import Axis2D from '../../coord/cartesian/Axis2D';
+import { calcBandWidth } from '../../coord/axisBand';
 import { parseDataValue } from '../../data/helper/dataValueHelper';
 import tokens from '../../visual/tokens';
 
@@ -152,6 +153,26 @@ function markAreaFilter(coordSys: CoordinateSystem, item: MarkAreaMergedItemOpti
         || markerHelper.dataFilter(coordSys, item1);
 }
 
+function getHeatmapMarkerCoord(axis: Axis2D, from: ScaleDataValue, to: ScaleDataValue, isEnd: boolean) {
+    const value = isEnd ? to : from;
+    if (isInfinity(value)) {
+        return axis.toGlobalCoord(axis.getExtent()[isEnd ? 1 : 0]);
+    }
+
+    const coord = axis.dataToCoord(value, true);
+    if (axis.type !== 'category' || !axis.onBand) {
+        return axis.toGlobalCoord(coord);
+    }
+
+    // Category coordinates are cell centers. Find the outer edge in axis order,
+    // accounting for inverse axes and either order of the specified endpoints.
+    const direction = (isEnd ? 1 : -1) * (axis.inverse ? -1 : 1);
+    const other = isEnd ? from : to;
+    const otherCoord = isInfinity(other) ? coord : axis.dataToCoord(other, true);
+    const outerCoord = (otherCoord - coord) * direction > 0 ? otherCoord : coord;
+    return axis.toGlobalCoord(outerCoord + direction * calcBandWidth(axis).w / 2);
+}
+
 // dims can be ['x0', 'y0'], ['x1', 'y1'], ['x0', 'y1'], ['x1', 'y0']
 function getSingleMarkerEndPoint(
     data: SeriesData<MarkAreaModel>,
@@ -163,11 +184,20 @@ function getSingleMarkerEndPoint(
     const coordSys = seriesModel.coordinateSystem;
     const itemModel = data.getItemModel<MarkAreaMergedItemOption>(idx);
 
-    let point;
     const xPx = numberUtil.parsePercent(itemModel.get(dims[0]), api.getWidth());
     const yPx = numberUtil.parsePercent(itemModel.get(dims[1]), api.getHeight());
     if (!isNaN(xPx) && !isNaN(yPx)) {
-        point = [xPx, yPx];
+        return [xPx, yPx];
+    }
+
+    let point;
+    if (seriesModel.subType === 'heatmap' && isCoordinateSystemType<Cartesian2D>(coordSys, 'cartesian2d')) {
+        const xAxis = coordSys.getAxis('x') as Axis2D;
+        const yAxis = coordSys.getAxis('y') as Axis2D;
+        point = [
+            getHeatmapMarkerCoord(xAxis, data.get('x0', idx), data.get('x1', idx), dims[0] === 'x1'),
+            getHeatmapMarkerCoord(yAxis, data.get('y0', idx), data.get('y1', idx), dims[1] === 'y1')
+        ];
     }
     else {
         // Chart like bar may have there own marker positioning logic
@@ -216,16 +246,15 @@ function getSingleMarkerEndPoint(
                 point[1] = yAxis.toGlobalCoord(yAxis.getExtent()[dims[1] === 'y0' ? 0 : 1]);
             }
         }
-
-        // Use x, y if has any
-        if (!isNaN(xPx)) {
-            point[0] = xPx;
-        }
-        if (!isNaN(yPx)) {
-            point[1] = yPx;
-        }
     }
 
+    // Use x, y if has any
+    if (!isNaN(xPx)) {
+        point[0] = xPx;
+    }
+    if (!isNaN(yPx)) {
+        point[1] = yPx;
+    }
     return point;
 }
 
