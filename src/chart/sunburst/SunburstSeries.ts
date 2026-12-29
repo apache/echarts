@@ -204,7 +204,14 @@ class SunburstSeriesModel extends SeriesModel<SunburstSeriesOption> {
     }
 
     optionUpdated() {
-        this.resetViewRoot();
+        const root = this.getRawData().tree.root;
+        const viewRoot = this._viewRoot;
+        if (viewRoot && viewRoot.parentNode && viewRoot.hostTree !== root.hostTree) {
+            this._viewRoot = findUpdatedViewRoot(viewRoot, root) || root;
+        }
+        else {
+            this.resetViewRoot();
+        }
     }
 
     /*
@@ -324,6 +331,36 @@ class SunburstSeriesModel extends SeriesModel<SunburstSeriesOption> {
     }
 }
 
+
+function findUpdatedViewRoot(viewRoot: TreeNode, root: TreeNode): TreeNode {
+    const id = getExplicitId(viewRoot);
+    const name = viewRoot.name;
+    if (id == null && !name) {
+        return;
+    }
+
+    // A rebuild can change generated IDs. Require a unique explicit ID or name in both trees.
+    if (findUniqueMatch(viewRoot.hostTree.root) === viewRoot) {
+        return findUniqueMatch(root);
+    }
+
+    function findUniqueMatch(treeRoot: TreeNode): TreeNode {
+        let match: TreeNode;
+        let ambiguous = false;
+        treeRoot.eachNode(node => {
+            if (node !== treeRoot && (id != null ? getExplicitId(node) === id : node.name === name)) {
+                ambiguous = !!match;
+                match = node;
+            }
+        });
+        return ambiguous ? null : match;
+    }
+
+    function getExplicitId(node: TreeNode): string {
+        const item = node.hostTree.data.getRawDataItem(node.dataIndex) as SunburstSeriesNodeItemOption;
+        return item.id != null ? node.getId() : null;
+    }
+}
 
 
 function completeTreeValue(dataNode: SunburstSeriesNodeItemOption) {
