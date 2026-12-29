@@ -175,13 +175,19 @@ function createLayoutInfoListOnAxis(
     );
 
     eachSeriesOnAxisOnKey(baseAxis, axisStatKey, function (seriesModel: BaseBarSeriesModel) {
+        const barMinWidthOpt = seriesModel.get('barMinWidth');
         seriesInfoOnAxis.push({
             barWidth: parsePercent(seriesModel.get('barWidth'), bandWidthResult.w),
             barMaxWidth: parsePercent(seriesModel.get('barMaxWidth'), bandWidthResult.w),
             barMinWidth: parsePercent(
-                // barMinWidth by default is 0.5 / 1 in cartesian. Because in value axis,
+                // barMinWidth by default is 0.5 / 1 in non-category axes. Because in value axis,
                 // the auto-calculated bar width might be less than 0.5 / 1.
-                seriesModel.get('barMinWidth') || (isInLargeMode(seriesModel) ? 0.5 : 1), bandWidthResult.w
+                // On a category axis, forcing a 1px minimum when many series share a narrow band
+                // makes the group wider than bandWidth and causes adjacent groups to overlap.
+                barMinWidthOpt != null
+                    ? barMinWidthOpt
+                    : (baseAxis.type === 'category' ? 0 : (isInLargeMode(seriesModel) ? 0.5 : 1)),
+                bandWidthResult.w
             ),
             barGap: seriesModel.get('barGap'),
             barCategoryGap: seriesModel.get('barCategoryGap'),
