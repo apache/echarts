@@ -1,0 +1,82 @@
+
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Data View numeric values</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script src="../dist/echarts.js"></script>
+        <style>
+            body {
+                margin: 24px;
+                max-width: 800px;
+                background: #fff;
+                color: #111;
+                font: 16px/1.6 Arial, sans-serif;
+            }
+            h1 {
+                margin: 0 0 16px;
+                font-size: 32px;
+            }
+            #main {
+                width: 100%;
+                height: 400px;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Data View numeric values</h1>
+        <p>
+            Open Data View, then select Refresh. Labels should remain
+            1.25, 0.00 and -2.50 with no console errors.
+            Switch to a line chart: the labels should remain visible.
+            Edit 1.25 to 2.5 in Data View and refresh: the first label should become 2.50.
+        </p>
+        <div id="main"></div>
+        <script>
+            var chart = echarts.init(document.getElementById('main'), null, {renderer: 'svg'});
+            chart.setOption({
+                animation: false,
+                color: ['#2455a4'],
+                toolbox: {
+                    feature: {
+                        dataView: {title: 'Data View', lang: ['Data View', 'Close', 'Refresh']},
+                        magicType: {type: ['line', 'bar']}
+                    }
+                },
+                xAxis: {type: 'category', data: ['001', '2026', 'C']},
+                yAxis: {},
+                series: [{
+                    name: 'Values',
+                    type: 'bar',
+                    data: [1.25, 0, -2.5],
+                    label: {
+                        show: true,
+                        formatter: function (params) {
+                            return params.value.toFixed(2);
+                        }
+                    }
+                }]
+            });
+        </script>
+    </body>
+</html>
