@@ -526,13 +526,33 @@ class LegendView extends ComponentView {
         const contentGroup = this.getContentGroup();
         const selectorGroup = this.getSelectorGroup();
 
+        const orient = legendModel.getOrient();
+        const orientIdx = orient.index;
+        const wh: 'width' | 'height' = orientIdx === 0 ? 'width' : 'height';
+        const contentMaxSize = {width: maxSize.width, height: maxSize.height};
+        let selectorRect: ZRRectLike;
+        let selectorButtonGap: number;
+
+        if (selector) {
+            // Reserve space for the buttons before wrapping the legend items.
+            layoutUtil.box(
+                // Buttons in selectorGroup always layout horizontally
+                'horizontal',
+                selectorGroup,
+                legendModel.get('selectorItemGap', true)
+            );
+            selectorRect = selectorGroup.getBoundingRect();
+            selectorButtonGap = legendModel.get('selectorButtonGap', true);
+            contentMaxSize[wh] -= selectorRect[wh] + selectorButtonGap;
+        }
+
         // Place items in contentGroup.
         layoutUtil.box(
-            legendModel.get('orient'),
+            orient.name,
             contentGroup,
             legendModel.get('itemGap'),
-            maxSize.width,
-            maxSize.height
+            contentMaxSize.width,
+            contentMaxSize.height
         );
 
         const contentRect = contentGroup.getBoundingRect();
@@ -542,20 +562,7 @@ class LegendView extends ComponentView {
         contentGroup.markRedraw();
 
         if (selector) {
-            // Place buttons in selectorGroup
-            layoutUtil.box(
-                // Buttons in selectorGroup always layout horizontally
-                'horizontal',
-                selectorGroup,
-                legendModel.get('selectorItemGap', true)
-            );
-
-            const selectorRect = selectorGroup.getBoundingRect();
             const selectorPos = [-selectorRect.x, -selectorRect.y];
-            const selectorButtonGap = legendModel.get('selectorButtonGap', true);
-
-            const orientIdx = legendModel.getOrient().index;
-            const wh: 'width' | 'height' = orientIdx === 0 ? 'width' : 'height';
             const hw: 'width' | 'height' = orientIdx === 0 ? 'height' : 'width';
             const yx: 'x' | 'y' = orientIdx === 0 ? 'y' : 'x';
 
