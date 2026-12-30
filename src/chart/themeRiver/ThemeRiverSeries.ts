@@ -111,48 +111,27 @@ class ThemeRiverSeriesModel extends SeriesModel<ThemeRiverSeriesOption> {
      * @return {Array}
      */
     fixData(data: ThemeRiverSeriesOption['data']) {
-        let rawDataLength = data.length;
-        /**
-         * Make sure every layer data get the same keys.
-         * The value index tells which layer has visited.
-         * {
-         *  2014/01/01: -1
-         * }
-         */
-        const timeValueKeys: zrUtil.HashMap<number, string> = zrUtil.createHashMap();
-
-        // grouped data by name
+        const times = zrUtil.createHashMap<{value: OptionDataValueDate, layer?: string}, string>();
+        // Date.toString() omits milliseconds. Keep the original value for the time axis.
+        const timeKey = (time: OptionDataValueDate) => String(time instanceof Date ? +time : time);
         const groupResult = groupData(data, (item: ThemerRiverDataItem) => {
-            if (!timeValueKeys.hasKey(item[0] + '')) {
-                timeValueKeys.set(item[0] + '', -1);
+            const key = timeKey(item[0]);
+            if (!times.hasKey(key)) {
+                times.set(key, {value: item[0]});
             }
             return item[2];
         });
-        const layerData: {name: string, dataList: ThemerRiverDataItem[]}[] = [];
-        groupResult.buckets.each(function (items, key) {
-            layerData.push({
-                name: key, dataList: items
+
+        groupResult.buckets.each(function (items, name) {
+            for (let i = 0; i < items.length; ++i) {
+                times.get(timeKey(items[i][0])).layer = name;
+            }
+            times.each(function (point) {
+                if (point.layer !== name) {
+                    data.push([point.value, 0, name]);
+                }
             });
         });
-        const layerNum = layerData.length;
-
-        for (let k = 0; k < layerNum; ++k) {
-            const name = layerData[k].name;
-            for (let j = 0; j < layerData[k].dataList.length; ++j) {
-                timeValueKeys.set(layerData[k].dataList[j][0] + '', k);
-            }
-
-            const timeValueList = timeValueKeys.keys();
-            for (let idx = 0; idx < timeValueList.length; idx++) {
-                const timeValue = timeValueList[idx];
-                if (timeValueKeys.get(timeValue) !== k) {
-                    timeValueKeys.set(timeValue, k);
-                    data[rawDataLength] = [timeValue, 0, name];
-                    rawDataLength++;
-                }
-            }
-
-        }
         return data;
     }
 
