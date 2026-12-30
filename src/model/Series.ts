@@ -724,6 +724,7 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
         if (this.option.selectedMap) {
             if (zrUtil.isObject(this.option.selectedMap)) {
                 const selectedMap = this.option.selectedMap;
+                const prevSelectedDataIndicesMap = this._selectedDataIndicesMap;
                 const selectedDataIndicesMap: Dictionary<number> = {};
                 data.each(function (idx) {
                     const key = getSelectionKey(data, idx);
@@ -731,7 +732,13 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
                         selectedMap[key]
                         && !data.getItemModel<{ select?: { disabled?: boolean } }>(idx).get(['select', 'disabled'])
                     ) {
-                        selectedDataIndicesMap[key] = data.getRawIndex(idx);
+                        const rawIndex = data.getRawIndex(idx);
+                        if (
+                            !(key in selectedDataIndicesMap)
+                            || rawIndex === prevSelectedDataIndicesMap[key]
+                        ) {
+                            selectedDataIndicesMap[key] = rawIndex;
+                        }
                     }
                 });
                 this._selectedDataIndicesMap = selectedDataIndicesMap;
