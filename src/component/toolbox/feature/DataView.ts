@@ -32,6 +32,8 @@ import Cartesian2D from '../../../coord/cartesian/Cartesian2D';
 import { warn } from '../../../util/log';
 import tokens from '../../../visual/tokens';
 import { CartesianAxisHashKey, getCartesianAxisHashKey } from '../../../coord/cartesian/cartesianAxisHelper';
+import { getDataItemValue } from '../../../util/model';
+import { numericToNumber } from '../../../util/number';
 
 /* global document */
 
@@ -201,12 +203,16 @@ const itemSplitRegex = new RegExp('[' + ITEM_SPLITER + ']+', 'g');
  * @param {string} tsv
  * @return {Object}
  */
-function parseTSVContents(tsv: string) {
+function parseTSVContents(tsv: string, ecModel: GlobalModel) {
     const tsvLines = tsv.split(/\n+/g);
     const headers = trim(tsvLines.shift()).split(itemSplitRegex);
 
     const categories: string[] = [];
-    const series: {name: string, data: string[]}[] = zrUtil.map(headers, function (header) {
+    const originalData = zrUtil.map(headers, function (header) {
+        const seriesModel = ecModel.getSeriesByName(header)[0];
+        return seriesModel && seriesModel.getRawData();
+    });
+    const series: {name: string, data: (string | number)[]}[] = zrUtil.map(headers, function (header) {
         return {
             name: header,
             data: []
@@ -216,7 +222,18 @@ function parseTSVContents(tsv: string) {
         const items = trim(tsvLines[i]).split(itemSplitRegex);
         categories.push(items.shift());
         for (let j = 0; j < items.length; j++) {
-            series[j] && (series[j].data[i] = items[j]);
+            if (series[j]) {
+                let value: string | number = items[j];
+                const original = originalData[j] && originalData[j].getRawDataItem(i);
+                // Restore numeric cells without changing originally string-valued data.
+                if (zrUtil.isNumber(getDataItemValue(original))) {
+                    const numericValue = numericToNumber(value);
+                    if (!isNaN(numericValue)) {
+                        value = numericValue;
+                    }
+                }
+                series[j].data[i] = value;
+            }
         }
     }
     return {
@@ -269,14 +286,14 @@ function parseListContents(str: string) {
     };
 }
 
-function parseContents(str: string, blockMetaList: SeriesGroupMeta[]) {
+function parseContents(str: string, blockMetaList: SeriesGroupMeta[], ecModel: GlobalModel) {
     const blocks = str.split(new RegExp('\n*' + BLOCK_SPLITER + '\n*', 'g'));
     const newOption: ECUnitOption = {
         series: []
     };
     zrUtil.each(blocks, function (block, idx) {
         if (isTSVFormat(block)) {
-            const result = parseTSVContents(block);
+            const result = parseTSVContents(block, ecModel);
             const blockMeta = blockMetaList[idx];
             const axisKey = blockMeta.axisDim + 'Axis';
 
@@ -416,7 +433,7 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
                     newOption = contentToOption(viewMain, api.getOption());
                 }
                 else {
-                    newOption = parseContents(textarea.value, blockMetaList);
+                    newOption = parseContents(textarea.value, blockMetaList, ecModel);
                 }
             }
             catch (e) {
