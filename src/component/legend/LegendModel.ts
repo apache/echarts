@@ -424,7 +424,7 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
         zrUtil.each(data, function (dataItem) {
             const name = dataItem.get('name', true);
             // Initially, default value is true
-            if (!selected.hasOwnProperty(name)) {
+            if (!zrUtil.hasOwn(selected, name)) {
                 selected[name] = true;
             }
             selected[name] = !selected[name];
