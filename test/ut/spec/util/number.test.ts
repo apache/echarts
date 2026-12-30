@@ -997,6 +997,12 @@ describe('util/number', function () {
         });
     });
 
+    it('rejects non-numeric types without coercing them to strings', function () {
+        expect(isNumeric([123])).toBe(false);
+        expect(numericToNumber(Object.create(null))).toBeNaN();
+        expect(numericToNumber(Symbol())).toBeNaN();
+    });
+
     describe('numeric', function () {
 
         function testNumeric(rawVal: unknown, tarVal: number, beNumeric: boolean) {

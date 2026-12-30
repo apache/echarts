@@ -251,6 +251,7 @@ function eachRelationalComparisonCase(evalFn: EvaluateFunction) {
             expectDual(makeDate(), makeDate(), TAG.BothIncmpr_NotEQ);
             expectDual(makeDate(), +makeDate(), TAG.L_Incmpr_R_NumberOrString);
             expectDual([], 1, TAG.L_Incmpr_R_NumberOrString);
+            expectDual([1], 1, TAG.L_Incmpr_R_NumberOrString);
             expectDual([], 0, TAG.L_Incmpr_R_NumberOrString);
             expectDual({}, 1, TAG.L_Incmpr_R_NumberOrString);
             expectDual([], '0', TAG.L_Incmpr_R_NumberOrString);
