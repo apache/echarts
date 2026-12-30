@@ -19,7 +19,7 @@
 
 import { EChartsExtensionInstallRegisters } from '../../extension';
 import {
-    createCrossSeriesLayoutHandler, createProgressiveLayout, registerBarGridAxisHandlers
+    createBarStackLayoutHandler, createCrossSeriesLayoutHandler, createProgressiveLayout, registerBarGridAxisHandlers
 } from '../../layout/barGrid';
 import dataSample from '../../processor/dataSample';
 
@@ -39,6 +39,9 @@ export function install(registers: EChartsExtensionInstallRegisters) {
     // Do layout after other overall layout, which can prepare some information.
     registers.registerLayout(
         registers.PRIORITY.VISUAL.PROGRESSIVE_LAYOUT, createProgressiveLayout(SERIES_TYPE_BAR)
+    );
+    registers.registerLayout(
+        registers.PRIORITY.VISUAL.POST_CHART_LAYOUT, createBarStackLayoutHandler(SERIES_TYPE_BAR)
     );
 
     // Down sample after filter

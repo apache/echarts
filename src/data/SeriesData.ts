@@ -134,6 +134,10 @@ export interface DataCalculationInfo<SERIES_MODEL> {
     stackedOverDimension: DimensionName;
     stackResultDimension: DimensionName;
     stackedOnSeries?: SERIES_MODEL;
+    barStackLayout?: {
+        order: number;
+        predecessors: Array<{ series: SERIES_MODEL; rawIndex: number }>;
+    };
 }
 
 // -----------------------------

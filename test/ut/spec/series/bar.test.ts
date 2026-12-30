@@ -17,10 +17,105 @@
 * under the License.
 */
 
-import { createChart } from '../../core/utHelper';
+import { createChart, getECModel } from '../../core/utHelper';
+import SeriesModel from '@/src/model/Series';
+import CartesianAxisModel from '@/src/coord/cartesian/AxisModel';
 
 
 describe('bar', function () {
+
+    it('should account for barMinHeight when laying out stacked bars', function () {
+        const chart = createChart({width: 400, height: 300});
+
+        try {
+            chart.setOption({
+                animation: false,
+                xAxis: {type: 'category', data: ['A']},
+                yAxis: {type: 'value', min: 0, max: 10},
+                series: [{
+                    type: 'bar', stack: 'total', barMinHeight: 20, data: [0.1]
+                }, {
+                    type: 'bar', stack: 'total', barMinHeight: 20, data: [0.2]
+                }, {
+                    type: 'bar', stack: 'total', data: [3]
+                }]
+            });
+
+            const getItemLayout = (seriesIndex: number) => {
+                const series = getECModel(chart).getSeriesByIndex(seriesIndex) as SeriesModel;
+                return series.getData().getItemLayout(0);
+            };
+            const first = getItemLayout(0);
+            const second = getItemLayout(1);
+            const third = getItemLayout(2);
+
+            expect(second.y).toBeCloseTo(first.y + first.height);
+            expect(third.y).toBeCloseTo(second.y + second.height);
+            const yAxis = getECModel(chart).getComponent('yAxis') as CartesianAxisModel;
+            const expectedThirdHeight = yAxis.axis.dataToCoord(0) - yAxis.axis.dataToCoord(3);
+            expect(Math.abs(third.height)).toBeCloseTo(Math.abs(expectedThirdHeight));
+        }
+        finally {
+            chart.dispose();
+        }
+    });
+
+    it.each([false, true])('should follow the actual stack predecessor (horizontal: %s)', function (horizontal) {
+        const chart = createChart({width: 400, height: 300});
+        const categoryAxis = {type: 'category' as const, data: ['A', 'B']};
+        const valueAxis = {type: 'value' as const, min: -10, max: 10};
+        try {
+            chart.setOption({
+                animation: false,
+                xAxis: horizontal ? valueAxis : categoryAxis,
+                yAxis: horizontal ? categoryAxis : valueAxis,
+                series: [{
+                    type: 'bar', stack: 'total', barMinHeight: 20, data: [0.1, 0.2]
+                }, {
+                    type: 'bar', stack: 'total', data: [-2, null]
+                }, {
+                    type: 'bar', stack: 'total', data: [3, 2]
+                }]
+            });
+
+            const model = getECModel(chart);
+            const position = horizontal ? 'x' : 'y';
+            const size = horizontal ? 'width' : 'height';
+            for (let i = 0; i < 2; i++) {
+                const first = model.getSeriesByIndex(0).getData().getItemLayout(i);
+                const last = model.getSeriesByIndex(2).getData().getItemLayout(i);
+                expect(Math.abs(first[size])).toBe(20);
+                expect(last[position]).toBeCloseTo(first[position] + first[size]);
+            }
+        }
+        finally {
+            chart.dispose();
+        }
+    });
+
+    it('should join bars in descending stack order', function () {
+        const chart = createChart({width: 400, height: 300});
+        try {
+            chart.setOption({
+                animation: false,
+                xAxis: {type: 'category', data: ['A']},
+                yAxis: {type: 'value', min: 0, max: 10},
+                series: [{
+                    type: 'bar', stack: 'total', stackOrder: 'seriesDesc', data: [3]
+                }, {
+                    type: 'bar', stack: 'total', barMinHeight: 20, data: [0.1]
+                }]
+            });
+            const model = getECModel(chart);
+            const top = model.getSeriesByIndex(0).getData().getItemLayout(0);
+            const bottom = model.getSeriesByIndex(1).getData().getItemLayout(0);
+            expect(Math.abs(bottom.height)).toBe(20);
+            expect(top.y).toBeCloseTo(bottom.y + bottom.height);
+        }
+        finally {
+            chart.dispose();
+        }
+    });
 
     it('should respect encoded object-row dimensions missing from earlier rows', function () {
         const chart = createChart({width: 400, height: 300});
