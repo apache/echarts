@@ -48,11 +48,15 @@ export function parse(xml) {
 
     const graphRoot = getChildByTagName(gexfRoot, 'graph');
 
-    const attributes = parseAttributes(getChildByTagName(graphRoot, 'attributes'));
+    // Nodes and edges have separate definitions, which can be in any order.
     const attributesMap = {};
-    for (let i = 0; i < attributes.length; i++) {
-        attributesMap[attributes[i].id] = attributes[i];
-    }
+    zrUtil.each(getChildrenByTagName(graphRoot, 'attributes'), function (attributesDom) {
+        if (getAttr(attributesDom, 'class') !== 'edge') {
+            zrUtil.each(parseAttributes(attributesDom), function (attribute) {
+                attributesMap[attribute.id] = attribute;
+            });
+        }
+    });
 
     return {
         nodes: parseNodes(getChildByTagName(graphRoot, 'nodes'), attributesMap),
