@@ -33,6 +33,21 @@ describe('aria label text', function () {
                 chart = createChart({ opts: { locale } });
             });
 
+            it('uses the localized series type for chord diagrams', function () {
+                chart.setOption({
+                    animation: false,
+                    aria: { enabled: true },
+                    series: [{
+                        type: 'chord',
+                        data: [{ name: 'A', value: 1 }, { name: 'B', value: 1 }],
+                        links: [{ source: 'A', target: 'B', value: 1 }]
+                    }]
+                });
+
+                const expected = locale === 'EN' ? 'Chord diagram' : '和弦图';
+                expect(chart.getDom().getAttribute('aria-label')).toContain(expected);
+            });
+
             it.each(['$&', '$$', '$`', '$\'', 'ordinary text'])('preserves %s in names and titles', text => {
                 const title = 'Title ' + text;
                 const seriesName = 'Series ' + text;

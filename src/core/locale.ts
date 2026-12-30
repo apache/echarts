@@ -26,7 +26,12 @@ import { isString, clone, merge, HashMap, createHashMap } from 'zrender/src/core
 
 /* global document */
 
-export type LocaleOption = typeof langEN;
+export type LocaleOption = Omit<typeof langEN, 'series'> & {
+    series: {
+        // Existing locale packs may predate the chord series.
+        typeNames: Omit<typeof langEN.series.typeNames, 'chord'> & { chord?: string }
+    }
+};
 
 const LOCALE_ZH = 'ZH';
 const LOCALE_EN = 'EN';

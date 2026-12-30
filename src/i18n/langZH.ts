@@ -96,6 +96,7 @@ export default {
             lines: '线图',
             graph: '关系图',
             sankey: '桑基图',
+            chord: '和弦图',
             funnel: '漏斗图',
             gauge: '仪表盘图',
             pictorialBar: '象形柱图',

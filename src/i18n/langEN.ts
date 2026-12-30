@@ -100,6 +100,7 @@ export default {
             lines: 'Line graph',
             graph: 'Relationship graph',
             sankey: 'Sankey diagram',
+            chord: 'Chord diagram',
             funnel: 'Funnel chart',
             gauge: 'Gauge',
             pictorialBar: 'Pictorial bar',
