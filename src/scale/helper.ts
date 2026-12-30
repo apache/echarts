@@ -241,16 +241,12 @@ export function intervalScaleEnsureValidExtent(
             // Expand extent
             // Note that extents can be both negative. See #13154
             const expandSize = mathAbs(extent[0]);
-            // In the fowllowing case
-            //      Axis has been fixed max 100
-            //      Plus data are all 100 and axis extent are [100, 100].
-            // Extend to the both side will cause expanded max is larger than fixed max.
-            // So only expand to the smaller side.
+            // Keep a single fixed endpoint. When both are fixed and equal,
+            // retain the historical preference for the maximum.
             if (!fixMinMax[1]) {
                 extent[1] += expandSize / 2;
-                extent[0] -= expandSize / 2;
             }
-            else {
+            if (!fixMinMax[0] || fixMinMax[1] || containShapeRequired) {
                 extent[0] -= expandSize / 2;
             }
         }
