@@ -198,6 +198,40 @@ describe('SeriesData', function () {
     });
 
     describe('Data store', function () {
+        it('keeps LTTB samples in the filtered data across gaps', function () {
+            const data = new SeriesData(['y'], new Model());
+            data.initData([90, 91, 92, 10, NaN, NaN, NaN, 20, 30]);
+            data.filterSelf(function (idx) {
+                return idx >= 3;
+            });
+
+            // The first bucket is a gap. The next has both a gap and a value.
+            const sampled = data.lttbDownSample('y', 1 / 2);
+            expect(Array.from(sampled.getIndices())).toEqual([3, 4, 6, 7, 8]);
+        });
+
+        it('keeps LTTB counts when the filter leaves one or no points', function () {
+            const data = new SeriesData(['y'], new Model());
+            data.initData([1, 2, 3]);
+            data.filterSelf(function (idx) {
+                return idx === 1;
+            });
+            const sampled = data.lttbDownSample('y', 1 / 2);
+            expect(sampled.count()).toBe(1);
+            expect(Array.from(sampled.getIndices())).toEqual([1]);
+            data.filterSelf(function () {
+                return false;
+            });
+            expect(data.lttbDownSample('y', 1 / 2).count()).toBe(0);
+        });
+
+        it('keeps the last LTTB point only once after a partial bucket', function () {
+            const data = new SeriesData(['y'], new Model());
+            data.initData([1, NaN, 3, NaN, 5]);
+            const sampled = data.lttbDownSample('y', 1 / 2);
+            expect(Array.from(sampled.getIndices())).toEqual([0, 1, 2, 3, 4]);
+        });
+
         it('should guess ordinal correctly', function () {
             const source = createSource([['A', 15], ['B', 25], ['C', 35]], {
                 dimensions: ['A', 'B'],
