@@ -58,12 +58,15 @@ function centroid(points: number[][]) {
     let cx = 0;
     let cy = 0;
     const len = points.length;
-    let x0 = points[len - 1][0];
-    let y0 = points[len - 1][1];
-    // Polygon should been closed.
-    for (let i = 0; i < len; i++) {
-        const x1 = points[i][0];
-        const y1 = points[i][1];
+    // Use the first vertex as the origin to avoid cancellation in the cross
+    // products of small polygons far from (0, 0). The closing edge contributes zero.
+    const originX = points[0][0];
+    const originY = points[0][1];
+    let x0 = 0;
+    let y0 = 0;
+    for (let i = 1; i < len; i++) {
+        const x1 = points[i][0] - originX;
+        const y1 = points[i][1] - originY;
         const a = x0 * y1 - x1 * y0;
         signedArea += a;
         cx += (x0 + x1) * a;
@@ -73,8 +76,8 @@ function centroid(points: number[][]) {
     }
 
     return signedArea
-        ? [cx / signedArea / 3, cy / signedArea / 3, signedArea]
-        : [points[0][0] || 0, points[0][1] || 0];
+        ? [originX + cx / signedArea / 3, originY + cy / signedArea / 3, signedArea]
+        : [originX || 0, originY || 0];
 }
 export abstract class Region {
 
