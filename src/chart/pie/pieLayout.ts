@@ -117,8 +117,10 @@ function pieLayout(
 
             // FIXME 兼容 2.0 但是 roseType 是 area 的时候才是这样？
             if (roseType !== 'area') {
+                // unitRadian can overflow when the sum is tiny, so divide first then.
                 angle = (sum === 0 && stillShowZeroSum)
-                    ? unitRadian : (value * unitRadian);
+                    ? unitRadian
+                    : (isFinite(unitRadian) ? value * unitRadian : value / sum * PI2);
             }
             else {
                 angle = angleRange / validDataCount;
@@ -200,7 +202,10 @@ function pieLayout(
                     if (!isNaN(value)) {
                         const layout = data.getItemLayout(idx);
                         const angle = layout.angle === minAndPadAngle
-                            ? minAndPadAngle : value * unitRadian;
+                            ? minAndPadAngle
+                            : (isFinite(unitRadian)
+                                ? value * unitRadian
+                                : value / valueSumLargerThanMinAngle * restAngle);
 
                         let actualStartAngle = 0;
                         let actualEndAngle = 0;
