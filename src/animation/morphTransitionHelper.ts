@@ -185,8 +185,19 @@ export function applyMorphAnimation(
                 dividePath: pathDividers[divideShape],
                 individualDelay: animationDelay && function (idx, count, fromPath, toPath) {
                     return animationDelay(idx + animateIndex, animateCount);
-                }
+                },
+                done: fromIsMany ? function () {
+                    batchOne.dirtyShape();
+                    animationCfg.done && animationCfg.done();
+                } : animationCfg.done
             } as SeparateConfig, animationCfg);
+
+            if (fromIsMany) {
+                // Rebuild toPath's cached PathProxy before combineMorph marks it as
+                // __isCombineMorphing, which skips rebuilding toPath during paint while
+                // clearing its dirty flag.
+                batchOne.getUpdatedPathProxy();
+            }
 
             const {
                 fromIndividuals,
