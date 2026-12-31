@@ -29,7 +29,8 @@ import type VisualMapModel from '../../component/visualMap/VisualMapModel';
 import type PiecewiseModel from '../../component/visualMap/PiecewiseModel';
 import type ContinuousModel from '../../component/visualMap/ContinuousModel';
 import { GeoLikeCoordSys, isCoordinateSystemType, isGeoLikeCoordSys } from '../../coord/CoordinateSystem';
-import { StageHandlerProgressParams, Dictionary, OptionDataValue } from '../../util/types';
+import { StageHandlerProgressParams, Dictionary } from '../../util/types';
+import { retrieveRawValue } from '../../data/helper/dataProvider';
 import type Cartesian2D from '../../coord/cartesian/Cartesian2D';
 import type Calendar from '../../coord/calendar/Calendar';
 import { setLabelStyle, getLabelStatesModels } from '../../label/labelStyle';
@@ -216,16 +217,10 @@ class HeatmapView extends ChartView {
         let blurScope = emphasisModel.get('blurScope');
         let emphasisDisabled = emphasisModel.get('disabled');
 
+        const valueDim = data.mapDimension('value');
         const dataDims = (isCartesian2d || isMatrix)
-            ? [
-                data.mapDimension('x'),
-                data.mapDimension('y'),
-                data.mapDimension('value')
-            ]
-            : [
-                data.mapDimension('time'),
-                data.mapDimension('value')
-            ];
+            ? [data.mapDimension('x'), data.mapDimension('y')]
+            : [data.mapDimension('time')];
 
         for (let idx = start; idx < end; idx++) {
             let rect;
@@ -236,7 +231,7 @@ class HeatmapView extends ChartView {
                 const dataDimY = data.get(dataDims[1], idx);
 
                 // Ignore empty data and out of extent data
-                if (isNaN(data.get(dataDims[2], idx) as number)
+                if (isNaN(data.get(valueDim, idx) as number)
                     || isNaN(dataDimX as number)
                     || isNaN(dataDimY as number)
                     || (dataDimX as number) < xAxisExtent[0]
@@ -278,7 +273,7 @@ class HeatmapView extends ChartView {
             }
             else { // Calendar
                 // Ignore empty data
-                if (isNaN(data.get(dataDims[1], idx) as number)) {
+                if (isNaN(data.get(valueDim, idx) as number)) {
                     continue;
                 }
                 const layout = coordSys.dataToLayout([data.get(dataDims[0], idx)]);
@@ -317,11 +312,7 @@ class HeatmapView extends ChartView {
 
             rect.shape.r = borderRadius;
 
-            const rawValue = seriesModel.getRawValue(idx) as OptionDataValue[];
-            let defaultText = '-';
-            if (rawValue && rawValue[2] != null) {
-                defaultText = rawValue[2] + '';
-            }
+            const rawValue = valueDim != null ? retrieveRawValue(data, idx, valueDim) : null;
 
             setLabelStyle(
                 rect, labelStatesModels,
@@ -329,7 +320,7 @@ class HeatmapView extends ChartView {
                     labelFetcher: seriesModel,
                     labelDataIndex: idx,
                     defaultOpacity: style.opacity,
-                    defaultText: defaultText
+                    defaultText: rawValue != null ? rawValue + '' : '-'
                 }
             );
 
