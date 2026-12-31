@@ -262,6 +262,7 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
 
 
     private _data: Model<DataItem>[];
+    private _dataNameMap: zrUtil.HashMap<boolean, string>;
     private _availableNames: string[];
 
     init(option: Ops, parentModel: Model, ecModel: GlobalModel) {
@@ -354,7 +355,7 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
         // which is convenient for user preparing option.
         const rawData = this.get('data') || potentialData;
 
-        const legendNameMap = zrUtil.createHashMap();
+        const legendNameMap = zrUtil.createHashMap<boolean, string>();
         const legendData: LegendModel['_data'] = [];
         zrUtil.each(rawData, function (dataItem: string | DataItem) {
             // Can be string or number
@@ -377,6 +378,7 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
         }, this);
 
         this._data = legendData;
+        this._dataNameMap = legendNameMap;
     }
 
     getData() {
@@ -386,7 +388,8 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
     select(name: string) {
         const selected = this.option.selected;
         const selectedMode = this.get('selectedMode');
-        if (selectedMode === 'single') {
+        // Selection is synchronized across legends, but only a local item can replace this legend's selection.
+        if (selectedMode === 'single' && this._dataNameMap.get(name)) {
             const data = this._data;
             zrUtil.each(data, function (dataItem) {
                 selected[dataItem.get('name')] = false;
