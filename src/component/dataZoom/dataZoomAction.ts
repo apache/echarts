@@ -21,10 +21,15 @@ import GlobalModel from '../../model/Global';
 import { findEffectedDataZooms } from './helper';
 import { EChartsExtensionInstallRegisters } from '../../extension';
 import { each } from 'zrender/src/core/util';
+import * as history from './history';
 
 
 export default function installDataZoomAction(registers: EChartsExtensionInstallRegisters) {
     registers.registerAction('dataZoom', function (payload, ecModel: GlobalModel) {
+
+        if (payload.$toolboxDataZoomHistoryAction === 'push' && payload.dataZoomId) {
+            history.ensureOrigin(ecModel, payload.dataZoomId);
+        }
 
         const effectedModels = findEffectedDataZooms(ecModel, payload);
 
