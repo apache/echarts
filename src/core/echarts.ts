@@ -72,6 +72,7 @@ import {
     savePathStates,
     enterEmphasis,
     leaveEmphasis,
+    leaveEmphasisWhenMouseOut,
     leaveBlur,
     enterSelect,
     leaveSelect,
@@ -2327,10 +2328,12 @@ class ECharts extends Eventful<ECEventDefinition> {
         };
 
         bindMouseEvent = function (zr: zrender.ZRenderType, ecIns: ECharts): void {
+            let hoveredDispatcher: Element | null = null;
             zr.on('mouseover', function (e) {
                 const el = e.target;
                 const dispatcher = findEventDispatcher(el, isHighDownDispatcher);
                 if (dispatcher) {
+                    hoveredDispatcher = dispatcher;
                     handleGlobalMouseOverForHighDown(dispatcher, e, ecIns._api);
                     markStatusToUpdate(ecIns);
                 }
@@ -2338,8 +2341,26 @@ class ECharts extends Eventful<ECEventDefinition> {
                 const el = e.target;
                 const dispatcher = findEventDispatcher(el, isHighDownDispatcher);
                 if (dispatcher) {
+                    if (hoveredDispatcher === dispatcher) {
+                        hoveredDispatcher = null;
+                    }
                     handleGlobalMouseOutForHighDown(dispatcher, e, ecIns._api);
                     markStatusToUpdate(ecIns);
+                }
+            }).on('globalout', function (e) {
+                if (hoveredDispatcher) {
+                    const dispatcher = hoveredDispatcher;
+                    hoveredDispatcher = null;
+                    if (ecIns.getModel()) {
+                        if (isHighDownDispatcher(dispatcher)) {
+                            handleGlobalMouseOutForHighDown(dispatcher, e, ecIns._api);
+                        }
+                        else {
+                            allLeaveBlur(ecIns._api);
+                            leaveEmphasisWhenMouseOut(dispatcher, e);
+                        }
+                        markStatusToUpdate(ecIns);
+                    }
                 }
             }).on('click', function (e) {
                 const el = e.target;
