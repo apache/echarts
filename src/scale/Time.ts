@@ -489,6 +489,8 @@ function createIntervalTicks(
     }
 
     let iter = 0;
+    let shiftedHourLevel = -1;
+    let alignHours = false;
 
     function addTicksInSpan(
         interval: number,
@@ -504,9 +506,16 @@ function createIntervalTicks(
         let dateTime = minTimestamp;
         const date = new Date(dateTime);
 
-        // if (isDate) {
-        //     d -= 1; // Starts with 0;   PENDING
-        // }
+        function advance(step: number): number {
+            // A partial DST gap can move 02:00 to 02:30. Do not carry those minutes into later hours.
+            if (setMethodName === 'setHours' && date.getMinutes()) {
+                if (alignHours) {
+                    return date.setHours(date.getHours() + step, 0, 0, 0);
+                }
+                shiftedHourLevel = levelsTicks.length;
+            }
+            return date[setMethodName](date[getMethodName]() + step);
+        }
 
         while (dateTime < maxTimestamp && dateTime <= extent[1]) {
             out.push({
@@ -520,14 +529,12 @@ function createIntervalTicks(
                 break;
             }
 
-            date[setMethodName](date[getMethodName]() + interval);
-            dateTime = date.getTime();
+            dateTime = advance(interval);
 
             if (brk) {
                 const moreMultiple = brk.calcNiceTickMultiple(dateTime, estimateNiceMultiple);
                 if (moreMultiple > 0) {
-                    date[setMethodName](date[getMethodName]() + moreMultiple * interval);
-                    dateTime = date.getTime();
+                    dateTime = advance(moreMultiple * interval);
                 }
             }
         }
@@ -686,6 +693,16 @@ function createIntervalTicks(
             currentLevelTicks = [];
         }
 
+    }
+
+    // A changed tick count can select a different minute interval. Only realign the hour
+    // level when it is the finest one, after the existing density checks have run.
+    if (shiftedHourLevel >= 0 && shiftedHourLevel === levelsTicks.length - 1 && iter <= safeLimit) {
+        alignHours = true;
+        iter = 0;
+        const aligned: InnerTimeTick[] = [];
+        addLevelTicks('hour', levelsTicks[shiftedHourLevel - 1] || [], aligned);
+        levelsTicks[shiftedHourLevel] = aligned;
     }
 
     const levelsTicksInExtent = filter(map(levelsTicks, levelTicks => {
