@@ -62,4 +62,81 @@ describe('bar', function () {
         }
     });
 
+    describe('style', function () {
+        let chart: ReturnType<typeof createChart>;
+        beforeEach(function () {
+            chart = createChart({width: 400, height: 300});
+        });
+        afterEach(function () {
+            chart.dispose();
+        });
+
+        function getBar(dataIndex: number) {
+            return (chart as any).getModel().getSeriesByIndex(0).getData().getItemGraphicEl(dataIndex);
+        }
+
+        it('should apply series options to all bars and update them', function () {
+            const createOption = (borderRadius: number, color: string) => ({
+                animation: false,
+                xAxis: { type: 'category', data: ['a', 'b'] },
+                yAxis: {},
+                series: [{
+                    type: 'bar',
+                    data: [1, 2],
+                    cursor: 'help',
+                    itemStyle: { borderRadius },
+                    emphasis: { itemStyle: { color } }
+                }]
+            }) as any;
+
+            chart.setOption(createOption(3, 'red'));
+            chart.setOption(createOption(5, 'blue'));
+            for (let i = 0; i < 2; i++) {
+                expect(getBar(i).shape.r).toBe(5);
+                expect(getBar(i).cursor).toBe('help');
+                expect(getBar(i).states.emphasis.style.fill).toBe('blue');
+            }
+        });
+
+        it('should apply item options only to the item', function () {
+            chart.setOption({
+                animation: false,
+                xAxis: { type: 'category', data: ['a', 'b'] },
+                yAxis: {},
+                series: [{
+                    type: 'bar',
+                    itemStyle: { borderRadius: 3 },
+                    emphasis: { itemStyle: { color: 'red' } },
+                    data: [1, {
+                        value: 2,
+                        itemStyle: { borderRadius: 9 },
+                        emphasis: { itemStyle: { color: 'blue' } }
+                    }]
+                }]
+            });
+            expect(getBar(0).shape.r).toBe(3);
+            expect(getBar(0).states.emphasis.style.fill).toBe('red');
+            expect(getBar(1).shape.r).toBe(9);
+            expect(getBar(1).states.emphasis.style.fill).toBe('blue');
+        });
+
+        it('should hide only the zero bar on polar', function () {
+            chart.setOption({
+                animation: false,
+                polar: {},
+                angleAxis: {},
+                radiusAxis: { type: 'category', data: ['a', 'b', 'c'] },
+                series: [{
+                    type: 'bar',
+                    coordinateSystem: 'polar',
+                    emphasis: { itemStyle: { color: 'red' } },
+                    data: [1, 0, 3]
+                }]
+            });
+            expect(getBar(0).states.emphasis.style.fill).toBe('red');
+            expect(getBar(1).states.emphasis.style.fill).toBe('none');
+            expect(getBar(2).states.emphasis.style.fill).toBe('red');
+        });
+    });
+
 });
