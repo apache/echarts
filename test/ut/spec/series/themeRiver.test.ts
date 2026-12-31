@@ -58,3 +58,42 @@ describe('themeRiver boundaryGap', function () {
         });
     });
 });
+
+describe('themeRiver missing points', function () {
+    it.each(['timestamp', 'Date', 'ISO string'])('aligns a gap with the original %s', function (type) {
+        const chart = createChart({width: 400, height: 300});
+        const times = [100, 200, 300].map(ms => Date.UTC(2025, 0, 1, 0, 0, 0, ms));
+        const [start, middle, end] = times.map(time => {
+            if (type === 'timestamp') {
+                return time;
+            }
+            const date = new Date(time);
+            return type === 'Date' ? date : date.toISOString();
+        });
+
+        try {
+            chart.setOption({
+                animation: false,
+                singleAxis: {type: 'time'},
+                series: [{
+                    type: 'themeRiver',
+                    data: [
+                        [start, 1, 'a'], [end, 3, 'a'],
+                        [start, 4, 'b'], [middle, 5, 'b'], [end, 6, 'b']
+                    ]
+                }]
+            });
+
+            const series = getECModel(chart).getSeriesByIndex(0) as ThemeRiverSeriesModel;
+            const data = series.getData();
+            const [first, second] = series.getLayerSeries();
+            expect(first.indices.map(i => data.get('time', i))).toEqual(times);
+            expect(first.indices.map(i => data.get('value', i))).toEqual([1, 0, 3]);
+            expect(data.getRawDataItem(first.indices[1])).toEqual([middle, 0, 'a']);
+            expect(data.getItemLayout(first.indices[1]).x).toBe(data.getItemLayout(second.indices[1]).x);
+        }
+        finally {
+            chart.dispose();
+        }
+    });
+});
