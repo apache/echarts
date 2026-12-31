@@ -41,6 +41,7 @@ import env from 'zrender/src/core/env';
 import timsort from 'zrender/src/core/timsort';
 import Eventful, { EventCallbackSingleParam } from 'zrender/src/core/Eventful';
 import Element, { ElementEvent } from 'zrender/src/Element';
+import { GroupLike } from 'zrender/src/graphic/Group';
 import GlobalModel, {GlobalModelSetOptionOpts} from '../model/Global';
 import ExtensionAPI from './ExtensionAPI';
 import CoordinateSystemManager from './CoordinateSystem';
@@ -956,11 +957,39 @@ class ECharts extends Eventful<ECEventDefinition> {
      */
     getSvgDataURL(): string {
         const zr = this._zr;
-        const list = zr.storage.getDisplayList();
-        // Stop animations
-        each(list, function (el: Element) {
+        // Stop animations on all elements in the scene tree, including groups,
+        // attached textContent/textGuideLine, and clipPaths which are not
+        // directly present in `storage.getDisplayList()`.
+        function stopElAnimation(el: Element) {
             el.stopAnimation(null, true);
-        });
+
+            const clipPath = el.getClipPath();
+            if (clipPath) {
+                stopElAnimation(clipPath);
+            }
+
+            const textGuide = el.getTextGuideLine();
+            if (textGuide) {
+                stopElAnimation(textGuide);
+            }
+
+            const textEl = el.getTextContent();
+            if (textEl) {
+                stopElAnimation(textEl);
+            }
+
+            if ((el as GroupLike).childrenRef) {
+                const children = (el as GroupLike).childrenRef().slice();
+                for (let i = 0; i < children.length; i++) {
+                    stopElAnimation(children[i]);
+                }
+            }
+        }
+
+        const roots = zr.storage.getRoots().slice();
+        for (let i = 0; i < roots.length; i++) {
+            stopElAnimation(roots[i]);
+        }
 
         return (zr.painter as SVGPainter).toDataURL();
     }
