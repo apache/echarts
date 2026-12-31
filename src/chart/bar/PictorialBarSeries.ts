@@ -34,6 +34,9 @@ import type Cartesian2D from '../../coord/cartesian/Cartesian2D';
 import { inheritDefaultOption } from '../../util/component';
 import tokens from '../../visual/tokens';
 import { SERIES_TYPE_PICTORIAL_BAR } from '../../layout/barCommon';
+import { preparePipelineContext } from '../../util/model';
+import type { Pipeline } from '../../core/Scheduler';
+import type ChartView from '../../view/Chart';
 
 export interface PictorialBarStateOption {
     itemStyle?: ItemStyleOption
@@ -181,6 +184,19 @@ class PictorialBarSeriesModel extends BaseBarSeriesModel<PictorialBarSeriesOptio
         // Disable stack.
         (option as any).stack = null;
         return super.getInitialData.apply(this, arguments as any);
+    }
+
+    /**
+     * @implement
+     */
+    __preparePipelineContext(
+        view: ChartView,
+        pipeline: Pick<Pipeline, 'progressiveEnabled' | 'threshold'>
+    ) {
+        const context = preparePipelineContext(this, view, pipeline);
+        // Large mode is not supported: the view needs the layout of each item.
+        context.large = false;
+        return context;
     }
 }
 
