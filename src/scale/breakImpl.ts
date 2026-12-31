@@ -738,10 +738,11 @@ function parseAxisBreakOptionInwardTransform(
                 : brk.gapParsed.val,
         };
 
-        lookup.from[lookupStartIdx + idx] = vmin;
-        lookup.to[lookupStartIdx + idx] = brk.vmin;
-        lookup.from[lookupStartIdx + idx + 1] = vmax;
-        lookup.to[lookupStartIdx + idx + 1] = brk.vmax;
+        const lookupIdx = lookupStartIdx + idx * 2;
+        lookup.from[lookupIdx] = vmin;
+        lookup.to[lookupIdx] = brk.vmin;
+        lookup.from[lookupIdx + 1] = vmax;
+        lookup.to[lookupIdx + 1] = brk.vmax;
 
         return {
             vmin,
