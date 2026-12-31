@@ -65,7 +65,7 @@ export default {
   legend: {
     selector: {
       all: 'Tất cả',
-      inverse: 'Ngược lại'
+      inverse: 'Đảo chọn'
     }
   },
   toolbox: {
@@ -75,8 +75,8 @@ export default {
         polygon: 'Chọn theo đường bất kỳ',
         lineX: 'Chọn theo chiều ngang',
         lineY: 'Chọn theo chiều dọc',
-        keep: 'Giữ đã chọn',
-        clear: 'Bỏ đã chọn'
+        keep: 'Giữ vùng đã chọn',
+        clear: 'Bỏ vùng đã chọn'
       }
     },
     dataView: {
@@ -94,7 +94,7 @@ export default {
         line: 'Chuyển sang biểu đồ đường',
         bar: 'Chuyển sang biểu đồ cột',
         stack: 'Xếp chồng',
-        tiled: 'Lát'
+        tiled: 'Xếp cạnh nhau'
       }
     },
     restore: {
@@ -102,40 +102,40 @@ export default {
     },
     saveAsImage: {
       title: 'Lưu thành ảnh',
-      lang: ['Bấm phải chuột để lưu ảnh']
+      lang: ['Bấm chuột phải để lưu ảnh']
     }
   },
   series: {
     typeNames: {
-      pie: 'Biều đồ tròn',
+      pie: 'Biểu đồ tròn',
       bar: 'Biểu đồ cột',
       line: 'Biểu đồ đường',
       scatter: 'Biểu đồ phân tán',
-      effectScatter: 'Biểu đồ gợn sóng',
+      effectScatter: 'Biểu đồ phân tán gợn sóng',
       radar: 'Biểu đồ Radar',
       tree: 'Biểu đồ cây',
-      treemap: 'Sơ đồ cây',
+      treemap: 'Biểu đồ treemap',
       boxplot: 'Biểu đồ hộp',
-      candlestick: 'Biều đồ nến',
+      candlestick: 'Biểu đồ nến',
       k: 'Biểu đồ đường K',
       heatmap: 'Bản đồ nhiệt',
       map: 'Bản đồ',
-      parallel: 'Bản đồ tọa độ song song',
+      parallel: 'Biểu đồ tọa độ song song',
       lines: 'Biểu đồ đường',
       graph: 'Đồ thị quan hệ',
-      sankey: 'Sơ đồ dòng',
+      sankey: 'Biểu đồ Sankey',
       funnel: 'Biểu đồ hình phễu',
-      gauge: 'Biểu đồ cung tròn',
-      pictorialBar: 'Biểu diễn hình ảnh',
-      themeRiver: 'Bản đồ sông',
-      sunburst: 'Biểu đồ bậc',
+      gauge: 'Biểu đồ đồng hồ đo',
+      pictorialBar: 'Biểu đồ cột hình ảnh',
+      themeRiver: 'Biểu đồ dòng chủ đề',
+      sunburst: 'Biểu đồ tia nắng',
       custom: 'Biểu đồ tùy chỉnh',
       chart: 'Đồ thị'
     }
   },
   aria: {
     general: {
-      withTitle: 'Đây là biểu đồ "{title}"',
+      withTitle: 'Đây là biểu đồ về "{title}"',
       withoutTitle: 'Đây là biểu đồ'
     },
     series: {
@@ -156,8 +156,8 @@ export default {
       }
     },
     data: {
-      allData: 'Dữ liệu như sau: ',
-      partialData: 'Các mục {displayCnt} đầu tiên là: ',
+      allData: ' Dữ liệu như sau: ',
+      partialData: ' {displayCnt} mục đầu tiên là: ',
       withName: 'dữ liệu cho {name} là {value}',
       withoutName: '{value}',
       separator: {
