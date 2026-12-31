@@ -27,6 +27,7 @@ import {CartesianAxisOption, CartesianAxisModel} from '../../coord/cartesian/Axi
 import axisModelCreator from '../../coord/axisModelCreator';
 import Grid from '../../coord/cartesian/Grid';
 import {CartesianXAxisView, CartesianYAxisView} from '../axis/CartesianAxisView';
+import {defaultAxisExtentFromDataProcessor} from '../../coord/cartesian/defaultAxisExtentFromData';
 
 // Grid view
 class GridView extends ComponentView {
@@ -75,4 +76,9 @@ export function install(registers: EChartsExtensionInstallRegisters) {
             option.grid = {};
         }
     });
+
+    registers.registerProcessor(
+        registers.PRIORITY.PROCESSOR.FILTER + 10,
+        defaultAxisExtentFromDataProcessor
+    );
 }

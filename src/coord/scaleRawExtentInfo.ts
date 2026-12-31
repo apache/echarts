@@ -66,10 +66,12 @@ const scaleInner = makeInner<{
 export const AXIS_EXTENT_INFO_BUILD_FROM_COORD_SYS_UPDATE = 1;
 export const AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM = 2;
 const AXIS_EXTENT_INFO_BUILD_FROM_EMPTY = 3;
+export const AXIS_EXTENT_INFO_BUILD_FROM_DEFAULT_AXIS_EXTENT = 4;
 export type AxisExtentInfoBuildFrom =
     typeof AXIS_EXTENT_INFO_BUILD_FROM_COORD_SYS_UPDATE
     | typeof AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM
-    | typeof AXIS_EXTENT_INFO_BUILD_FROM_EMPTY;
+    | typeof AXIS_EXTENT_INFO_BUILD_FROM_EMPTY
+    | typeof AXIS_EXTENT_INFO_BUILD_FROM_DEFAULT_AXIS_EXTENT;
 
 /**
  * It is originally created as `ScaleRawExtentResultFinal['fixMinMax']` and may be
