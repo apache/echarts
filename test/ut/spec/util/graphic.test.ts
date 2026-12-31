@@ -23,8 +23,11 @@ import {
 } from 'zrender/src/graphic/helper/subPixelOptimize';
 import {
     lineLineIntersect,
-    expandOrShrinkRect
+    expandOrShrinkRect,
+    makeImage
 } from '@/src/util/graphic';
+import { platformApi } from 'zrender/src/core/platform';
+import { createChart } from '../../core/utHelper';
 
 
 describe('util/graphic', function () {
@@ -184,6 +187,191 @@ describe('util/graphic', function () {
             const rect11b = {x: 100, y: 200, width: 300, height: 400};
             expandOrShrinkRect(rect11b, -10, true, true);
             expect(rect11b).toEqual({x: 100, y: 200, width: 300, height: 400});
+        });
+
+    });
+
+    describe('makeImage', function () {
+        const origLoadImage = platformApi.loadImage;
+
+        afterEach(function () {
+            platformApi.loadImage = origLoadImage;
+        });
+
+        it('keeps both dataZoom slider handles identically centered for cached/synchronous images (#15780)', function () {
+            const pendingOnLoads: (() => void)[] = [];
+            platformApi.loadImage = function (src, onload) {
+                // Simulate browser-cached / data-URI image whose width & height
+                // are immediately available while onload fires asynchronously.
+                const img = new Image(8, 20);
+                img.onload = onload as any;
+                img.src = src;
+                pendingOnLoads.push(() => {
+                    img.onload && (img.onload as any).call(img);
+                });
+                return img;
+            };
+
+            const iconUrl = 'data:image/svg+xml;base64,test-icon-15780-sync';
+            const chart = createChart({ width: 600, height: 400 });
+            try {
+                chart.setOption({
+                    animation: false,
+                    xAxis: { type: 'category', data: ['A', 'B', 'C', 'D'] },
+                    yAxis: { type: 'value' },
+                    dataZoom: [{
+                        type: 'slider',
+                        start: 0,
+                        end: 50,
+                        handleIcon: 'image://' + iconUrl,
+                        handleSize: '100%'
+                    }],
+                    series: [{ type: 'line', data: [10, 20, 30, 40] }]
+                });
+
+                // Flush initial canvas paint so both handles are brushed in the same pass
+                (chart.getZr() as any)._flush(true);
+                // Fire queued async image onload callbacks
+                while (pendingOnLoads.length) {
+                    pendingOnLoads.shift()();
+                }
+
+                const dzModel = (chart as any).getModel().getComponent('dataZoom', 0);
+                const dzView = (chart as any)._componentsMap[dzModel.__viewId];
+                const handle0 = dzView._displayables.handles[0];
+                const handle1 = dzView._displayables.handles[1];
+
+                // 8x20 centered in [-1, 0, 2, 2] -> width=0.8, height=2, x=-0.4, y=0
+                expect(handle0.style.width).toBeCloseTo(0.8);
+                expect(handle0.style.height).toBeCloseTo(2);
+                expect(handle0.style.x).toBeCloseTo(-0.4);
+                expect(handle0.style.y).toBeCloseTo(0);
+
+                expect(handle1.style.width).toBeCloseTo(0.8);
+                expect(handle1.style.height).toBeCloseTo(2);
+                expect(handle1.style.x).toBeCloseTo(-0.4);
+                expect(handle1.style.y).toBeCloseTo(0);
+
+                // Re-rendering with the now-cached image must preserve centered aspect ratio
+                chart.setOption({
+                    dataZoom: [{
+                        handleIcon: 'image://' + iconUrl
+                    }]
+                });
+                const handle0After = dzView._displayables.handles[0];
+                const handle1After = dzView._displayables.handles[1];
+                expect(handle0After.style.width).toBeCloseTo(0.8);
+                expect(handle0After.style.height).toBeCloseTo(2);
+                expect(handle1After.style.width).toBeCloseTo(0.8);
+                expect(handle1After.style.height).toBeCloseTo(2);
+            }
+            finally {
+                chart.dispose();
+            }
+        });
+
+        it('applies center layout immediately when image is already cached and preserves cover layout', function () {
+            let loadedImg: any;
+            platformApi.loadImage = function (src, onload) {
+                loadedImg = new Image(200, 50);
+                loadedImg.onload = onload;
+                loadedImg.src = src;
+                return loadedImg;
+            };
+
+            const iconUrl = 'https://example.com/logo-15780-cached.png';
+            const chart = createChart({ width: 300, height: 200 });
+            try {
+                // Prime zrender globalImageCache via first image render
+                const first = makeImage(iconUrl, { x: 0, y: 0, width: 20, height: 20 }, 'center');
+                chart.getZr().add(first);
+                (chart.getZr() as any)._flush(true);
+                loadedImg.onload && loadedImg.onload.call(loadedImg);
+
+                expect(first.style.width).toBeCloseTo(20);
+                expect(first.style.height).toBeCloseTo(5);
+                expect(first.style.x).toBeCloseTo(0);
+                expect(first.style.y).toBeCloseTo(7.5);
+
+                // Second makeImage with cached image should center immediately without waiting for onload
+                const second = makeImage(iconUrl, { x: 0, y: 0, width: 20, height: 20 }, 'center');
+                expect(second.style.width).toBeCloseTo(20);
+                expect(second.style.height).toBeCloseTo(5);
+                expect(second.style.x).toBeCloseTo(0);
+                expect(second.style.y).toBeCloseTo(7.5);
+
+                // Cover layout must not shrink to aspect ratio
+                const covered = makeImage(iconUrl, { x: 0, y: 0, width: 20, height: 20 }, 'cover');
+                expect(covered.style.width).toBe(20);
+                expect(covered.style.height).toBe(20);
+                expect(covered.style.x).toBe(0);
+                expect(covered.style.y).toBe(0);
+            }
+            finally {
+                chart.dispose();
+            }
+        });
+
+        it('keeps center layout across emphasis state transitions and async or failed loads', function () {
+            const loadedMap: Record<string, HTMLImageElement> = {};
+            platformApi.loadImage = function (src, onload, onerror) {
+                // Start as unloaded (0x0) to test async load and broken image behavior
+                const img = new Image();
+                img.onload = onload as any;
+                img.onerror = onerror as any;
+                img.src = src;
+                loadedMap[src] = img;
+                return img;
+            };
+
+            const chart = createChart({ width: 300, height: 200 });
+            try {
+                // 1. Async load with emphasis entered before image finishes loading
+                const asyncUrl = 'https://example.com/logo-15780-async.png';
+                const rect = { x: 0, y: 0, width: 20, height: 20 };
+                const imgEl = makeImage(asyncUrl, rect, 'center');
+                // Mutating caller's rect after makeImage must not affect centering
+                rect.width = 999;
+                imgEl.ensureState('emphasis').style = { opacity: 0.5 };
+                chart.getZr().add(imgEl);
+                (chart.getZr() as any)._flush(true);
+
+                // Enter emphasis before image loads (saves uncentered normal style)
+                imgEl.useState('emphasis');
+                const asyncImg = loadedMap[asyncUrl];
+                asyncImg.width = 10;
+                asyncImg.height = 40;
+                (asyncImg.onload as any).call(asyncImg);
+
+                expect(imgEl.style.width).toBeCloseTo(5);
+                expect(imgEl.style.height).toBeCloseTo(20);
+                expect(imgEl.style.x).toBeCloseTo(7.5);
+                expect(imgEl.style.y).toBeCloseTo(0);
+
+                // Leaving emphasis restores uncentered _normalState.style; next brush re-centers it
+                imgEl.clearStates();
+                (chart.getZr() as any)._flush(true);
+                expect(imgEl.style.width).toBeCloseTo(5);
+                expect(imgEl.style.height).toBeCloseTo(20);
+                expect(imgEl.style.x).toBeCloseTo(7.5);
+                expect(imgEl.style.y).toBeCloseTo(0);
+
+                // 2. Broken / 0x0 image onerror must not produce NaN dimensions
+                const brokenUrl = 'https://example.com/logo-15780-broken.png';
+                const brokenEl = makeImage(brokenUrl, { x: 1, y: 2, width: 20, height: 20 }, 'center');
+                chart.getZr().add(brokenEl);
+                (chart.getZr() as any)._flush(true);
+                const brokenImg = loadedMap[brokenUrl];
+                (brokenImg.onerror as any).call(brokenImg);
+
+                expect(brokenEl.style.x).toBe(1);
+                expect(brokenEl.style.y).toBe(2);
+                expect(brokenEl.style.width).toBe(20);
+                expect(brokenEl.style.height).toBe(20);
+            }
+            finally {
+                chart.dispose();
+            }
         });
 
     });

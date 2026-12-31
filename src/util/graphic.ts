@@ -43,7 +43,8 @@ import OrientedBoundingRect from 'zrender/src/core/OrientedBoundingRect';
 import Point from 'zrender/src/core/Point';
 import IncrementalDisplayable from 'zrender/src/graphic/IncrementalDisplayable';
 import * as subPixelOptimizeUtil from 'zrender/src/graphic/helper/subPixelOptimize';
-import { Dictionary } from 'zrender/src/core/types';
+import { findExistImage, isImageReady } from 'zrender/src/graphic/helper/image';
+import { Dictionary, ImageLike } from 'zrender/src/core/types';
 import Displayable, { DisplayableProps } from 'zrender/src/graphic/Displayable';
 import Element from 'zrender/src/Element';
 import Model from '../model/Model';
@@ -209,24 +210,66 @@ export function makeImage(
     rect: ZRRectLike,
     layout?: 'center' | 'cover'
 ) {
+    const rectSnapshot: ZRRectLike = {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height
+    };
+    let lastCenteredImg: ImageLike;
+    let lastCenteredRect: ZRRectLike;
+    const applyCenter = (img: ImageLike, notRedraw?: boolean) => {
+        if (layout !== 'center' || !isImageReady(img)) {
+            return;
+        }
+        if (img !== lastCenteredImg) {
+            lastCenteredImg = img;
+            lastCenteredRect = centerGraphic(rectSnapshot, {
+                width: img.width,
+                height: img.height
+            });
+        }
+        const style = zrImg.style;
+        if (style.x !== lastCenteredRect.x
+            || style.y !== lastCenteredRect.y
+            || style.width !== lastCenteredRect.width
+            || style.height !== lastCenteredRect.height
+        ) {
+            if (notRedraw) {
+                extend(style, lastCenteredRect);
+                zrImg.dirtyStyle(true);
+            }
+            else {
+                zrImg.setStyle(lastCenteredRect);
+            }
+        }
+    };
     const zrImg = new ZRImage({
         style: {
             image: imageUrl,
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height
+            x: rectSnapshot.x,
+            y: rectSnapshot.y,
+            width: rectSnapshot.width,
+            height: rectSnapshot.height
         },
         onload(img) {
-            if (layout === 'center') {
-                const boundingRect = {
-                    width: img.width,
-                    height: img.height
-                };
-                zrImg.setStyle(centerGraphic(rect, boundingRect));
-            }
+            applyCenter(img);
         }
     });
+    if (layout === 'center') {
+        const existImg = findExistImage(imageUrl);
+        if (isImageReady(existImg)) {
+            applyCenter(existImg, true);
+        }
+        const origInnerBeforeBrush = zrImg.innerBeforeBrush;
+        zrImg.innerBeforeBrush = function () {
+            origInnerBeforeBrush && origInnerBeforeBrush.call(this);
+            const img = findExistImage(this.style.image);
+            if (img && isImageReady(img)) {
+                applyCenter(img, true);
+            }
+        };
+    }
     return zrImg;
 }
 
