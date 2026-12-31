@@ -47,6 +47,7 @@ import tokens from '../../visual/tokens';
 import { isOrdinalScale, isTimeScale } from '../../scale/helper';
 import { AxisProxyWindow } from './AxisProxy';
 import type Scale from '../../scale/Scale';
+import type LineSeriesModel from '../../chart/line/LineSeries';
 
 
 const Rect = graphic.Rect;
@@ -135,6 +136,7 @@ class SliderZoomView extends DataZoomView {
     private _shadowData: SeriesData;
     private _shadowDim: string;
     private _shadowSize: number[];
+    private _shadowConnectNulls: boolean;
     private _shadowPolygonPts: number[][];
     private _shadowPolylinePts: number[][];
 
@@ -379,12 +381,16 @@ class SliderZoomView extends DataZoomView {
             return;
         }
 
+        const connectNulls = seriesModel.subType === 'line'
+            && !!(seriesModel as LineSeriesModel).get('connectNulls');
+
         let polygonPts = this._shadowPolygonPts;
         let polylinePts = this._shadowPolylinePts;
         // Not re-render if data doesn't change.
         if (
             data !== this._shadowData || otherDim !== this._shadowDim
             || size[0] !== oldSize[0] || size[1] !== oldSize[1]
+            || connectNulls !== this._shadowConnectNulls
         ) {
             const thisDataExtent = data.getDataExtent(info.thisDim);
             let otherDataExtent = data.getDataExtent(otherDim);
@@ -397,7 +403,7 @@ class SliderZoomView extends DataZoomView {
             const otherShadowExtent = [0, size[1]];
             const thisShadowExtent = [0, size[0]];
 
-            const areaPoints = [[size[0], 0], [0, 0]];
+            const areaPoints = connectNulls ? [] : [[size[0], 0], [0, 0]];
             const linePoints: number[][] = [];
             const step = thisShadowExtent[1] / (Math.max(1, data.count() - 1));
             const normalizationConstant = size[0] / (thisDataExtent[1] - thisDataExtent[0]);
@@ -430,23 +436,37 @@ class SliderZoomView extends DataZoomView {
                 const otherCoord = isEmpty
                     ? 0 : linearMap(otherValue as number, otherDataExtent, otherShadowExtent, true);
 
-                // Attempt to draw data shadow precisely when there are empty value.
-                if (isEmpty && !lastIsEmpty && index) {
-                    areaPoints.push([areaPoints[areaPoints.length - 1][0], 0]);
-                    linePoints.push([linePoints[linePoints.length - 1][0], 0]);
+                if (connectNulls) {
+                    if (!isEmpty) {
+                        areaPoints.push([thisCoord, otherCoord]);
+                        linePoints.push([thisCoord, otherCoord]);
+                    }
                 }
-                else if (!isEmpty && lastIsEmpty) {
-                    areaPoints.push([thisCoord, 0]);
-                    linePoints.push([thisCoord, 0]);
-                }
+                else {
+                    // Attempt to draw data shadow precisely when there are empty value.
+                    if (isEmpty && !lastIsEmpty && index) {
+                        areaPoints.push([areaPoints[areaPoints.length - 1][0], 0]);
+                        linePoints.push([linePoints[linePoints.length - 1][0], 0]);
+                    }
+                    else if (!isEmpty && lastIsEmpty) {
+                        areaPoints.push([thisCoord, 0]);
+                        linePoints.push([thisCoord, 0]);
+                    }
 
-                if (!isEmpty) {
-                    areaPoints.push([thisCoord, otherCoord]);
-                    linePoints.push([thisCoord, otherCoord]);
+                    if (!isEmpty) {
+                        areaPoints.push([thisCoord, otherCoord]);
+                        linePoints.push([thisCoord, otherCoord]);
+                    }
                 }
 
                 lastIsEmpty = isEmpty;
             });
+
+            if (connectNulls && areaPoints.length) {
+                const firstPoint = areaPoints[0];
+                const lastPoint = areaPoints[areaPoints.length - 1];
+                areaPoints.unshift([lastPoint[0], 0], [firstPoint[0], 0]);
+            }
 
             polygonPts = this._shadowPolygonPts = areaPoints;
             polylinePts = this._shadowPolylinePts = linePoints;
@@ -455,6 +475,7 @@ class SliderZoomView extends DataZoomView {
         this._shadowData = data;
         this._shadowDim = otherDim;
         this._shadowSize = [size[0], size[1]];
+        this._shadowConnectNulls = connectNulls;
 
         const dataZoomModel = this.dataZoomModel;
 
