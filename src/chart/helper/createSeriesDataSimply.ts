@@ -45,9 +45,9 @@ export default function createSeriesDataSimply(
 
     const source = seriesModel.getSource();
 
-    const { dimensions } = prepareSeriesDataSchema(source, opt as PrepareSeriesDataSchemaParams);
+    const schema = prepareSeriesDataSchema(source, opt as PrepareSeriesDataSchemaParams);
 
-    const list = new SeriesData(dimensions, seriesModel);
+    const list = new SeriesData(schema, seriesModel);
     list.initData(source, nameList);
 
     return list;
