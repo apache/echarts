@@ -62,4 +62,25 @@ describe('bar', function () {
         }
     });
 
+    it('should give finite large points to a value out of the log axis domain', function () {
+        const chart = createChart();
+
+        try {
+            chart.setOption({
+                animation: false,
+                xAxis: { type: 'category', data: ['a', 'b', 'c'] },
+                yAxis: { type: 'log' },
+                series: [{ type: 'bar', large: true, largeThreshold: 1, data: [10, 0, 100] }]
+            });
+
+            const points = (chart as any).getModel().getSeriesByIndex(0).getData().getLayout('largePoints');
+
+            expect(Array.from(points as Float32Array).every(isFinite)).toBe(true);
+            expect(points[5]).toBe(0);
+        }
+        finally {
+            chart.dispose();
+        }
+    });
+
 });
