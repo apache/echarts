@@ -2071,7 +2071,9 @@ class ECharts extends Eventful<ECEventDefinition> {
 
                 ecModel.eachSeries((seriesModel) => {
                     const chartView = this._chartsMap[seriesModel.__viewId];
+                    clearStates(seriesModel, chartView);
                     chartView.updateVisual(seriesModel, ecModel, this._api, payload);
+                    updateStates(seriesModel, chartView);
                 });
 
                 lifecycle.trigger('afterupdate', ecModel, this._api);
