@@ -109,52 +109,63 @@ class RadarView extends ChartView {
                 return [polar.cx, polar.cy];
             });
         }
-        data.diff(oldData)
-            .add(function (idx) {
-                const points = data.getItemLayout(idx);
-                if (!points) {
-                    return;
+        function addItem(idx: number) {
+            const points = data.getItemLayout(idx);
+            if (!points) {
+                return;
+            }
+            const polygon = new graphic.Polygon();
+            const polyline = new graphic.Polyline();
+            const target = {
+                shape: {
+                    points: points
                 }
-                const polygon = new graphic.Polygon();
-                const polyline = new graphic.Polyline();
-                const target = {
-                    shape: {
-                        points: points
-                    }
-                };
+            };
 
-                polygon.shape.points = getInitialPoints(points);
-                polyline.shape.points = getInitialPoints(points);
-                graphic.initProps(polygon, target, seriesModel, idx);
-                graphic.initProps(polyline, target, seriesModel, idx);
+            polygon.shape.points = getInitialPoints(points);
+            polyline.shape.points = getInitialPoints(points);
+            graphic.initProps(polygon, target, seriesModel, idx);
+            graphic.initProps(polyline, target, seriesModel, idx);
 
-                const itemGroup = new graphic.Group();
-                const symbolGroup = new graphic.Group();
-                itemGroup.add(polyline);
-                itemGroup.add(polygon);
-                itemGroup.add(symbolGroup);
+            const itemGroup = new graphic.Group();
+            const symbolGroup = new graphic.Group();
+            itemGroup.add(polyline);
+            itemGroup.add(polygon);
+            itemGroup.add(symbolGroup);
 
-                updateSymbols(
-                    polyline.shape.points, points, symbolGroup, data, idx, true
-                );
+            updateSymbols(
+                polyline.shape.points, points, symbolGroup, data, idx, true
+            );
 
-                data.setItemGraphicEl(idx, itemGroup);
-            })
+            data.setItemGraphicEl(idx, itemGroup);
+        }
+
+        data.diff(oldData)
+            .add(addItem)
             .update(function (newIdx, oldIdx) {
                 const itemGroup = oldData.getItemGraphicEl(oldIdx) as graphic.Group;
+                const points = data.getItemLayout(newIdx);
+
+                // There is no layout if the radar coordinate system is missing.
+                if (!points) {
+                    group.remove(itemGroup);
+                    return;
+                }
+                // Not created previously because of the missing layout.
+                if (!itemGroup) {
+                    addItem(newIdx);
+                    return;
+                }
 
                 const polyline = itemGroup.childAt(0) as graphic.Polyline;
                 const polygon = itemGroup.childAt(1) as graphic.Polygon;
                 const symbolGroup = itemGroup.childAt(2) as graphic.Group;
                 const target = {
                     shape: {
-                        points: data.getItemLayout(newIdx)
+                        points: points
                     }
                 };
 
-                if (!target.shape.points) {
-                    return;
-                }
                 updateSymbols(
                     polyline.shape.points,
                     target.shape.points,
