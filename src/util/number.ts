@@ -516,6 +516,9 @@ export function parseDate(value: unknown): Date {
             return new Date(NaN);
         }
 
+        // The digits are a fraction of a second: '.1' is 100ms, not 1ms.
+        const millisecond = match[7] ? +(match[7] + '00').substring(0, 3) : 0;
+
         // Use local time when no timezone offset is specified.
         if (!match[8]) {
             // match[n] can only be string or undefined.
@@ -527,7 +530,7 @@ export function parseDate(value: unknown): Date {
                 +match[4] || 0,
                 +(match[5] || 0),
                 +match[6] || 0,
-                match[7] ? +match[7].substring(0, 3) : 0
+                millisecond
             );
         }
         // Timezoneoffset of Javascript Date has considered DST (Daylight Saving Time,
@@ -549,7 +552,7 @@ export function parseDate(value: unknown): Date {
                 hour,
                 +(match[5] || 0),
                 +match[6] || 0,
-                match[7] ? +match[7].substring(0, 3) : 0
+                millisecond
             ));
         }
     }
