@@ -17,8 +17,10 @@
 * under the License.
 */
 
-import { createChart } from '../../core/utHelper';
+import { createChart, getECModel } from '../../core/utHelper';
 import { EChartsType } from '../../../../src/echarts';
+import MarkerModel from '../../../../src/component/marker/MarkerModel';
+import type Cartesian2D from '../../../../src/coord/cartesian/Cartesian2D';
 
 describe('series/heatmap', function () {
 
@@ -52,6 +54,52 @@ describe('series/heatmap', function () {
         }
 
         expect(setMisconfiguredHeatmap).not.toThrow();
+    });
+
+    it.each([false, true])('covers whole marked cells with axis inverse = %s (#20387)', function (inverse) {
+        chart.setOption({
+            animation: false,
+            xAxis: { type: 'category', data: ['a', 'b', 'c'], inverse },
+            yAxis: { type: 'category', data: ['A', 'B', 'C'], inverse },
+            visualMap: { min: 0, max: 10, show: false },
+            series: [{
+                type: 'heatmap',
+                data: [[0, 0, 1], [1, 1, 5], [2, 2, 9]],
+                markArea: {
+                    data: [
+                        [{ xAxis: 'b' }, { xAxis: 'c' }],
+                        [{ yAxis: 'A' }, { yAxis: 'B' }],
+                        [{ coord: ['c', 'B'] }, { coord: ['b', 'A'] }],
+                        [{ coord: ['b', 'B'] }, { coord: ['b', 'B'] }]
+                    ]
+                }
+            }]
+        });
+
+        const seriesModel = getECModel(chart).getSeriesByIndex(0);
+        const gridRect = (seriesModel.coordinateSystem as Cartesian2D).getArea();
+        const markerData = MarkerModel.getMarkerModelFromSeries(seriesModel, 'markArea').getData();
+        const [ax, ay] = chart.convertToPixel({ seriesIndex: 0 }, ['a', 'A']) as number[];
+        const [bx, by] = chart.convertToPixel({ seriesIndex: 0 }, ['b', 'B']) as number[];
+        const [cx] = chart.convertToPixel({ seriesIndex: 0 }, ['c', 'C']) as number[];
+        const halfWidth = Math.abs(ax - bx) / 2;
+        const halfHeight = Math.abs(ay - by) / 2;
+
+        const markedX = Math.min(bx, cx) - halfWidth;
+        const markedY = Math.min(ay, by) - halfHeight;
+        const expectedRects = [
+            [markedX, gridRect.y, halfWidth * 4, gridRect.height],
+            [gridRect.x, markedY, gridRect.width, halfHeight * 4],
+            [markedX, markedY, halfWidth * 4, halfHeight * 4],
+            [bx - halfWidth, by - halfHeight, halfWidth * 2, halfHeight * 2]
+        ];
+        expectedRects.forEach(function ([x, y, width, height], idx) {
+            const rect = markerData.getItemGraphicEl(idx).getBoundingRect();
+            expect(rect.x).toBeCloseTo(x);
+            expect(rect.y).toBeCloseTo(y);
+            expect(rect.width).toBeCloseTo(width);
+            expect(rect.height).toBeCloseTo(height);
+        });
     });
 
 });

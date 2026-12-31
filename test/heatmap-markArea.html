@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script src="lib/simpleRequire.js"></script>
+        <script src="lib/config.js"></script>
+        <script src="lib/testHelper.js"></script>
+        <link rel="stylesheet" href="lib/reset.css" />
+    </head>
+    <body>
+        <div id="columns"></div>
+        <div id="cells"></div>
+        <script>
+            require(['echarts'], function (echarts) {
+                var columns = ['1a', '2a', '3a', '4a'];
+                var rows = ['Mon', 'Tue', 'Wed'];
+                var data = [];
+                for (var x = 0; x < columns.length; x++) {
+                    for (var y = 0; y < rows.length; y++) {
+                        data.push([x, y, x + y]);
+                    }
+                }
+
+                function createChart(id, title, inverse, area) {
+                    testHelper.create(echarts, id, {
+                        title: title,
+                        height: 240,
+                        option: {
+                            animation: false,
+                            xAxis: { type: 'category', data: columns, inverse: inverse },
+                            yAxis: { type: 'category', data: rows, inverse: inverse },
+                            visualMap: { min: 0, max: 5, show: false },
+                            series: [{
+                                type: 'heatmap',
+                                data: data,
+                                markArea: {
+                                    z: 3,
+                                    itemStyle: {
+                                        color: 'rgba(255, 165, 0, 0.4)',
+                                        borderColor: '#a65f00',
+                                        borderWidth: 1
+                                    },
+                                    data: [area]
+                                }
+                            }]
+                        }
+                    });
+                }
+
+                createChart('columns', 'The marked area covers all cells in columns 2a and 3a.', false,
+                    [{ xAxis: '2a' }, { xAxis: '3a' }]);
+                createChart('cells', 'With inverse axes, the marked area covers columns 2a and 3a on Mon and Tue.', true,
+                    [{ coord: ['3a', 'Tue'] }, { coord: ['2a', 'Mon'] }]);
+            });
+        </script>
+    </body>
+</html>
