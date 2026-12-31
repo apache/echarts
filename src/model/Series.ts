@@ -25,6 +25,7 @@ import {
     SeriesOption, ZRColor, BoxLayoutOptionMixin,
     ScaleDataValue,
     Dictionary,
+    DisplayStateHostOption,
     OptionDataItemObject,
     SeriesDataType,
     SeriesEncodeOptionMixin,
@@ -66,7 +67,13 @@ const inner = modelUtil.makeInner<{
     data: SeriesData
     dataBeforeProcessed: SeriesData
     sourceManager: SourceManager
+    inheritEmphasisLabelShow: boolean
 }, SeriesModel>();
+
+function hasEmphasisLabelShow(option: DisplayStateHostOption): boolean {
+    const label = option.emphasis && option.emphasis.label;
+    return !!label && zrUtil.hasOwn(label, 'show');
+}
 
 function getSelectionKey(data: SeriesData, dataIndex: number): string {
     return data.getName(dataIndex) || data.getId(dataIndex);
@@ -286,7 +293,8 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
         );
         zrUtil.merge(option, this.getDefaultOption());
 
-        // Default label emphasis `show`
+        // Remember explicit values before copying the default, even when both states agree.
+        inner(this).inheritEmphasisLabelShow = !hasEmphasisLabelShow(option);
         modelUtil.defaultEmphasis(option, 'label', ['show']);
 
         this.fillDataTextStyle(option.data as ArrayLike<any>);
@@ -299,7 +307,19 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
     mergeOption(newSeriesOption: Opt, ecModel: GlobalModel) {
         // this.settingTask.dirty();
 
+        const store = inner(this);
+        if (hasEmphasisLabelShow(newSeriesOption)) {
+            store.inheritEmphasisLabelShow = false;
+        }
+        const updateLabel = store.inheritEmphasisLabelShow && zrUtil.hasOwn(newSeriesOption, 'label');
         newSeriesOption = zrUtil.merge(this.option, newSeriesOption, true);
+        if (updateLabel) {
+            const option: DisplayStateHostOption = newSeriesOption;
+            const emphasisLabel = option.emphasis && option.emphasis.label;
+            if (emphasisLabel && (!option.label || zrUtil.hasOwn(option.label, 'show'))) {
+                emphasisLabel.show = option.label && option.label.show;
+            }
+        }
         this.fillDataTextStyle(newSeriesOption.data as ArrayLike<any>);
 
         const layoutMode = fetchLayoutMode(this);
@@ -311,7 +331,7 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
             );
         }
 
-        const sourceManager = inner(this).sourceManager;
+        const sourceManager = store.sourceManager;
         sourceManager.dirty();
         sourceManager.prepareSource();
 
@@ -320,7 +340,7 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
         this.dataTask.dirty();
         this.dataTask.context.data = data;
 
-        inner(this).dataBeforeProcessed = data;
+        store.dataBeforeProcessed = data;
 
         autoSeriesName(this);
 

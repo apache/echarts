@@ -227,6 +227,15 @@ function setLabelStyle<TLabelDataIndex>(
         }
     }
     let textContent = isSetOnText ? targetEl as ZRText : targetEl.getTextContent();
+    if (textContent) {
+        // A reused label may no longer need a visibility override, even when all states are hidden.
+        for (let i = 0; i < SPECIAL_STATES.length; i++) {
+            const state = textContent.getState(SPECIAL_STATES[i]);
+            if (state && state.ignore != null) {
+                delete state.ignore;
+            }
+        }
+    }
     if (needsCreateText) {
         if (!isSetOnText) {
             // Reuse the previous
