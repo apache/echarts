@@ -19,7 +19,7 @@
 
 import {
     Dictionary, TooltipRenderMode, ColorString,
-    TooltipOrderMode, DimensionType, CommonTooltipOption, OptionDataValue
+    TooltipOrderMode, DimensionType, CommonTooltipOption, OptionDataValue, SeriesDataType
 } from '../../util/types';
 import {
     TooltipMarkerType, getTooltipMarker, encodeHTML,
@@ -28,6 +28,7 @@ import {
 import { isString, each, hasOwn, isArray, map, assert, extend } from 'zrender/src/core/util';
 import { SortOrderComparator } from '../../data/helper/dataValueHelper';
 import SeriesModel from '../../model/Series';
+import type { DataFormatMixin } from '../../model/mixin/dataFormat';
 import { getRandomIdBase } from '../../util/number';
 import Model from '../../model/Model';
 import { TooltipOption } from './TooltipModel';
@@ -161,6 +162,7 @@ export interface TooltipMarkupNameValueBlock extends TooltipMarkupBlock {
     // If `!markerType`, tooltip marker is not used.
     markerType?: TooltipMarkerType;
     markerColor?: ColorString;
+    markerOpacity?: number;
     name?: string;
     // Also support value is `[121, 555, 94.2]`.
     value?: unknown | unknown[];
@@ -340,7 +342,8 @@ function buildNameValue(
         : ctx.markupStyleCreator.makeTooltipMarker(
             fragment.markerType,
             fragment.markerColor || tokens.color.secondary,
-            renderMode
+            renderMode,
+            fragment.markerOpacity
         );
     const readableName = noName
         ? ''
@@ -494,6 +497,16 @@ export function retrieveVisualColorForTooltipMarker(
     return convertToColorString(color);
 }
 
+export function retrieveOpacityForTooltipMarker(
+    dataModel: DataFormatMixin & { visualStyleAccessPath?: string },
+    dataIndex: number,
+    dataType?: SeriesDataType
+): number {
+    const stylePath = dataModel.visualStyleAccessPath || 'itemStyle';
+    const data = dataModel.getData(dataType);
+    return data && data.getItemModel(dataIndex).get([stylePath, 'opacity'] as any) as number;
+}
+
 export function getPaddingFromTooltipModel(
     model: Model<TooltipOption>,
     renderMode: TooltipRenderMode
@@ -527,7 +540,8 @@ export class TooltipMarkupStyleCreator {
     makeTooltipMarker(
         markerType: TooltipMarkerType,
         colorStr: ColorString,
-        renderMode: TooltipRenderMode
+        renderMode: TooltipRenderMode,
+        opacity?: number
     ): string {
         const markerId = renderMode === 'richText'
             ? this._generateStyleName()
@@ -536,7 +550,8 @@ export class TooltipMarkupStyleCreator {
             color: colorStr,
             type: markerType,
             renderMode,
-            markerId: markerId
+            markerId: markerId,
+            opacity: opacity
         });
         if (isString(marker)) {
             return marker;

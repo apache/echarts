@@ -54,7 +54,12 @@ import { ECData, getECData } from '../../util/innerStore';
 import { shouldTooltipConfine } from './helper';
 import { DataByCoordSys, DataByAxis } from '../axisPointer/axisTrigger';
 import { normalizeTooltipFormatResult } from '../../model/mixin/dataFormat';
-import { createTooltipMarkup, buildTooltipMarkup, TooltipMarkupStyleCreator } from './tooltipMarkup';
+import {
+    createTooltipMarkup,
+    buildTooltipMarkup,
+    TooltipMarkupStyleCreator,
+    retrieveOpacityForTooltipMarker
+} from './tooltipMarkup';
 import { findEventDispatcher } from '../../util/event';
 import { clear, createOrUpdate } from '../../util/throttle';
 
@@ -596,7 +601,8 @@ class TooltipView extends ComponentView {
                     // Pre-create marker style for makers. Users can assemble richText
                     // text in `formatter` callback and use those markers style.
                     cbParams.marker = markupStyleCreator.makeTooltipMarker(
-                        'item', convertToColorString(cbParams.color), renderMode
+                        'item', convertToColorString(cbParams.color), renderMode,
+                        retrieveOpacityForTooltipMarker(series, dataIndex)
                     );
 
                     const seriesTooltipResult = normalizeTooltipFormatResult(
@@ -697,7 +703,8 @@ class TooltipView extends ComponentView {
         // Pre-create marker style for makers. Users can assemble richText
         // text in `formatter` callback and use those markers style.
         params.marker = markupStyleCreator.makeTooltipMarker(
-            'item', convertToColorString(params.color), renderMode
+            'item', convertToColorString(params.color), renderMode,
+            retrieveOpacityForTooltipMarker(dataModel, dataIndex, dataType)
         );
 
         const seriesTooltipResult = normalizeTooltipFormatResult(
