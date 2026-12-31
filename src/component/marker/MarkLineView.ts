@@ -96,6 +96,11 @@ const markLineTransform = function (
                 valueAxis = axisInfo.valueAxis;
                 const valueDataDim = getStackedDimension(data, axisInfo.valueDataDim);
                 value = markerHelper.numCalculate(data, valueDataDim, mlType);
+
+                const precision = mlModel.get('precision');
+                if (precision >= 0 && isNumber(value)) {
+                    value = +value.toFixed(Math.min(precision, 20));
+                }
             }
             const valueIndex = valueAxis.dim === 'x' ? 0 : 1;
             const baseIndex = 1 - valueIndex;
@@ -111,11 +116,6 @@ const markLineTransform = function (
             mlFrom.coord = [];
             mlFrom.coord[baseIndex] = -Infinity;
             mlTo.coord[baseIndex] = Infinity;
-
-            const precision = mlModel.get('precision');
-            if (precision >= 0 && isNumber(value)) {
-                value = +value.toFixed(Math.min(precision, 20));
-            }
 
             mlFrom.coord[valueIndex] = mlTo.coord[valueIndex] = value;
 
