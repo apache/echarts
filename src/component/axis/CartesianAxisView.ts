@@ -18,16 +18,21 @@
 */
 
 import * as zrUtil from 'zrender/src/core/util';
+import type { Dictionary } from 'zrender/src/core/types';
 import * as graphic from '../../util/graphic';
+import type Element from 'zrender/src/Element';
+import type Displayable from 'zrender/src/graphic/Displayable';
 import AxisView from './AxisView';
 import {rectCoordAxisBuildSplitArea, rectCoordAxisHandleRemove} from './axisSplitHelper';
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import CartesianAxisModel from '../../coord/cartesian/AxisModel';
+import type Axis2D from '../../coord/cartesian/Axis2D';
 import GridModel from '../../coord/cartesian/GridModel';
 import { Payload } from '../../util/types';
 import { getAxisBreakHelper } from './axisBreakHelper';
 import { shouldAxisShow } from '../../coord/axisHelper';
+import { getECData } from '../../util/innerStore';
 
 const selfBuilderAttrs = [
     'splitArea', 'splitLine', 'minorSplitLine', 'breakArea'
@@ -41,6 +46,7 @@ class CartesianAxisView extends AxisView {
     axisPointerClass = 'CartesianAxisPointer';
 
     private _axisGroup: graphic.Group;
+    private _oldAxis: Axis2D;
 
     /**
      * @override
@@ -50,7 +56,9 @@ class CartesianAxisView extends AxisView {
         this.group.removeAll();
 
         const oldAxisGroup = this._axisGroup;
+        const oldAxis = this._oldAxis;
         this._axisGroup = new graphic.Group();
+        this._oldAxis = null;
 
         this.group.add(this._axisGroup);
 
@@ -58,6 +66,7 @@ class CartesianAxisView extends AxisView {
             return;
         }
 
+        this._oldAxis = axisModel.axis;
         this._axisGroup.add(axisModel.axis.axisBuilder.group);
 
         zrUtil.each(selfBuilderAttrs, function (name) {
@@ -73,12 +82,14 @@ class CartesianAxisView extends AxisView {
 
         if (!isInitialSortFromBarRacing) {
             graphic.groupTransition(oldAxisGroup, this._axisGroup, axisModel);
+            transitionEnteringAxisElements(oldAxisGroup, this._axisGroup, oldAxis, axisModel);
         }
 
         super.render(axisModel, ecModel, api, payload);
     }
 
     remove() {
+        this._oldAxis = null;
         rectCoordAxisHandleRemove(this);
     }
 }
@@ -234,6 +245,219 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
         }
     }
 };
+
+function parseEnteringTickAnid(anid: string): { kind: 'label' | 'line', value: number } | null {
+    let valStr: string;
+    let kind: 'label' | 'line';
+    if (anid.indexOf('label_') === 0) {
+        kind = 'label';
+        valStr = anid.slice(6);
+    }
+    else if (anid.indexOf('ticks_') === 0) {
+        kind = 'line';
+        valStr = anid.slice(6);
+    }
+    else if (anid.indexOf('line_') === 0) {
+        kind = 'line';
+        valStr = anid.slice(5);
+    }
+    else if (anid.indexOf('minor_line_') === 0) {
+        kind = 'line';
+        valStr = anid.slice(11);
+    }
+    else if (anid.indexOf('minorticks_') === 0) {
+        kind = 'line';
+        const lastSep = anid.lastIndexOf('_');
+        valStr = lastSep > 10 ? anid.slice(lastSep + 1) : '';
+    }
+    else {
+        return null;
+    }
+    if (!valStr) {
+        return null;
+    }
+    const value = Number(valStr);
+    return isFinite(value) ? { kind, value } : null;
+}
+
+/**
+ * Animate newly entering ticks, labels, and splitLines on continuous axes
+ * from their corresponding positions on the previous axis so they move in
+ * lockstep with matched elements instead of snapping statically and being
+ * crossed over by animating elements.
+ */
+function transitionEnteringAxisElements(
+    oldAxisGroup: graphic.Group,
+    newAxisGroup: graphic.Group,
+    oldAxis: Axis2D,
+    axisModel: CartesianAxisModel
+) {
+    const axis = axisModel.axis;
+    if (
+        !oldAxisGroup
+        || !newAxisGroup
+        || !oldAxis
+        || !axis
+        || axis.type === 'category'
+        || oldAxis.type !== axis.type
+        || oldAxis.scale.isBlank()
+        || axis.scale.isBlank()
+        || oldAxis.isHorizontal() !== axis.isHorizontal()
+        || !axisModel.isAnimationEnabled()
+    ) {
+        return;
+    }
+
+    const isHorizontal = axis.isHorizontal();
+    const oldAnidMap: Dictionary<boolean> = {};
+    const anchorMap: Dictionary<{ value: number, coord: number, priority: number }> = {};
+
+    oldAxisGroup.traverse(function (el: Element) {
+        if (!el.isGroup && el.anid) {
+            oldAnidMap[el.anid] = true;
+            if (el.ignore) {
+                return;
+            }
+            const parsed = parseEnteringTickAnid(el.anid);
+            if (!parsed) {
+                return;
+            }
+            const coord = parsed.kind === 'label'
+                ? (isHorizontal ? el.x : el.y)
+                : (el as graphic.Line).shape
+                    ? (isHorizontal ? (el as graphic.Line).shape.x1 : (el as graphic.Line).shape.y1)
+                    : NaN;
+            if (!isFinite(coord)) {
+                return;
+            }
+            const priority = parsed.kind === 'label' ? 2 : 1;
+            const key = String(parsed.value);
+            const existing = anchorMap[key];
+            if (!existing || priority > existing.priority) {
+                anchorMap[key] = { value: parsed.value, coord, priority };
+            }
+        }
+    });
+
+    const oldAnchors: { value: number, coord: number }[] = [];
+    zrUtil.each(anchorMap, function (item) {
+        oldAnchors.push({ value: item.value, coord: item.coord });
+    });
+    oldAnchors.sort(function (a, b) {
+        return a.value - b.value;
+    });
+
+    const oldGlobalExtent = oldAxis.getGlobalExtent();
+    const oldMinCoord = Math.min(oldGlobalExtent[0], oldGlobalExtent[1]);
+    const oldMaxCoord = Math.max(oldGlobalExtent[0], oldGlobalExtent[1]);
+    const isGlobalAsc = oldGlobalExtent[1] >= oldGlobalExtent[0];
+
+    function clampCoord(coord: number): number {
+        return Math.max(oldMinCoord, Math.min(oldMaxCoord, coord));
+    }
+
+    function getStartGlobalCoord(tickValue: number): number {
+        const anchorsLen = oldAnchors.length;
+        if (anchorsLen >= 2
+            && tickValue >= oldAnchors[0].value
+            && tickValue <= oldAnchors[anchorsLen - 1].value
+        ) {
+            for (let i = 0; i < anchorsLen - 1; i++) {
+                const a = oldAnchors[i];
+                const b = oldAnchors[i + 1];
+                if (tickValue >= a.value && tickValue <= b.value) {
+                    if (tickValue === a.value) {
+                        return a.coord;
+                    }
+                    if (tickValue === b.value) {
+                        return b.coord;
+                    }
+                    const dA = oldAxis.dataToCoord(a.value);
+                    const dB = oldAxis.dataToCoord(b.value);
+                    const dV = oldAxis.dataToCoord(tickValue);
+                    if (isFinite(dA) && isFinite(dB) && isFinite(dV) && dB !== dA) {
+                        const t = (dV - dA) / (dB - dA);
+                        return clampCoord(a.coord + (b.coord - a.coord) * t);
+                    }
+                    const t = (tickValue - a.value) / (b.value - a.value);
+                    return clampCoord(a.coord + (b.coord - a.coord) * t);
+                }
+            }
+        }
+
+        let coord = oldAxis.toGlobalCoord(oldAxis.dataToCoord(tickValue, true));
+        if (!isFinite(coord)) {
+            return NaN;
+        }
+        if (anchorsLen >= 1) {
+            if (tickValue < oldAnchors[0].value) {
+                coord = isGlobalAsc
+                    ? Math.min(coord, oldAnchors[0].coord)
+                    : Math.max(coord, oldAnchors[0].coord);
+            }
+            else if (tickValue > oldAnchors[anchorsLen - 1].value) {
+                coord = isGlobalAsc
+                    ? Math.max(coord, oldAnchors[anchorsLen - 1].coord)
+                    : Math.min(coord, oldAnchors[anchorsLen - 1].coord);
+            }
+        }
+        return clampCoord(coord);
+    }
+
+    newAxisGroup.traverse(function (el: Element) {
+        if (el.isGroup || !el.anid || el.ignore || oldAnidMap[el.anid]) {
+            return;
+        }
+        const parsed = parseEnteringTickAnid(el.anid);
+        if (!parsed) {
+            return;
+        }
+        const startCoord = getStartGlobalCoord(parsed.value);
+        if (!isFinite(startCoord)) {
+            return;
+        }
+
+        const displayable = el as Displayable;
+        const targetOpacity = displayable.style && displayable.style.opacity != null
+            ? displayable.style.opacity
+            : 1;
+
+        if (parsed.kind === 'label') {
+            const targetProp = isHorizontal
+                ? { x: displayable.x, style: { opacity: targetOpacity } }
+                : { y: displayable.y, style: { opacity: targetOpacity } };
+            displayable.attr(isHorizontal
+                ? { x: startCoord, style: { opacity: 0 } }
+                : { y: startCoord, style: { opacity: 0 } }
+            );
+            graphic.updateProps(displayable, targetProp, axisModel, getECData(displayable).dataIndex);
+        }
+        else if ((el as graphic.Line).shape) {
+            const lineEl = el as graphic.Line;
+            const targetShape = zrUtil.clone(lineEl.shape);
+            const startShape = zrUtil.clone(lineEl.shape);
+            if (isHorizontal) {
+                startShape.x1 = startCoord;
+                startShape.x2 = startCoord;
+            }
+            else {
+                startShape.y1 = startCoord;
+                startShape.y2 = startCoord;
+            }
+            graphic.subPixelOptimizeLine(startShape, lineEl.style && lineEl.style.lineWidth);
+            lineEl.attr({
+                shape: startShape,
+                style: { opacity: 0 }
+            });
+            graphic.updateProps(
+                lineEl,
+                { shape: targetShape, style: { opacity: targetOpacity } },
+                axisModel,
+                getECData(lineEl).dataIndex
+            );
+        }
+    });
+}
 
 export class CartesianXAxisView extends CartesianAxisView {
     static type = 'xAxis';
