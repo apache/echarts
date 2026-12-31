@@ -356,9 +356,20 @@ class Line extends graphic.Group {
     }
 
     beforeUpdate() {
+        this._updateSymbolAndLabel(false);
+    }
+
+    updateInnerText(forceUpdate?: boolean) {
+        if (forceUpdate) {
+            this._updateSymbolAndLabel(true);
+        }
+        super.updateInnerText(forceUpdate);
+    }
+
+    private _updateSymbolAndLabel(labelOnly: boolean) {
         const lineGroup = this;
-        const symbolFrom = lineGroup.childOfName('fromSymbol') as ECSymbol;
-        const symbolTo = lineGroup.childOfName('toSymbol') as ECSymbol;
+        const symbolFrom = labelOnly ? null : lineGroup.childOfName('fromSymbol') as ECSymbol;
+        const symbolTo = labelOnly ? null : lineGroup.childOfName('toSymbol') as ECSymbol;
         const label = lineGroup.getTextContent() as InnerLineLabel;
         // Quick reject
         if (!symbolFrom && !symbolTo && (!label || label.ignore)) {
@@ -419,6 +430,14 @@ class Line extends graphic.Group {
         }
 
         if (label && !label.ignore) {
+            const textConfig = lineGroup.textConfig;
+            if (!textConfig.local) {
+                textConfig.local = true;
+                const offset = textConfig.offset;
+                if (offset && offset[0] === 0 && offset[1] === 0) {
+                    textConfig.offset = null;
+                }
+            }
             label.x = label.y = 0;
             label.originX = label.originY = 0;
 
