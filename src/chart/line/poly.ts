@@ -28,6 +28,75 @@ import { isPointIllegal } from './helper';
 const mathMin = Math.min;
 const mathMax = Math.max;
 
+// Canvas 2D / Skia drops path segments whose coordinates overflow ~2^25.
+// Clip extreme segments to a safe box while preserving their slope across the viewport.
+const SAFE_COORD_LIMIT = 1e6;
+
+function clampCoord(v: number): number {
+    return v > SAFE_COORD_LIMIT ? SAFE_COORD_LIMIT
+        : v < -SAFE_COORD_LIMIT ? -SAFE_COORD_LIMIT : v;
+}
+
+function drawClippedLineTo(
+    ctx: PathProxy,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number
+) {
+    if (
+        Math.abs(x0) <= SAFE_COORD_LIMIT && Math.abs(y0) <= SAFE_COORD_LIMIT
+        && Math.abs(x1) <= SAFE_COORD_LIMIT && Math.abs(y1) <= SAFE_COORD_LIMIT
+    ) {
+        ctx.lineTo(x1, y1);
+        return;
+    }
+
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    let t0 = 0;
+    let t1 = 1;
+
+    const clip = (p: number, q: number): boolean => {
+        if (p === 0) {
+            return q >= 0;
+        }
+        const r = q / p;
+        if (p < 0) {
+            if (r > t1) {
+                return false;
+            }
+            if (r > t0) {
+                t0 = r;
+            }
+        }
+        else {
+            if (r < t0) {
+                return false;
+            }
+            if (r < t1) {
+                t1 = r;
+            }
+        }
+        return true;
+    };
+
+    if (
+        clip(-dx, x0 + SAFE_COORD_LIMIT)
+        && clip(dx, SAFE_COORD_LIMIT - x0)
+        && clip(-dy, y0 + SAFE_COORD_LIMIT)
+        && clip(dy, SAFE_COORD_LIMIT - y0)
+    ) {
+        if (t0 > 0) {
+            ctx.lineTo(x0 + t0 * dx, y0 + t0 * dy);
+        }
+        ctx.lineTo(x0 + t1 * dx, y0 + t1 * dy);
+    }
+    else {
+        ctx.lineTo(clampCoord(x1), clampCoord(y1));
+    }
+}
+
 /**
  * Draw smoothed line in non-monotone, in may cause undesired curve in extreme
  * situations. This should be used when points are non-monotone neither in x or
@@ -69,7 +138,7 @@ function drawSegment(
         }
 
         if (idx === start) {
-            ctx[dir > 0 ? 'moveTo' : 'lineTo'](x, y);
+            ctx[dir > 0 ? 'moveTo' : 'lineTo'](clampCoord(x), clampCoord(y));
             cpx0 = x;
             cpy0 = y;
         }
@@ -197,7 +266,7 @@ function drawSegment(
                 cpy0 = nextCpy0;
             }
             else {
-                ctx.lineTo(x, y);
+                drawClippedLineTo(ctx, prevX, prevY, x, y);
             }
         }
 
