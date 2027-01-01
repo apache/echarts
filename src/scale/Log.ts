@@ -149,7 +149,8 @@ class LogScale extends Scale<LogScale> {
             splitNumber,
             getBreaksUnsafe(this.powStub),
             // NOTE: minor ticks are in the log scale value to visually hint users "logarithm".
-            this.intervalStub.getConfig().interval
+            this.intervalStub.getConfig().interval,
+            true
         );
     }
 
