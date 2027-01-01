@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script src="lib/simpleRequire.js"></script>
+        <script src="lib/config.js"></script>
+        <script src="lib/jquery.min.js"></script>
+        <script src="lib/facePrint.js"></script>
+        <script src="lib/testHelper.js"></script>
+        <link rel="stylesheet" href="lib/reset.css">
+    </head>
+    <body>
+        <div id="main"></div>
+        <script>
+        require(['echarts'], function (echarts) {
+            testHelper.create(echarts, 'main', {
+                title: [
+                    'Drag the **Move me** edge label away from its edge. It should stay where you drop it.',
+                    'Drag the **B** node. The moved label should stay put, and **Follow edge** should follow its edge.'
+                ],
+                height: 320,
+                option: {
+                    animation: false,
+                    series: {
+                        type: 'graph',
+                        layout: 'none',
+                        left: 50,
+                        top: 80,
+                        width: 250,
+                        height: 160,
+                        draggable: true,
+                        symbolSize: 24,
+                        label: { show: true, position: 'inside' },
+                        edgeLabel: { show: true, fontSize: 16 },
+                        labelLayout: function (params) {
+                            return { draggable: params.dataType === 'edge' };
+                        },
+                        data: [
+                            { name: 'A', x: 50, y: 80 },
+                            { name: 'B', x: 300, y: 80 },
+                            { name: 'C', x: 175, y: 240 }
+                        ],
+                        links: [
+                            { source: 0, target: 1, label: { formatter: 'Move me' } },
+                            { source: 1, target: 2, label: { formatter: 'Follow edge' } }
+                        ]
+                    }
+                }
+            });
+        });
+        </script>
+    </body>
+</html>
