@@ -25,7 +25,8 @@ import { setStatesStylesFromModel, toggleHoverEmphasis } from '../../util/states
 import ChartView from '../../view/Chart';
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
-import { Payload, ColorString } from '../../util/types';
+import { Payload, ColorString, ECElement } from '../../util/types';
+import ZRText from 'zrender/src/graphic/Text';
 import SeriesData from '../../data/SeriesData';
 import PieSeriesModel, {PieDataItemOption, SERIES_TYPE_PIE} from './PieSeries';
 import labelLayout from './labelLayout';
@@ -227,6 +228,53 @@ class PiePiece extends graphic.Sector {
 }
 
 
+interface CenterLabelEntry {
+    sector: PiePiece;
+    label: ZRText;
+    /**
+     * Visibility of the label in normal state. Center labels all sit at the same
+     * point, so at most one of them is visible when none is emphasized.
+     */
+    baseIgnore: boolean;
+    /**
+     * Whether the label is expected to be visible when its own sector is
+     * emphasized.
+     */
+    emphasisVisible: boolean;
+    emphasized: boolean;
+}
+
+function hasVisibleEmphasizedCenterLabel(entries: CenterLabelEntry[]): boolean {
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        if (entry.emphasized && entry.emphasisVisible) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function refreshCenterLabelVisibility(entries: CenterLabelEntry[]): void {
+    const hasVisibleEmphasized = hasVisibleEmphasizedCenterLabel(entries);
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        let ignore: boolean;
+        if (hasVisibleEmphasized) {
+            // Only the emphasized center label should be visible. Do not force
+            // the emphasized label visible here: its emphasis state is applied
+            // later by `stateProxy`, and zrender restores the normal-state
+            // `ignore` value when the state is cleared.
+            ignore = entry.emphasized && entry.emphasisVisible ? entry.baseIgnore : true;
+        }
+        else {
+            ignore = entry.baseIgnore;
+        }
+        entry.label.ignore = ignore;
+        entry.label.markRedraw();
+    }
+}
+
+
 class PieView extends ChartView {
 
     static readonly type = SERIES_TYPE_PIE;
@@ -290,16 +338,106 @@ class PieView extends ChartView {
             })
             .remove(function (idx) {
                 const piePiece = oldData.getItemGraphicEl(idx);
-                graphic.removeElementWithFadeOut(piePiece, seriesModel, idx);
+                if (piePiece) {
+                    (piePiece as unknown as ECElement).onHoverStateChange = null;
+                    graphic.removeElementWithFadeOut(piePiece, seriesModel, idx);
+                }
             })
             .execute();
 
         labelLayout(seriesModel);
+        this._updateCenterLabels(seriesModel, data);
 
         // Always use initial animation.
         if (seriesModel.get('animationTypeUpdate') !== 'expansion') {
             this._data = data;
         }
+    }
+
+    private _updateCenterLabels(seriesModel: PieSeriesModel, data: SeriesData): void {
+        const entries: CenterLabelEntry[] = [];
+        const minShowLabelRadian = (seriesModel.get('minShowLabelAngle') || 0) * Math.PI / 180;
+        let hasShownNormalLabel = false;
+
+        data.each((idx: number) => {
+            const sector = data.getItemGraphicEl(idx) as PiePiece;
+            if (!sector) {
+                return;
+            }
+            const textEl = sector.getTextContent();
+            // Reset hooks from a previous render; only center labels set them.
+            (sector as unknown as ECElement).onHoverStateChange = null;
+            if (!textEl) {
+                return;
+            }
+            const itemModel = data.getItemModel<PieDataItemOption>(idx);
+            const labelModel = itemModel.getModel('label');
+            const labelPosition = labelModel.get('position')
+                || itemModel.get(['emphasis', 'label', 'position']);
+            const isCenter = labelPosition === 'center';
+            // Center labels share the same position and manage their normal/emphasis
+            // visibility in `_updateCenterLabels`, so exclude them from LabelManager's
+            // generic layout/overlap handling (labelLayout callbacks do not apply).
+            (textEl as unknown as ECElement).disableLabelLayout = isCenter;
+            if (!isCenter) {
+                return;
+            }
+
+            const normalShow = !!labelModel.getShallow('show');
+            const emphasisShow = itemModel.getModel(['emphasis', 'label']).getShallow('show');
+            const shape = sector.shape;
+            const notShown = Math.abs(shape.endAngle - shape.startAngle) < minShowLabelRadian
+                || isNaN(textEl.x)
+                || isNaN(textEl.y);
+            const canShowNormal = !notShown && !textEl.ignore;
+            const baseIgnore = !(canShowNormal && !hasShownNormalLabel);
+            if (!baseIgnore) {
+                hasShownNormalLabel = true;
+            }
+            // When `emphasis.label.show` is explicitly false while the normal
+            // label is shown, keep the normal visibility instead of hiding the
+            // only visible center label on hover.
+            const emphasisVisible = !notShown
+                && (emphasisShow == null ? normalShow : !!emphasisShow);
+
+            textEl.ignore = baseIgnore;
+            const entry: CenterLabelEntry = {
+                sector,
+                label: textEl,
+                baseIgnore,
+                emphasisVisible,
+                emphasized: false
+            };
+            entries.push(entry);
+
+            (sector as unknown as ECElement).onHoverStateChange = function (toState) {
+                entry.emphasized = toState === 'emphasis';
+                refreshCenterLabelVisibility(entries);
+            };
+
+            const originStateProxy = textEl.stateProxy as (
+                this: ZRText, stateName: string, targetStates?: string[]
+            ) => ReturnType<ZRText['stateProxy']>;
+            textEl.stateProxy = (function (this: ZRText, stateName: string, targetStates?: string[]) {
+                const state = originStateProxy
+                    ? originStateProxy.call(this, stateName, targetStates)
+                    : this.states[stateName];
+                if (stateName !== 'emphasis' || !state) {
+                    return state;
+                }
+                const adjustedState = extend({}, state);
+                if (hasVisibleEmphasizedCenterLabel(entries)) {
+                    adjustedState.ignore = !(entry.emphasized && entry.emphasisVisible);
+                }
+                else {
+                    // No visible emphasized center label: keep the normal-state
+                    // visibility instead of letting `emphasis.label.show: false`
+                    // hide the only visible center label.
+                    delete adjustedState.ignore;
+                }
+                return adjustedState;
+            }) as ZRText['stateProxy'];
+        });
     }
 
     dispose() {}
