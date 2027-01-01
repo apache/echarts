@@ -44,6 +44,7 @@ under the License.
         <div id="main5"></div>
         <div id="main6"></div>
         <div id="main7"></div>
+        <div id="main8"></div>
 
         <script>
         require([
@@ -565,6 +566,40 @@ under the License.
                   ],
                   option: option,
                   height: 480
+              });
+          });
+        </script>
+
+        <script>
+          require(['echarts'], function (echarts) {
+              var data = [];
+              for (var i = 0; i < 60; i++) {
+                  data.push({ name: 'category' + i, value: 10 + i % 7 });
+              }
+
+              var option = {
+                  xAxis: { type: 'category', data: data.map(function (item) { return item.name; }) },
+                  yAxis: {},
+                  series: [{
+                      type: 'bar',
+                      data: data,
+                      markArea: {
+                          itemStyle: { color: 'rgba(255, 173, 177, 0.6)' },
+                          data: [
+                              [{ xAxis: 5 }, { xAxis: 6 }],
+                              [{ xAxis: 30 }, { xAxis: 33 }]
+                          ]
+                      }
+                  }]
+              };
+
+              testHelper.create(echarts, 'main8', {
+                  title: [
+                      'The two areas should be behind the bars **5 to 6** and **30 to 33**, also when the chart is narrow',
+                      'and most axis labels are hidden. Resize the window to check. Fix #20420.'
+                  ],
+                  option: option,
+                  height: 300
               });
           });
         </script>
