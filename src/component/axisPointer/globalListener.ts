@@ -88,6 +88,13 @@ function initGlobalListeners(zr: ZRenderType, api?: ExtensionAPI) {
     useHandler('mousewheel', zrUtil.curry(doEnter, 'mousewheel'));
     // useHandler('mouseout', onLeave);
     useHandler('globalout', onLeave);
+    // On touch devices, zrender does not fire mouseout/globalout on touchend,
+    // so release via mouseup (marked with zrByTouch) should trigger onLeave.
+    useHandler('mouseup', function (record, e, dispatchAction) {
+        if (e && e.zrByTouch) {
+            onLeave(record, e, dispatchAction);
+        }
+    });
 
     function useHandler(
         eventType: string,
