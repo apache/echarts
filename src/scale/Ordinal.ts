@@ -120,7 +120,7 @@ class OrdinalScale extends Scale<OrdinalScale> {
      * after `_ticksByOrdinalNumber` is initialized.
      *
      * @see `Ordinal['_ordinalNumbersByTick']`
-     * @see `Ordinal['_getTickNumber']`
+     * @see `Ordinal['getTickNumber']`
      * @see `OrdinalSortInfo`
      */
     private _ticksByOrdinalNumber: number[];
@@ -182,12 +182,12 @@ class OrdinalScale extends Scale<OrdinalScale> {
         },
 
         contain(this: OrdinalScale, val: OrdinalNumber): boolean {
-            return this._mapper.contain(this._getTickNumber(val))
+            return this._mapper.contain(this.getTickNumber(val))
                 && val >= 0 && val < this._ordinalMeta.categories.length;
         },
 
         normalize(this: OrdinalScale, val: OrdinalNumber): number {
-            return this._mapper.normalize(this._getTickNumber(val));
+            return this._mapper.normalize(this.getTickNumber(val));
         },
 
         scale(this: OrdinalScale, val: number): OrdinalNumber {
@@ -195,7 +195,7 @@ class OrdinalScale extends Scale<OrdinalScale> {
         },
 
         transformIn(val, opt) {
-            return this._mapper.transformIn(this._getTickNumber(val), opt);
+            return this._mapper.transformIn(this.getTickNumber(val), opt);
         },
 
         transformOut(val, opt) {
@@ -274,7 +274,7 @@ class OrdinalScale extends Scale<OrdinalScale> {
         }
     }
 
-    private _getTickNumber(ordinal: OrdinalNumber): number {
+    getTickNumber(ordinal: OrdinalNumber): number {
         const ticksByOrdinalNumber = this._ticksByOrdinalNumber;
         // also support ordinal out of range of `ordinalMeta.categories.length`,
         // where ordinal numbers are used as tick value directly.

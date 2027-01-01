@@ -17,44 +17,25 @@
 * under the License.
 */
 
-// import * as echarts from '../../core/echarts';
-// import { createHashMap, each, HashMap, hasOwn, keys, map } from 'zrender/src/core/util';
-// import SeriesModel from '../../model/Series';
-// import {
-//     isCartesian2DDeclaredSeries, findAxisModels, isCartesian2DInjectedAsDataCoordSys
-// } from './cartesianAxisHelper';
-// import { getDataDimensionsOnAxis } from '../axisHelper';
-// import { AxisBaseModel } from '../AxisBaseModel';
-// import type Axis from '../Axis';
-// import GlobalModel from '../../model/Global';
-// import { Dictionary } from '../../util/types';
-// import {
-//     AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM, ensureScaleRawExtentInfo, ScaleRawExtentInfo, ScaleRawExtentResult
-// } from '../scaleRawExtentInfo';
-// import { initExtentForUnion, unionExtentFromNumber } from '../../util/model';
+import { createHashMap, each, HashMap, map } from 'zrender/src/core/util';
+import SeriesModel from '../../model/Series';
+import {
+    isCartesian2DDeclaredSeries, findAxisModels, isCartesian2DInjectedAsDataCoordSys
+} from './cartesianAxisHelper';
+import { getDataDimensionsOnAxis } from '../axisHelper';
+import CartesianAxisModel from './AxisModel';
+import type Axis from '../Axis';
+import OrdinalScale from '../../scale/Ordinal';
+import { OrdinalNumber, StageHandler } from '../../util/types';
+import {
+    AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM,
+    AXIS_EXTENT_INFO_BUILD_FROM_DEFAULT_AXIS_EXTENT,
+    scaleRawExtentInfoCreate
+} from '../scaleRawExtentInfo';
+import { initExtentForUnion, unionExtentFromNumber } from '../../util/model';
+import { parseSanitizationFilter, passesSanitizationFilter } from '../../data/helper/dataValueHelper';
 
 /**
- * @obsolete
- * PENDING:
- *  - This file is not used anywhere currently.
- *  - This is a similar behavior to `dataZoom`, but historically supported separately.
- *    Can it be merged into `dataZoom`?
- *  - The impl need to be fixed, @see #15050 , and,
- *      - Remove side-effect.
- *      - Need to fix the case:
- *          series_a =>
- *              x_m (category): dataExtent: [3,8]
- *              y_i:
- *          series_b =>
- *              x_m (category): dataExtent: [4,6]
- *              y_j:
- *          series_c =>
- *              x_m (category): dataExtent: [5,7]
- *              y_j:
- *          dataZoom control y_i, so series_a is excluded.
- *          So x_m.condExtent = [4,6] U [5,7] = [4,7] , and use it to call ensureScaleRawExtentInfo.
- *              (incorrect?, supposed to be [3,8]?)
- *
  * See test case `test/axis-filter-extent.html`.
  *
  * The responsibility of this processor:
@@ -62,228 +43,195 @@
  *  Cartesian2D. That is, if some data item on a category axis is out of the range of `min`/`max`, the
  *  extent of the orthogonal axis will exclude the data items.
  *  A typical case is bar-racing, where bars are sorted dynamically and may only need to
- *  displayed part of the whole bars.
+ *  display part of the whole bars.
  *
  * IMPL_MEMO:
+ *  - Registered at `PRIORITY.PROCESSOR.FILTER + 10` (just after `dataZoomProcessor`, before `Grid.update`).
  *  - For each triple xAxis-yAxis-series, if either xAxis or yAxis is controlled by a dataZoom,
- *    the triple should be ignored in this processor.
- *  - Input:
- *    - Cartesian series data ("series approximate extent" has been prepared).
- *    - Axis original `ScaleRawExtentInfo`
- *      (the content comes from ec option and "series approximate extent").
- *  - Modify(result):
- *    - `ScaleRawExtentInfo#min/max` of the determined "target axis".
- *    - "series approximate extent".
+ *    the triple is ignored in this processor.
+ *  - For a category condition axis with `min`/`max` shrinking its range, we filter the orthogonal
+ *    non-category axis dimensions and record the filtered extent via `data.setApproximateExtent`.
+ *    When `Grid.update` subsequently creates `ScaleRawExtentInfo` for the target axis, it picks up
+ *    the filtered approximate extent automatically (respecting `scale`, `boundaryGap`, `min`/`max`, etc.).
  */
-// The priority is just after dataZoom processor.
-// echarts.registerProcessor(echarts.PRIORITY.PROCESSOR.FILTER + 10, {
+export const defaultAxisExtentFromDataProcessor: StageHandler = {
 
-//     getTargetSeries: function (ecModel) {
-//         const seriesModelMap = createHashMap<SeriesModel>();
-//         ecModel.eachSeries(function (seriesModel: SeriesModel) {
-//             isCartesian2DDeclaredSeries(seriesModel) && seriesModelMap.set(seriesModel.uid, seriesModel);
-//         });
-//         return seriesModelMap;
-//     },
+    getTargetSeries: function (ecModel) {
+        const seriesModelMap = createHashMap<SeriesModel>();
+        ecModel.eachSeries(function (seriesModel: SeriesModel) {
+            isCartesian2DDeclaredSeries(seriesModel) && seriesModelMap.set(seriesModel.uid, seriesModel);
+        });
+        return seriesModelMap;
+    },
 
-//     overallReset: function (ecModel, api) {
-//         const seriesRecords = [] as SeriesRecord[];
-//         const axisRecordMap = createHashMap<AxisRecord>();
+    overallReset: function (ecModel) {
+        const axisRecordMap = createHashMap<AxisRecord>();
 
-//         prepareDataExtentOnAxis(ecModel, axisRecordMap, seriesRecords);
-//         calculateFilteredExtent(axisRecordMap, seriesRecords);
-//         shrinkAxisExtent(axisRecordMap);
-//     }
-// });
+        ecModel.eachSeries(function (seriesModel: SeriesModel) {
+            // If pie (or other similar series) use cartesian2d, the logic below is
+            // probably wrong, therefore skip it temporarily.
+            if (!isCartesian2DInjectedAsDataCoordSys(seriesModel)) {
+                return;
+            }
 
-// type AxisRecord = {
-//     rawExtentInfo?: ScaleRawExtentInfo;
-//     rawExtentResult?: ScaleRawExtentResult;
-//     tarExtent?: number[];
-// };
+            const axesModelMap = findAxisModels(seriesModel);
+            const xAxisModel = axesModelMap.xAxisModel;
+            const yAxisModel = axesModelMap.yAxisModel;
+            const xAxis = xAxisModel.axis;
+            const yAxis = yAxisModel.axis;
 
-// type SeriesRecord = {
-//     seriesModel: SeriesModel;
-//     xAxisModel: AxisBaseModel;
-//     yAxisModel: AxisBaseModel;
-// };
+            // If either axis is controlled by dataZoom, use the rule of dataZoom
+            // rather than adopting the rules here.
+            if (isControlledByDataZoom(xAxis) || isControlledByDataZoom(yAxis)) {
+                return;
+            }
 
-// function prepareDataExtentOnAxis(
-//     ecModel: GlobalModel,
-//     axisRecordMap: HashMap<AxisRecord>,
-//     seriesRecords: SeriesRecord[]
-// ): void {
-//     ecModel.eachSeries(function (seriesModel: SeriesModel) {
-//         // If pie (or other similar series) use cartesian2d, the logic below is
-//         // probably wrong, therefore skip it temporarily.
-//         // TODO: support union extent in this case.
-//         //  e.g. make a fake seriesData by series.coord/series.center, and it can be
-//         //  performed by data processing (such as, filter), and applied here.
-//         if (!isCartesian2DInjectedAsDataCoordSys(seriesModel)) {
-//             return;
-//         }
+            let condAxis: Axis;
+            let condExtent: number[];
+            let tarAxis: Axis;
 
-//         const axesModelMap = findAxisModels(seriesModel);
-//         const xAxisModel = axesModelMap.xAxisModel;
-//         const yAxisModel = axesModelMap.yAxisModel;
-//         const xAxis = xAxisModel.axis;
-//         const yAxis = yAxisModel.axis;
-//         const xRawExtentInfo = ensureScaleRawExtentInfo(xAxis);
-//         const yRawExtentInfo = ensureScaleRawExtentInfo(yAxis);
+            // For simplicity, safety and performance, only adopt this feature on category axis.
+            if (xAxis.type === 'category' && yAxis.type !== 'category') {
+                const xRecord = prepareConditionAxisRecord(axisRecordMap, xAxisModel);
+                if (xRecord.isShrunk) {
+                    condAxis = xAxis;
+                    condExtent = xRecord.effMM;
+                    tarAxis = yAxis;
+                }
+            }
+            else if (yAxis.type === 'category' && xAxis.type !== 'category') {
+                const yRecord = prepareConditionAxisRecord(axisRecordMap, yAxisModel);
+                if (yRecord.isShrunk) {
+                    condAxis = yAxis;
+                    condExtent = yRecord.effMM;
+                    tarAxis = xAxis;
+                }
+            }
 
-//         // If either axis controlled by other filter like "dataZoom",
-//         // use the rule of dataZoom rather than adopting the rules here.
-//         if (
-//             (xRawExtentInfo && xRawExtentInfo.from === AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM)
-//             || (yRawExtentInfo && yRawExtentInfo.from === AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM)
-//         ) {
-//             return;
-//         }
+            if (!condAxis) {
+                return;
+            }
 
-//         seriesRecords.push({
-//             seriesModel: seriesModel,
-//             xAxisModel: xAxisModel,
-//             yAxisModel: yAxisModel
-//         });
-//     });
-// }
+            const data = seriesModel.getData();
+            const condDims = getDataDimensionsOnAxis(data, condAxis.dim);
+            const tarDims = getDataDimensionsOnAxis(data, tarAxis.dim);
+            const condDimsLen = condDims.length;
+            const tarDimsLen = tarDims.length;
 
-// function calculateFilteredExtent(
-//     axisRecordMap: HashMap<AxisRecord>,
-//     seriesRecords: SeriesRecord[]
-// ) {
-//     each(seriesRecords, function (seriesRecord) {
-//         const xAxisModel = seriesRecord.xAxisModel;
-//         const yAxisModel = seriesRecord.yAxisModel;
-//         const xAxis = xAxisModel.axis;
-//         const yAxis = yAxisModel.axis;
-//         const xAxisRecord = prepareAxisRecord(axisRecordMap, xAxisModel);
-//         const yAxisRecord = prepareAxisRecord(axisRecordMap, yAxisModel);
-//         xAxisRecord.rawExtentInfo = ensureScaleRawExtentInfo(xAxis);
-//         yAxisRecord.rawExtentInfo = ensureScaleRawExtentInfo(yAxis);
-//         xAxisRecord.rawExtentResult = xAxisRecord.rawExtentInfo.calculate();
-//         yAxisRecord.rawExtentResult = yAxisRecord.rawExtentInfo.calculate();
+            if (!condDimsLen || !tarDimsLen) {
+                return;
+            }
 
-//         const data = seriesRecord.seriesModel.getData();
-//         // For duplication removal.
-//         // key: series data dimension corresponding to the condition axis.
-//         const condDimMap: Dictionary<boolean> = {};
-//         // key: series data dimension corresponding to the target axis.
-//         const tarDimMap: Dictionary<boolean> = {};
-//         let condAxis: Axis;
-//         let tarAxisRecord: AxisRecord;
+            const condScale = condAxis.scale as OrdinalScale;
+            const catLen = condScale.getOrdinalMeta().categories.length;
+            const condMin = condExtent[0];
+            const condMax = condExtent[1];
+            const tarFilter = tarAxis.scale.getFilter
+                ? parseSanitizationFilter(tarAxis.scale.getFilter())
+                : null;
 
-//         function addCondition(axis: Axis, axisRecord: AxisRecord) {
-//             // But for simplicity and safety and performance, we only adopt this
-//             // feature on category axis at present.
-//             const rawExtentResult = axisRecord.rawExtentResult;
-//             if (axis.type === 'category'
-//                 && (rawExtentResult.dataMinMax[0] < rawExtentResult.resultMinMax[0]
-//                     || rawExtentResult.resultMinMax[1] < rawExtentResult.dataMinMax[1]
-//                 )
-//             ) {
-//                 each(getDataDimensionsOnAxis(data, axis.dim), function (dataDim) {
-//                     if (!hasOwn(condDimMap, dataDim)) {
-//                         condDimMap[dataDim] = true;
-//                         condAxis = axis;
-//                     }
-//                 });
-//             }
-//         }
-//         function addTarget(axis: Axis, axisRecord: AxisRecord) {
-//             const rawExtentResult = axisRecord.rawExtentResult;
-//             const fixMinMax = rawExtentResult.fixMinMax;
-//             if (axis.type !== 'category'
-//                 && (!fixMinMax[0] || !fixMinMax[1])
-//             ) {
-//                 each(getDataDimensionsOnAxis(data, axis.dim), function (dataDim) {
-//                     if (!hasOwn(condDimMap, dataDim) && !hasOwn(tarDimMap, dataDim)) {
-//                         tarDimMap[dataDim] = true;
-//                         tarAxisRecord = axisRecord;
-//                     }
-//                 });
-//             }
-//         }
+            const tarDimExtents = map(tarDims, function () {
+                return initExtentForUnion();
+            });
 
-//         addCondition(xAxis, xAxisRecord);
-//         addCondition(yAxis, yAxisRecord);
-//         addTarget(xAxis, xAxisRecord);
-//         addTarget(yAxis, yAxisRecord);
+            const singleCondDim = condDimsLen === 1 ? condDims[0] : null;
+            const singleTarDim = tarDimsLen === 1 ? tarDims[0] : null;
+            const dataLen = data.count();
 
-//         const condDims = keys(condDimMap);
-//         const tarDims = keys(tarDimMap);
-//         const tarDimExtents = map(tarDims, function () {
-//             return initExtentForUnion();
-//         });
+            // Simple optimization for the vast majority of cases.
+            if (singleCondDim && singleTarDim) {
+                for (let dataIdx = 0; dataIdx < dataLen; dataIdx++) {
+                    const condVal = data.get(singleCondDim, dataIdx) as number;
+                    if (isOrdinalInRange(condScale, condVal, catLen, condMin, condMax)) {
+                        const tarVal = data.get(singleTarDim, dataIdx) as number;
+                        if (!tarFilter || passesSanitizationFilter(tarFilter, tarVal)) {
+                            unionExtentFromNumber(tarDimExtents[0], tarVal);
+                        }
+                    }
+                }
+            }
+            else {
+                for (let dataIdx = 0; dataIdx < dataLen; dataIdx++) {
+                    for (let j = 0; j < condDimsLen; j++) {
+                        const condVal = data.get(condDims[j], dataIdx) as number;
+                        if (isOrdinalInRange(condScale, condVal, catLen, condMin, condMax)) {
+                            for (let k = 0; k < tarDimsLen; k++) {
+                                const tarVal = data.get(tarDims[k], dataIdx) as number;
+                                if (!tarFilter || passesSanitizationFilter(tarFilter, tarVal)) {
+                                    unionExtentFromNumber(tarDimExtents[k], tarVal);
+                                }
+                            }
+                            // Any one dim is in range means satisfied.
+                            break;
+                        }
+                    }
+                }
+            }
 
-//         const condDimsLen = condDims.length;
-//         const tarDimsLen = tarDims.length;
+            each(tarDimExtents, function (tarDimExtent, i) {
+                data.setApproximateExtent(tarDimExtent, tarDims[i]);
+            });
+        });
+    }
+};
 
-//         if (!condDimsLen || !tarDimsLen) {
-//             return;
-//         }
+type AxisRecord = {
+    isShrunk: boolean;
+    effMM?: number[];
+};
 
-//         const singleCondDim = condDimsLen === 1 ? condDims[0] : null;
-//         const singleTarDim = tarDimsLen === 1 ? tarDims[0] : null;
-//         const dataLen = data.count();
+function isControlledByDataZoom(axis: Axis): boolean {
+    const rawExtentInfo = axis.scale.rawExtentInfo;
+    return rawExtentInfo != null && rawExtentInfo.from === AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM;
+}
 
-//         // Time consuming, because this is a "block task".
-//         // Simple optimization for the vast majority of cases.
-//         if (singleCondDim && singleTarDim) {
-//             for (let dataIdx = 0; dataIdx < dataLen; dataIdx++) {
-//                 const condVal = data.get(singleCondDim, dataIdx) as number;
-//                 if (condAxis.scale.contain(condVal)) {
-//                     unionExtentFromNumber(tarDimExtents[0], data.get(singleTarDim, dataIdx) as number);
-//                 }
-//             }
-//         }
-//         else {
-//             for (let dataIdx = 0; dataIdx < dataLen; dataIdx++) {
-//                 for (let j = 0; j < condDimsLen; j++) {
-//                     const condVal = data.get(condDims[j], dataIdx) as number;
-//                     if (condAxis.scale.contain(condVal)) {
-//                         for (let k = 0; k < tarDimsLen; k++) {
-//                             unionExtentFromNumber(tarDimExtents[k], data.get(tarDims[k], dataIdx) as number);
-//                         }
-//                         // Any one dim is in range means satisfied.
-//                         break;
-//                     }
-//                 }
-//             }
-//         }
+function prepareConditionAxisRecord(
+    axisRecordMap: HashMap<AxisRecord>,
+    axisModel: CartesianAxisModel
+): AxisRecord {
+    let record = axisRecordMap.get(axisModel.uid);
+    if (record) {
+        return record;
+    }
 
-//         each(tarDimExtents, function (tarDimExtent, i) {
-//             // FIXME: if there has been approximateExtent set?
-//             data.setApproximateExtent(tarDimExtent as [number, number], tarDims[i]);
-//             const tarAxisExtent = tarAxisRecord.tarExtent = tarAxisRecord.tarExtent || initExtentForUnion();
-//             unionExtentFromNumber(tarAxisExtent, tarDimExtent[0]);
-//             unionExtentFromNumber(tarAxisExtent, tarDimExtent[1]);
-//         });
-//     });
-// }
+    const axis = axisModel.axis;
+    const scale = axis.scale as OrdinalScale;
 
-// function shrinkAxisExtent(axisRecordMap: HashMap<AxisRecord>) {
-//     axisRecordMap.each(function (axisRecord) {
-//         const tarAxisExtent = axisRecord.tarExtent;
-//         if (tarAxisExtent) {
-//             const rawExtentResult = axisRecord.rawExtentResult;
-//             const fixMinMax = rawExtentResult.fixMinMax;
-//             // const rawExtentInfo = axisRecord.rawExtentInfo;
-//             // Shrink the original extent.
-//             if (!fixMinMax[0] && tarAxisExtent[0] > rawExtentResult.resultMinMax[0]) {
-//                 // rawExtentInfo.modifyDataMinMax('min', tarAxisExtent[0]);
-//             }
-//             if (!fixMinMax[1] && tarAxisExtent[1] < rawExtentResult.resultMinMax[1]) {
-//                 // rawExtentInfo.modifyDataMinMax('max', tarAxisExtent[1]);
-//             }
-//         }
-//     });
-// }
+    if (axisModel.get('min', true) == null && axisModel.get('max', true) == null) {
+        return axisRecordMap.set(axisModel.uid, { isShrunk: false });
+    }
 
-// function prepareAxisRecord(
-//     axisRecordMap: HashMap<AxisRecord>,
-//     axisModel: AxisBaseModel
-// ): AxisRecord {
-//     return axisRecordMap.get(axisModel.uid)
-//         || axisRecordMap.set(axisModel.uid, {});
-// }
+    scaleRawExtentInfoCreate(axis, AXIS_EXTENT_INFO_BUILD_FROM_DEFAULT_AXIS_EXTENT);
+    const rawExtentResult = scale.rawExtentInfo.makeFinal();
+    const effMM = rawExtentResult.effMM;
+    const catLen = scale.getOrdinalMeta().categories.length;
+
+    const isShrunk = !rawExtentResult.isBlank
+        && catLen > 0
+        && (effMM[0] > 0 || effMM[1] < catLen - 1);
+
+    if (isShrunk) {
+        // Ensure sortInfo (e.g. from realtimeSort) is applied before checking tick numbers.
+        scale.setSortInfo(axisModel.get('categorySortInfo'));
+    }
+
+    record = {
+        isShrunk: isShrunk,
+        effMM: effMM
+    };
+    return axisRecordMap.set(axisModel.uid, record);
+}
+
+function isOrdinalInRange(
+    scale: OrdinalScale,
+    val: OrdinalNumber,
+    catLen: number,
+    condMin: number,
+    condMax: number
+): boolean {
+    if (val >= 0 && val < catLen) {
+        const tickNum = scale.getTickNumber(val);
+        return tickNum >= condMin && tickNum <= condMax;
+    }
+    return false;
+}
