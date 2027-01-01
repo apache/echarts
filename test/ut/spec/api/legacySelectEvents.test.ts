@@ -92,4 +92,41 @@ describe('api/legacySelectEvents', function () {
         expect(pieSelected).toEqual([{name: 'b', seriesId: 'pieSeries'}]);
     });
 
+    function createPieChart(selectedMode: 'single' | 'multiple') {
+        chart = createChart();
+        chart.setOption({
+            animation: false,
+            series: [{
+                id: 'pieSeries',
+                type: 'pie',
+                selectedMode: selectedMode,
+                data: [{name: 'a', value: 1}, {name: 'b', value: 2}]
+            }]
+        });
+    }
+
+    it('should trigger legacy unselected event when the last selected item is unselected', function () {
+        createPieChart('multiple');
+        const pieUnselected = collect('pieunselected');
+
+        chart.dispatchAction({type: 'select', seriesIndex: 0, dataIndex: 1});
+        chart.dispatchAction({type: 'unselect', seriesIndex: 0, dataIndex: 1});
+
+        expect(pieUnselected).toEqual([{name: 'b', seriesId: 'pieSeries'}]);
+    });
+
+    it('should trigger legacy selectchanged event when a click unselects the only selected item', function () {
+        createPieChart('single');
+        const pieSelectChanged = collect('pieselectchanged');
+
+        // The same payloads as a click on a sector, see `isFromClick` in `echarts.ts`.
+        chart.dispatchAction({type: 'select', seriesIndex: 0, dataIndexInside: 0, isFromClick: true});
+        chart.dispatchAction({type: 'unselect', seriesIndex: 0, dataIndexInside: 0, isFromClick: true});
+
+        expect(pieSelectChanged).toEqual([
+            {name: 'a', seriesId: 'pieSeries'},
+            {name: 'a', seriesId: 'pieSeries'}
+        ]);
+    });
+
 });
