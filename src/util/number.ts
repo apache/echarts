@@ -757,7 +757,7 @@ export function reformIntervals(list: IntervalItem[]): IntervalItem[] {
 
 /**
  * [Numeric is defined as]:
- *     `parseFloat(val) == val`
+ *     A number other than NaN, or a string for which `parseFloat(val) == val`.
  * For example:
  * numeric:
  *     typeof number except NaN, '-123', '123', '2e3', '-2e3', '011', 'Infinity', Infinity,
@@ -772,6 +772,9 @@ export function reformIntervals(list: IntervalItem[]): IntervalItem[] {
  * @return Must be a typeof number. If not numeric, return NaN.
  */
 export function numericToNumber(val: unknown): number {
+    if (typeof val !== 'number' && !zrUtil.isString(val)) {
+        return NaN;
+    }
     const valFloat = parseFloat(val as string);
     return (
         valFloat == val // eslint-disable-line eqeqeq
