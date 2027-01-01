@@ -17,18 +17,31 @@
 * under the License.
 */
 
-import { round } from '../util/number';
+import { getPrecision, round } from '../util/number';
 import { ParsedAxisBreakList } from '../util/types';
 import { getScaleBreakHelper } from './break';
 import { getIntervalPrecision } from './helper';
 import Scale from './Scale';
 
 
+/**
+ * Whether splitting `[0, next]` rather than `[prev, next]` puts the minor ticks of a log axis on
+ * rounder values. For example, for major ticks `1` and `10`:
+ *  - With `splitNumber: 5`, `[0, 10]` gives `2, 4, 6, 8`, but `[1, 10]` gives `2.8, 4.6, 6.4, 8.2`.
+ *  - With `splitNumber: 9`, `[1, 10]` gives `2, 3, ..., 9`, but `[0, 10]` gives `1.11, 2.22, ...`.
+ */
+function shouldSplitFromZero(prevVal: number, nextVal: number, splitNumber: number): boolean {
+    const ratio = round(nextVal / prevVal, 10);
+    return ratio >= splitNumber
+        && getPrecision(round(ratio / splitNumber, 10)) < getPrecision(round((ratio - 1) / splitNumber, 10));
+}
+
 export function getMinorTicks(
     scale: Scale,
     splitNumber: number,
     breaks: ParsedAxisBreakList,
-    scaleInterval: number
+    scaleInterval: number,
+    isLog?: boolean
 ): number[][] {
     const ticks = scale.getTicks({
         expandToNicedExtent: true,
@@ -51,15 +64,20 @@ export function getMinorTicks(
 
         let count = 0;
         const minorTicksGroup = [];
-        const interval = nextTick.value - prevTick.value;
+        const splitStart = isLog && shouldSplitFromZero(prevTick.value, nextTick.value, splitNumber)
+            ? 0 : prevTick.value;
+        const interval = nextTick.value - splitStart;
         const minorInterval = interval / splitNumber;
         const minorIntervalPrecision = getIntervalPrecision(minorInterval);
 
         while (count < splitNumber - 1) {
-            const minorTick = round(prevTick.value + (count + 1) * minorInterval, minorIntervalPrecision);
+            const minorTick = round(splitStart + (count + 1) * minorInterval, minorIntervalPrecision);
 
             // For the first and last interval. The count may be less than splitNumber.
-            if (minorTick > extent[0] && minorTick < extent[1]) {
+            if (minorTick > extent[0] && minorTick < extent[1]
+                // The first one may coincide with `prevTick` when splitting from zero.
+                && minorTick > round(prevTick.value, minorIntervalPrecision)
+            ) {
                 minorTicksGroup.push(minorTick);
             }
             count++;
