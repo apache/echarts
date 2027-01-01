@@ -96,11 +96,12 @@ export default function dataSample(seriesType: string): StageHandler {
                 const rate = Math.round(count / size);
 
                 if (isFinite(rate) && rate > 1) {
-                    if (sampling === 'lttb') {
-                        seriesModel.setData(data.lttbDownSample(data.mapDimension(valueAxis.dim), 1 / rate));
-                    }
-                    else if (sampling === 'minmax') {
-                        seriesModel.setData(data.minmaxDownSample(data.mapDimension(valueAxis.dim), 1 / rate));
+                    if (sampling === 'lttb' || sampling === 'minmax') {
+                        const valueDim = data.mapDimension(valueAxis.dim);
+                        const sampled = sampling === 'lttb' ? data.lttbDownSample(valueDim, 1 / rate)
+                            : data.minmaxDownSample(valueDim, 1 / rate);
+                        sampled.setCalculationInfo('dataBeforeSampling', data);
+                        seriesModel.setData(sampled);
                     }
                     let sampler;
                     if (isString(sampling)) {
