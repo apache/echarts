@@ -282,62 +282,67 @@ export default function prepareSeriesDataSchema(
         }
     }
 
+    function completeResultItem(
+        resultItem: SeriesDimensionDefine,
+        resultDimIdx: number
+    ): void {
+        const coordDim = resultItem.coordDim;
+
+        if (coordDim == null) {
+            // TODO no need to generate coordDim for isExtraCoord?
+            resultItem.coordDim = genCoordDimName(
+                extra, coordDimNameMap, fromZero
+            );
+
+            resultItem.coordDimIndex = 0;
+            // Series specified generateCoord is using out.
+            if (!generateCoord || generateCoordCount <= 0) {
+                resultItem.isExtraCoord = true;
+            }
+            generateCoordCount--;
+        }
+
+        ifNoNameFillWithCoordName(resultItem);
+
+        if (resultItem.type == null
+            && (
+                guessOrdinal(source as Source, resultDimIdx) === BE_ORDINAL.Must
+                // Consider the case:
+                // {
+                //    dataset: {source: [
+                //        ['2001', 123],
+                //        ['2002', 456],
+                //        ...
+                //        ['The others', 987],
+                //    ]},
+                //    series: {type: 'pie'}
+                // }
+                // The first column should better be treated as a "ordinal" although it
+                // might not be detected as an "ordinal" by `guessOrdinal`.
+                || (resultItem.isExtraCoord
+                    && (resultItem.otherDims.itemName != null
+                        || resultItem.otherDims.seriesName != null
+                    )
+                )
+            )
+        ) {
+            resultItem.type = 'ordinal';
+        }
+    }
+
     // Set dim `name` and other `coordDim` and other props.
     if (!omitUnusedDimensions) {
         for (let resultDimIdx = 0; resultDimIdx < dimCount; resultDimIdx++) {
-            const resultItem = getResultItem(resultDimIdx);
-            const coordDim = resultItem.coordDim;
-
-            if (coordDim == null) {
-                // TODO no need to generate coordDim for isExtraCoord?
-                resultItem.coordDim = genCoordDimName(
-                    extra, coordDimNameMap, fromZero
-                );
-
-                resultItem.coordDimIndex = 0;
-                // Series specified generateCoord is using out.
-                if (!generateCoord || generateCoordCount <= 0) {
-                    resultItem.isExtraCoord = true;
-                }
-                generateCoordCount--;
-            }
-
-            ifNoNameFillWithCoordName(resultItem);
-
-            if (resultItem.type == null
-                && (
-                    guessOrdinal(source, resultDimIdx) === BE_ORDINAL.Must
-                    // Consider the case:
-                    // {
-                    //    dataset: {source: [
-                    //        ['2001', 123],
-                    //        ['2002', 456],
-                    //        ...
-                    //        ['The others', 987],
-                    //    ]},
-                    //    series: {type: 'pie'}
-                    // }
-                    // The first column should better be treated as a "ordinal" although it
-                    // might not be detected as an "ordinal" by `guessOrdinal`.
-                    || (resultItem.isExtraCoord
-                        && (resultItem.otherDims.itemName != null
-                            || resultItem.otherDims.seriesName != null
-                        )
-                    )
-                )
-            ) {
-                resultItem.type = 'ordinal';
-            }
+            completeResultItem(getResultItem(resultDimIdx), resultDimIdx);
         }
     }
     else {
-        each(resultList, resultItem => {
-            // PENDING: guessOrdinal or let user specify type: 'ordinal' manually?
-            ifNoNameFillWithCoordName(resultItem);
-        });
         // Sort dimensions: there are some rule that use the last dim as label,
         // and for some latter travel process easier.
         resultList.sort((item0, item1) => item0.storeDimIndex - item1.storeDimIndex);
+        each(resultList, resultItem => {
+            completeResultItem(resultItem, resultItem.storeDimIndex);
+        });
     }
 
     removeDuplicates(
