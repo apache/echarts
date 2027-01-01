@@ -987,9 +987,9 @@ class DataStore {
         let offset = 0;
         for (let i = 0; i < len; i += frameSize) {
             let minIndex = i;
-            let minValue = dimStore[this.getRawIndex(minIndex)];
+            let minValue: ParsedValue = null;
             let maxIndex = i;
-            let maxValue = dimStore[this.getRawIndex(maxIndex)];
+            let maxValue: ParsedValue = null;
 
             let thisFrameSize = frameSize;
             // Handle final smaller frame
@@ -1000,12 +1000,15 @@ class DataStore {
             for (let k = 0; k < thisFrameSize; k++) {
                 const rawIndex = this.getRawIndex(i + k);
                 const value = dimStore[rawIndex];
+                if (isNaN(value as number)) {
+                    continue;
+                }
 
-                if (value < minValue) {
+                if (minValue == null || value < minValue) {
                     minValue = value;
                     minIndex = i + k;
                 }
-                if (value > maxValue) {
+                if (maxValue == null || value > maxValue) {
                     maxValue = value;
                     maxIndex = i + k;
                 }

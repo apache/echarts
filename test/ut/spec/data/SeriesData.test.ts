@@ -174,6 +174,38 @@ describe('SeriesData', function () {
             })).toEqual([20]);
         });
 
+        it('minmaxDownSample uses the extrema in each frame with missing values', function () {
+            const data = new SeriesData(['x', 'y'], new Model());
+            data.initData([
+                [0, '-'], [1, 7], [2, 1], [3, 5],
+                [4, '-'], [5, '-'], [6, '-'], [7, '-'],
+                [8, '-'], [9, -2], [10, '-'], [11, '-'],
+                [12, -4], [13, '-'], [14, 12], [15, 12],
+                [16, '-'], [17, -Infinity], [18, Infinity]
+            ]);
+            const sampled = data.minmaxDownSample('y', 1 / 4);
+            expect(sampled.mapArray(function (idx) {
+                return sampled.getRawIndex(idx);
+            })).toEqual([1, 2, 4, 4, 9, 9, 12, 14, 17, 18]);
+            expect(sampled.get('y', 2)).toBeNaN();
+            expect(sampled.get('y', 3)).toBeNaN();
+        });
+
+        it('minmaxDownSample maps extrema back to the original rows after filtering', function () {
+            const data = new SeriesData(['x', 'y'], new Model());
+            data.initData([
+                [0, '-'], [1, 99], [2, -8], [3, 1], [4, -99], [5, 9],
+                [6, 7], [7, 8], [8, 1], [9, 7]
+            ]);
+            data.filterSelf(function (idx) {
+                return idx !== 1 && idx !== 4;
+            });
+            const sampled = data.minmaxDownSample('y', 1 / 4);
+            expect(sampled.mapArray(function (idx) {
+                return sampled.getRawIndex(idx);
+            })).toEqual([2, 5, 7, 8]);
+        });
+
         it('dataProvider', function () {
             const data = new SeriesData(['x', 'y'], new Model());
             const typedArray = new Float32Array([10, 10, 20, 20]);
