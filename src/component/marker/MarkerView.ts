@@ -64,7 +64,12 @@ abstract class MarkerView extends ComponentView {
         });
 
         markerGroupMap.each(item => {
-            !inner(item).keep && this.group.remove(item.group);
+            if (!inner(item).keep) {
+                // Also clear the elements. `removeElement` ignores an element detached from zrender, so if its
+                // data item is removed while the series is hidden, it would stay in the group forever.
+                item.group.removeAll();
+                this.group.remove(item.group);
+            }
         });
 
         updateZ(ecModel, markerGroupMap, this.type as 'markPoint' | 'markLine' | 'markArea');
