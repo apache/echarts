@@ -53,6 +53,12 @@ type RenderMethodName = '_renderAxisLine' | '_renderAxisTick' | '_renderControl'
 
 type ControlName = 'play' | 'stop' | 'next' | 'prev';
 type ControlIconName = 'playIcon' | 'stopIcon' | 'nextIcon' | 'prevIcon';
+type ControlBtnKey = 'play' | 'prev' | 'next';
+type ControlBtnEntry = {
+    el: ReturnType<typeof makeControlIcon>
+    iconStr: string
+    iconSize: number
+};
 
 const labelDataIndexStore = makeInner<{
     dataIndex: number
@@ -104,6 +110,8 @@ class SliderTimelineView extends TimelineView {
     private _tickSymbols: graphic.Path[];
     private _tickLabels: graphic.Text[];
 
+    private _controlBtns: Partial<Record<ControlBtnKey, ControlBtnEntry>>;
+
     init(ecModel: GlobalModel, api: ExtensionAPI) {
         this.api = api;
     }
@@ -142,6 +150,9 @@ class SliderTimelineView extends TimelineView {
             this._renderAxisLabel(layoutInfo, labelGroup, axis, timelineModel);
             this._position(layoutInfo, timelineModel);
         }
+        else {
+            this._controlBtns = null;
+        }
 
         this._doPlayStop();
 
@@ -154,6 +165,7 @@ class SliderTimelineView extends TimelineView {
     remove() {
         this._clearTimer();
         this.group.removeAll();
+        this._controlBtns = null;
     }
 
     /**
@@ -161,6 +173,7 @@ class SliderTimelineView extends TimelineView {
      */
     dispose() {
         this._clearTimer();
+        this._controlBtns = null;
     }
 
     private _layout(timelineModel: SliderTimelineModel, api: ExtensionAPI): LayoutInfo {
@@ -522,18 +535,22 @@ class SliderTimelineView extends TimelineView {
         const hoverStyle = timelineModel.getModel(['emphasis', 'controlStyle']).getItemStyle();
         const playState = timelineModel.getPlayState();
         const inverse = timelineModel.get('inverse', true);
+        const controlBtns = this._controlBtns || (this._controlBtns = {});
 
         makeBtn(
+            'next',
             layoutInfo.nextBtnPosition,
             'next',
             bind(this._changeTimeline, this, inverse ? '-' : '+')
         );
         makeBtn(
+            'prev',
             layoutInfo.prevBtnPosition,
             'prev',
             bind(this._changeTimeline, this, inverse ? '+' : '-')
         );
         makeBtn(
+            'play',
             layoutInfo.playPosition,
             (playState ? 'stop' : 'play'),
             bind(this._handlePlayClick, this, !playState),
@@ -541,32 +558,67 @@ class SliderTimelineView extends TimelineView {
         );
 
         function makeBtn(
+            btnKey: ControlBtnKey,
             position: number[],
             iconName: ControlName,
             onclick: () => void,
             willRotate?: boolean
         ) {
             if (!position) {
+                delete controlBtns[btnKey];
                 return;
             }
             const iconSize = parsePercent(
                 retrieve2(timelineModel.get(['controlStyle', iconName + 'BtnSize' as any]), controlSize),
                 controlSize
             );
-            const rect = [0, -iconSize / 2, iconSize, iconSize];
-            const btn = makeControlIcon(timelineModel, iconName + 'Icon' as ControlIconName, rect, {
+            const iconStr = timelineModel.get(['controlStyle', iconName + 'Icon' as ControlIconName]);
+            const cached = controlBtns[btnKey];
+            const btnProps = {
                 x: position[0],
                 y: position[1],
                 originX: controlSize / 2,
                 originY: 0,
                 rotation: willRotate ? -rotation : 0,
                 rectHover: true,
-                style: itemStyle,
                 onclick: onclick
-            });
-            btn.ensureState('emphasis').style = hoverStyle;
-            group.add(btn);
-            enableHoverEmphasis(btn);
+            };
+
+            let btn: ReturnType<typeof makeControlIcon>;
+            // Reuse existing control button element when icon and size are unchanged so
+            // mousedown -> mouseup -> click is not dropped across rapid playback re-renders.
+            if (cached && cached.iconStr === iconStr && cached.iconSize === iconSize) {
+                btn = cached.el;
+                const currentStates = btn.currentStates.slice();
+                btn.clearStates(true);
+                (btn as Displayable).attr(btnProps);
+                if (itemStyle) {
+                    (btn as Displayable).setStyle(itemStyle);
+                }
+                btn.ensureState('emphasis').style = hoverStyle;
+                group.add(btn);
+                enableHoverEmphasis(btn);
+                if (currentStates.length) {
+                    btn.useStates(currentStates, true);
+                }
+            }
+            else {
+                const rect = [0, -iconSize / 2, iconSize, iconSize];
+                btn = makeControlIcon(
+                    timelineModel,
+                    iconName + 'Icon' as ControlIconName,
+                    rect,
+                    extend({ style: itemStyle }, btnProps)
+                );
+                btn.ensureState('emphasis').style = hoverStyle;
+                group.add(btn);
+                enableHoverEmphasis(btn);
+                controlBtns[btnKey] = {
+                    el: btn,
+                    iconStr: iconStr,
+                    iconSize: iconSize
+                };
+            }
         }
     }
 
