@@ -55,6 +55,7 @@ class RestoreOption extends ToolboxFeature<ToolboxRestoreFeatureOption> {
 echarts.registerAction(
     {type: 'restore', event: 'restore', update: 'prepareAndUpdate'},
     function (payload, ecModel) {
+        history.clear(ecModel);
         ecModel.resetOption('recreate');
     }
 );

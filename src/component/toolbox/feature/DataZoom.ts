@@ -92,6 +92,7 @@ class DataZoomFeature extends ToolboxFeature<ToolboxDataZoomFeatureOption> {
             this._brushController.on('brush', zrUtil.bind(this._onBrush, this))
                 .mount();
         }
+        syncConnectedHistory(ecModel, this, payload);
         updateZoomBtnStatus(featureModel, ecModel, this, payload, api);
         updateBackBtnStatus(featureModel, ecModel);
     }
@@ -148,9 +149,10 @@ class DataZoomFeature extends ToolboxFeature<ToolboxDataZoomFeatureOption> {
             }
         });
 
-        history.push(ecModel, snapshot);
-
-        this._dispatchZoomAction(snapshot);
+        if (snapshot.keys().length) {
+            history.push(ecModel, snapshot);
+            this._dispatchZoomAction(snapshot, 'push');
+        }
 
         function setBatch(
             dimName: 'x' | 'y',
@@ -198,7 +200,10 @@ class DataZoomFeature extends ToolboxFeature<ToolboxDataZoomFeatureOption> {
         }
     };
 
-    _dispatchZoomAction(snapshot: history.DataZoomStoreSnapshot): void {
+    _dispatchZoomAction(
+        snapshot: history.DataZoomStoreSnapshot,
+        historyAction?: 'push' | 'pop'
+    ): void {
         const batch: DataZoomPayloadBatchItem[] = [];
 
         // Convert from hash map to array.
@@ -209,7 +214,8 @@ class DataZoomFeature extends ToolboxFeature<ToolboxDataZoomFeatureOption> {
         batch.length && this.api.dispatchAction({
             type: 'dataZoom',
             from: this.uid,
-            batch: batch
+            batch: batch,
+            $toolboxDataZoomHistoryAction: historyAction
         });
     }
 
@@ -246,7 +252,7 @@ const handlers: { [key in IconType]: (this: DataZoomFeature) => void } = {
     },
 
     back: function () {
-        this._dispatchZoomAction(history.pop(this.ecModel));
+        this._dispatchZoomAction(history.pop(this.ecModel), 'pop');
     }
 };
 
@@ -271,6 +277,53 @@ function makeAxisFinder(dzFeatureModel: ToolboxDataZoomFeatureModel): ModelFinde
     }
 
     return setting;
+}
+
+function syncConnectedHistory(
+    ecModel: GlobalModel,
+    view: DataZoomFeature,
+    payload: Payload
+) {
+    if (!payload || payload.type !== 'dataZoom' || !payload.batch || !payload.batch.length) {
+        return;
+    }
+
+    const firstItem = payload.batch[0];
+    const historyAction = firstItem.$toolboxDataZoomHistoryAction;
+    const from = payload.from || firstItem.from;
+    if (!historyAction || from === view.uid) {
+        return;
+    }
+
+    if (historyAction === 'push') {
+        const snapshot: history.DataZoomStoreSnapshot = zrUtil.createHashMap();
+        each(payload.batch, function (item) {
+            const dataZoomId = item.dataZoomId;
+            if (
+                dataZoomId
+                && ecModel.queryComponents({
+                    mainType: 'dataZoom',
+                    subType: 'select',
+                    id: dataZoomId
+                }).length
+            ) {
+                const batchItem: DataZoomPayloadBatchItem = {
+                    dataZoomId: dataZoomId
+                };
+                item.start != null && (batchItem.start = item.start);
+                item.end != null && (batchItem.end = item.end);
+                item.startValue != null && (batchItem.startValue = item.startValue);
+                item.endValue != null && (batchItem.endValue = item.endValue);
+                snapshot.set(dataZoomId, batchItem);
+            }
+        });
+        if (snapshot.keys().length) {
+            history.push(ecModel, snapshot);
+        }
+    }
+    else if (historyAction === 'pop') {
+        history.pop(ecModel);
+    }
 }
 
 function updateBackBtnStatus(

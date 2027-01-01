@@ -31,23 +31,21 @@ type Store = {
 
 const inner = makeInner<Store, GlobalModel>();
 
-export function push(ecModel: GlobalModel, newSnapshot: DataZoomStoreSnapshot) {
+export function ensureOrigin(ecModel: GlobalModel, dataZoomId: string) {
     const storedSnapshots = getStoreSnapshots(ecModel);
 
-    // If previous dataZoom can not be found,
-    // complete an range with current range.
-    newSnapshot.each(function (_, dataZoomId) {
-        if (
-            !zrUtil.find(storedSnapshots, function (storedSnapshot) {
-                return !!storedSnapshot.get(dataZoomId);
-            })
-        ) {
-            // No origin range set, create one by current range.
-            const dataZoomModel = ecModel.queryComponents(
-                {mainType: 'dataZoom', subType: 'select', id: dataZoomId}
-            )[0] as DataZoomModel;
-            if (dataZoomModel) {
-                const percentRange = dataZoomModel.getPercentRange();
+    if (
+        !zrUtil.find(storedSnapshots, function (storedSnapshot) {
+            return !!storedSnapshot.get(dataZoomId);
+        })
+    ) {
+        // No origin range set, create one by current range.
+        const dataZoomModel = ecModel.queryComponents(
+            {mainType: 'dataZoom', subType: 'select', id: dataZoomId}
+        )[0] as DataZoomModel;
+        if (dataZoomModel) {
+            const percentRange = dataZoomModel.getPercentRange();
+            if (percentRange) {
                 storedSnapshots[0].set(dataZoomId, {
                     dataZoomId: dataZoomId,
                     start: percentRange[0],
@@ -55,6 +53,16 @@ export function push(ecModel: GlobalModel, newSnapshot: DataZoomStoreSnapshot) {
                 });
             }
         }
+    }
+}
+
+export function push(ecModel: GlobalModel, newSnapshot: DataZoomStoreSnapshot) {
+    const storedSnapshots = getStoreSnapshots(ecModel);
+
+    // If previous dataZoom can not be found,
+    // complete an range with current range.
+    newSnapshot.each(function (_, dataZoomId) {
+        ensureOrigin(ecModel, dataZoomId);
     });
 
     storedSnapshots.push(newSnapshot);
