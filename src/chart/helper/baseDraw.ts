@@ -39,6 +39,8 @@ export interface ISymbolDraw {
 
     updateData(data: ListForSymbolDraw, opt?: SymbolDrawUpdateOpt): void;
 
+    updateVisual?(data: ListForSymbolDraw, opt?: SymbolDrawUpdateOpt): void;
+
     incrementalPrepareUpdate(data: ListForSymbolDraw): void;
 
     incrementalUpdate(

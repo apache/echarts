@@ -266,6 +266,14 @@ class LargeSymbolDraw implements ISymbolDraw {
         this._setCommon(symbolEl, data, opt);
     }
 
+    updateVisual(data: SeriesData, opt?: SymbolDrawUpdateOpt) {
+        this.group.eachChild((child: LargeSymbolPath) => {
+            this._setCommon(child, data, opt);
+            child.reset();
+            child.dirty();
+        });
+    }
+
     updateLayout(opt: SymbolDrawUpdateOpt) {
         const data = this._data;
         if (!data) {
@@ -340,6 +348,17 @@ class LargeSymbolDraw implements ISymbolDraw {
         symbolEl.ignoreCoarsePointer = true;
         this.group.add(symbolEl);
         this._newAdded.push(symbolEl);
+
+        const ecData = getECData(symbolEl);
+        symbolEl.on('mousemove', function (e) {
+            ecData.dataIndex = null;
+            const dataIndex = symbolEl.hoverDataIdx;
+            if (dataIndex >= 0) {
+                // Provide dataIndex for tooltip
+                ecData.dataIndex = dataIndex + (symbolEl.startIndex || 0);
+            }
+        });
+
         return symbolEl;
     }
 
@@ -381,14 +400,6 @@ class LargeSymbolDraw implements ISymbolDraw {
         // Enable tooltip
         // PENDING May have performance issue when path is extremely large
         ecData.seriesIndex = (hostModel as SeriesModel).seriesIndex;
-        symbolEl.on('mousemove', function (e) {
-            ecData.dataIndex = null;
-            const dataIndex = symbolEl.hoverDataIdx;
-            if (dataIndex >= 0) {
-                // Provide dataIndex for tooltip
-                ecData.dataIndex = dataIndex + (symbolEl.startIndex || 0);
-            }
-        });
     }
 
     remove() {

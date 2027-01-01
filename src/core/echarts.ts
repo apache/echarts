@@ -2053,8 +2053,23 @@ class ECharts extends Eventful<ECEventDefinition> {
 
                 clearColorPalette(ecModel);
 
-                // Keep pipe to the exist pipeline because it depends on the render task of the full pipeline.
-                this._scheduler.performVisualTasks(ecModel, payload, {visualType: 'visual', setDirty: true});
+                let hasProgressiveSeries = false;
+                ecModel.eachSeries(function (seriesModel) {
+                    const pipelineContext = seriesModel.pipelineContext;
+                    if (pipelineContext && pipelineContext.progressiveRender) {
+                        hasProgressiveSeries = true;
+                    }
+                });
+
+                if (hasProgressiveSeries) {
+                    // Progressive pipelines must re-run layout together with renderTask so
+                    // chunked layout outputs (e.g., `points`/`pointsRange`) stay aligned with `taskParams`.
+                    this._scheduler.performVisualTasks(ecModel, payload, {setDirty: true});
+                }
+                else {
+                    // Keep pipe to the exist pipeline because it depends on the render task of the full pipeline.
+                    this._scheduler.performVisualTasks(ecModel, payload, {visualType: 'visual', setDirty: true});
+                }
 
                 // FIXME: `visualType` may be removed, since it conflicts with `priority` of task. `updateVisual`
                 // can be altered to start the pipeline with a certain priority, rather than only execute tasks
@@ -2069,10 +2084,15 @@ class ECharts extends Eventful<ECEventDefinition> {
                     }
                 });
 
-                ecModel.eachSeries((seriesModel) => {
-                    const chartView = this._chartsMap[seriesModel.__viewId];
-                    chartView.updateVisual(seriesModel, ecModel, this._api, payload);
-                });
+                if (hasProgressiveSeries) {
+                    renderSeries(this, ecModel, this._api, payload, {});
+                }
+                else {
+                    ecModel.eachSeries((seriesModel) => {
+                        const chartView = this._chartsMap[seriesModel.__viewId];
+                        chartView.updateVisual(seriesModel, ecModel, this._api, payload);
+                    });
+                }
 
                 lifecycle.trigger('afterupdate', ecModel, this._api);
             },

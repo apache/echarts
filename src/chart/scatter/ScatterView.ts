@@ -52,6 +52,20 @@ class ScatterView extends ChartView {
         this._finished = true;
     }
 
+    updateVisual(seriesModel: ScatterSeriesModel, ecModel: GlobalModel, api: ExtensionAPI) {
+        const data = seriesModel.getData();
+        const pipelineContext = seriesModel.pipelineContext;
+        if (pipelineContext.progressiveRender
+            && this._isLargeDraw
+            && this._symbolDraw
+            && this._symbolDraw.updateVisual
+        ) {
+            this._symbolDraw.updateVisual(data, createSymbolDrawOpt(seriesModel));
+            return;
+        }
+        this.render(seriesModel, ecModel, api);
+    }
+
     incrementalPrepareRender(seriesModel: ScatterSeriesModel, ecModel: GlobalModel, api: ExtensionAPI) {
         const data = seriesModel.getData();
         const symbolDraw = this._updateSymbolDraw(data, seriesModel);
