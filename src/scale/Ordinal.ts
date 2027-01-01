@@ -32,7 +32,7 @@ import {
 } from '../util/types';
 import { CategoryAxisBaseOption } from '../coord/axisCommonTypes';
 import { isArray, map, isObject, isString } from 'zrender/src/core/util';
-import { mathMin, mathRound } from '../util/number';
+import { mathRound } from '../util/number';
 import {
     DecoratedScaleMapperMethods,
     decorateScaleMapper, enableScaleMapperFreeze, getScaleExtentForTickUnsafe, initBreakOrLinearMapper,
@@ -259,9 +259,12 @@ class OrdinalScale extends Scale<OrdinalScale> {
         // Unnecessary support negative tick in `realtimeSort`.
         let tickNum = 0;
         const allCategoryLen = this._ordinalMeta.categories.length;
-        for (const len = mathMin(allCategoryLen, infoOrdinalNumbers.length); tickNum < len; ++tickNum) {
-            const ordinalNumber = ordinalsByTick[tickNum] = infoOrdinalNumbers[tickNum];
-            ticksByOrdinal[ordinalNumber] = tickNum;
+        for (let i = 0; i < infoOrdinalNumbers.length; ++i) {
+            const ordinalNumber = infoOrdinalNumbers[i];
+            if (ordinalNumber < allCategoryLen) {
+                ordinalsByTick[tickNum] = ordinalNumber;
+                ticksByOrdinal[ordinalNumber] = tickNum++;
+            }
         }
         // Handle that `series.data` only covers part of the `axis.category.data`.
         let unusedOrdinal = 0;
