@@ -23,7 +23,9 @@
  * TODO Default cartesian
  */
 
-import {isObject, each, indexOf, retrieve3, keys, assert, eqNaN, find, retrieve2, hasOwn} from 'zrender/src/core/util';
+import {
+    isObject, each, indexOf, retrieve3, keys, assert, eqNaN, find, retrieve2, hasOwn, filter
+} from 'zrender/src/core/util';
 import {BoxLayoutReferenceResult, createBoxLayoutReference, getLayoutRect, LayoutRect} from '../../util/layout';
 import {
     createScaleByModel,
@@ -56,10 +58,10 @@ import {
     createCartesianAxisViewCommonPartBuilder,
     updateCartesianAxisViewCommonPartBuilder,
 } from './cartesianAxisHelper';
-import { AxisBaseOptionCommon, NumericAxisBaseOptionCommon } from '../axisCommonTypes';
+import { AxisBaseOptionCommon, ValueAxisBaseOption } from '../axisCommonTypes';
 import { AxisBaseModel } from '../AxisBaseModel';
-import { isIntervalOrLogScale, isOrdinalScale } from '../../scale/helper';
-import { scaleCalcAlign } from '../axisAlignTicks';
+import { isIntervalOrLogScale, isIntervalScale, isOrdinalScale } from '../../scale/helper';
+import { scaleCalcAlign, scaleExtendForAlignZero } from '../axisAlignTicks';
 import IntervalScale from '../../scale/Interval';
 import LogScale from '../../scale/Log';
 import { BoundingRect, expandOrShrinkRect, WH, XY } from '../../util/graphic';
@@ -147,16 +149,17 @@ class Grid implements CoordinateSystemMaster {
             // Axis is added in order of axisIndex.
             const axesIndices = keys(axes);
             const axisNeedsAlign: Axis2D[] = [];
+            const axisNeedsNice: Axis2D[] = [];
 
             for (let i = axesIndices.length - 1; i >= 0; i--) { // Reverse order
                 const axis = axes[+axesIndices[i]];
-                if (axis.__alignTo) {
-                    axisNeedsAlign.push(axis);
-                }
-                else {
-                    scaleCalcNice(axis);
-                }
+                (axis.__alignTo ? axisNeedsAlign : axisNeedsNice).push(axis);
             };
+            const axisNeedsAlignZero = filter(axisNeedsAlign, needsAlignZero);
+            if (axisNeedsAlignZero.length) {
+                scaleExtendForAlignZero(axisNeedsAlignZero[0].__alignTo, axisNeedsAlignZero);
+            }
+            each(axisNeedsNice, axis => scaleCalcNice(axis));
             each(axisNeedsAlign, axis => {
                 if (incapableOfAlignNeedFallback(axis, axis.__alignTo as Axis2D)) {
                     scaleCalcNice(axis);
@@ -164,7 +167,8 @@ class Grid implements CoordinateSystemMaster {
                 else {
                     scaleCalcAlign(
                         axis,
-                        axis.__alignTo.scale as IntervalScale | LogScale
+                        axis.__alignTo.scale as IntervalScale | LogScale,
+                        needsAlignZero(axis) ? axis.__alignTo : null
                     );
                 }
             });
@@ -724,10 +728,10 @@ function prepareAlignToInCoordSysCreate(axes: Record<number, Axis2D>): void {
     // Axis is added in order of axisIndex.
     const axesIndices = keys(axes);
 
-    let alignTo: Axis2D;
     const axisNeedsAlign: Axis2D[] = [];
+    const axisNotNeedsAlign: Axis2D[] = [];
 
-    for (let i = axesIndices.length - 1; i >= 0; i--) { // Reverse order
+    for (let i = 0; i < axesIndices.length; i++) {
         const axis = axes[+axesIndices[i]];
         if (
             isIntervalOrLogScale(axis.scale)
@@ -735,30 +739,42 @@ function prepareAlignToInCoordSysCreate(axes: Record<number, Axis2D>): void {
             && retrieveAxisBreaksOption(axis.model, axis.type, true) == null
             // NOTE: `scale.getTicks()` is not available at this moment. Check it later.
         ) {
-            // Request `alignTicks`.
-            if ((axis.model as AxisBaseModel<NumericAxisBaseOptionCommon>).get('alignTicks')
-                && (axis.model as AxisBaseModel<NumericAxisBaseOptionCommon>).get('interval') == null
-            ) {
-                axisNeedsAlign.push(axis);
-            }
-            else {
-                // `alignTo` the last one that does not request `alignTicks`
-                // (This rule is retained for backward compat).
-                alignTo = axis;
-            }
+            const axisModel = axis.model as AxisBaseModel<ValueAxisBaseOption>;
+            // Request `alignTicks` or `alignZero`.
+            ((axisModel.get('alignTicks') || axisModel.get('alignZero')) && axisModel.get('interval') == null
+                ? axisNeedsAlign : axisNotNeedsAlign
+            ).push(axis);
         }
     };
+    // `alignTo` the first one that does not request `alignTicks` (This rule is retained for backward compat).
     // If all axes has set alignTicks, pick the first one as alignTo.
     // PENDING. Should we find the axis that both set interval, min, max and align to this one?
     // PENDING. Should we allow specifying alignTo via ec option?
-    if (!alignTo) {
-        alignTo = axisNeedsAlign.pop();
-    }
-    if (alignTo) {
-        each(axisNeedsAlign, function (axis) {
+    const candidates = axisNotNeedsAlign.length ? axisNotNeedsAlign : axisNeedsAlign;
+    // But zero can only be aligned to the zero of another value axis.
+    const alignTo = find(candidates, axis => isIntervalScale(axis.scale)
+        && !!find(axisNeedsAlign, other => other !== axis && requestsAlignZero(other))
+    ) || candidates[0];
+
+    each(axisNeedsAlign, function (axis) {
+        if (axis !== alignTo) {
             axis.__alignTo = alignTo;
-        });
+        }
+    });
+}
+
+function requestsAlignZero(axis: Axis2D): boolean {
+    return isIntervalScale(axis.scale) && (axis.model as AxisBaseModel<ValueAxisBaseOption>).get('alignZero');
+}
+
+function needsAlignZero(axis: Axis2D): boolean {
+    const alignToScale = axis.__alignTo.scale;
+    if (!requestsAlignZero(axis) || !isIntervalScale(alignToScale)) {
+        return false;
     }
+    // While a `dataZoom` handle is dragged, the room for zero comes and goes, and so would the alignment.
+    const zoomFixMM = alignToScale.rawExtentInfo.makeFinal().zoomFixMM;
+    return !zoomFixMM[0] && !zoomFixMM[1];
 }
 
 /**

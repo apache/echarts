@@ -130,6 +130,9 @@ interface ScaleRawExtentInternal {
     // See `ScaleRawExtentInfo['setZoomMM']`
     zoomMM: (number | NullUndefined)[];
 
+    // See `ScaleRawExtentInfo['setAlignZeroMM']`
+    alignZeroMM: number[] | NullUndefined;
+
     // See comments of `ScaleExtentFixMinMax`
     fixMM: ScaleExtentFixMinMax;
 
@@ -358,6 +361,7 @@ export class ScaleRawExtentInfo {
             dataMM,
             noZoomEffMM,
             zoomMM: [],
+            alignZeroMM: null,
             fixMM,
             zoomFixMM: [false, false],
             startValue,
@@ -406,6 +410,11 @@ export class ScaleRawExtentInfo {
             effMM[1] = zoomMM[1];
             fixMM[1] = zoomFixMM[1] = true;
         }
+        const alignZeroMM = internal.alignZeroMM;
+        if (alignZeroMM) {
+            effMM[0] = alignZeroMM[0];
+            effMM[1] = alignZeroMM[1];
+        }
         sanitizeExtent(internal, effMM);
 
         return result;
@@ -426,6 +435,15 @@ export class ScaleRawExtentInfo {
      */
     setZoomMM(idxMinMax: 0 | 1, val: number | NullUndefined): void {
         this._i.zoomMM[idxMinMax] = val;
+    }
+
+    /**
+     * Replace the final extent to make room for the zero of the axes that align to this one.
+     * The caller must ensure that it contains the original one, unless the axis is blank.
+     */
+    setAlignZeroMM(mm: number[], fixMM: ScaleExtentFixMinMax): void {
+        this._i.alignZeroMM = mm;
+        this._i.fixMM = fixMM;
     }
 
 }

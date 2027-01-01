@@ -20,20 +20,23 @@
 import {
     getAcceptableTickPrecision,
     isNullableNumberFinite,
-    mathAbs, mathCeil, mathFloor, mathMax, mathRound, nice, NICE_MODE_MIN, quantity, round
+    mathAbs, mathCeil, mathFloor, mathMax, mathMin, mathRound, nice, NICE_MODE_MIN, quantity, round
 } from '../util/number';
 import IntervalScale from '../scale/Interval';
 import LogScale from '../scale/Log';
 import type Scale from '../scale/Scale';
+import type { NullUndefined, ScaleTick } from '../util/types';
 import { updateIntervalOrLogScaleForNiceOrAligned } from './axisHelper';
 import { warn } from '../util/log';
 import {
     increaseInterval, isLogScale, getIntervalPrecision, intervalScaleEnsureValidExtent,
 } from '../scale/helper';
-import { assert } from 'zrender/src/core/util';
-import { adoptScaleRawExtentInfoAndPrepare } from './scaleRawExtentInfo';
+import { assert, each, map } from 'zrender/src/core/util';
+import { adoptScaleRawExtentInfoAndPrepare, ScaleExtentFixMinMax } from './scaleRawExtentInfo';
 import { hasBreaks } from '../scale/break';
 import type Axis from './Axis';
+import type { AxisBaseModel } from './AxisBaseModel';
+import type { ValueAxisBaseOption } from './axisCommonTypes';
 
 
 /**
@@ -43,7 +46,8 @@ import type Axis from './Axis';
  */
 export function scaleCalcAlign(
     targetAxis: Axis,
-    alignToScale: IntervalScale | LogScale
+    alignToScale: IntervalScale | LogScale,
+    alignZeroTo?: Axis | NullUndefined
 ): void {
 
     const targetScale = targetAxis.scale as (IntervalScale | LogScale) & Scale;
@@ -183,6 +187,32 @@ export function scaleCalcAlign(
     const targetOldIntervalExtent = targetIntervalStub.getExtent();
     const targetExtent = intervalScaleEnsureValidExtent(targetOldIntervalExtent, targetMinMaxFixed);
 
+    // Which nice tick of the target should be zero.
+    let zeroSegIdx = alignZeroTo && !targetMinMaxFixed[0] && !targetMinMaxFixed[1]
+        ? findZeroSegIdx(alignToTicks, t0, alignToNiceSegCount) : null;
+    if (zeroSegIdx != null) {
+        const inverseDifferent = isInverseDifferent(alignZeroTo, targetAxis);
+        if (inverseDifferent) {
+            zeroSegIdx = alignToNiceSegCount - zeroSegIdx;
+        }
+        // A not-nice segment alone can be tiny, and the target extent would then be enlarged without limit.
+        const hasRoomBelow = zeroSegIdx > 0;
+        const hasRoomAbove = zeroSegIdx < alignToNiceSegCount;
+        if (!hasRoomAbove && targetOldIntervalExtent[0] === 0 && targetOldIntervalExtent[1] === 0) {
+            // All data are zero, so either side is fine.
+            targetExtent[0] = -1;
+            targetExtent[1] = 0;
+        }
+        if ((!hasRoomBelow && targetExtent[0] < 0) || (!hasRoomAbove && targetExtent[1] > 0)) {
+            zeroSegIdx = null;
+        }
+        else if (inverseDifferent) {
+            const originalT0 = t0;
+            t0 = t1;
+            t1 = originalT0;
+        }
+    }
+
     let min: number;
     let max: number;
     let interval: number;
@@ -261,7 +291,15 @@ export function scaleCalcAlign(
         const targetSpan = targetExtent[1] - targetExtent[0];
         interval = isTargetLogScale
             ? mathMax(quantity(targetSpan), 1)
-            : nice(targetSpan / alignToNiceSegCount, NICE_MODE_MIN);
+            : nice(
+                zeroSegIdx != null
+                    ? mathMax(
+                        targetExtent[0] < 0 ? -targetExtent[0] / (zeroSegIdx + t0) : 0,
+                        targetExtent[1] > 0 ? targetExtent[1] / (alignToNiceSegCount - zeroSegIdx + t1) : 0
+                    )
+                    : targetSpan / alignToNiceSegCount,
+                NICE_MODE_MIN
+            );
         intervalPrecision = getIntervalPrecision(interval);
 
         if (targetMinMaxFixed[0]) {
@@ -288,6 +326,13 @@ export function scaleCalcAlign(
         }
         else {
             loopIncreaseInterval(function () {
+                if (zeroSegIdx != null) {
+                    minNice = round(-interval * zeroSegIdx, intervalPrecision);
+                    maxNice = round(interval * (alignToNiceSegCount - zeroSegIdx), intervalPrecision);
+                    updateMinFromMinNice();
+                    updateMaxFromMaxNice();
+                    return min <= targetExtent[0] && max >= targetExtent[1];
+                }
                 minNice = round(mathCeil(targetExtent[0] / interval) * interval, intervalPrecision);
                 maxNice = round(mathFloor(targetExtent[1] / interval) * interval, intervalPrecision);
                 // NOTE:
@@ -357,4 +402,87 @@ export function scaleCalcAlign(
     if (__DEV__) {
         (targetScale as Scale).freeze();
     }
+}
+
+/**
+ * Extend `alignTo` in proportion, to make room for zero at the same position on `alignTo` and `targetAxes`.
+ * Must be called before the ticks of `alignTo` are calculated.
+ */
+export function scaleExtendForAlignZero(alignTo: Axis, targetAxes: Axis[]): void {
+    const {effMM, fixMM: originalFixMM, isBlank} = alignTo.scale.rawExtentInfo.makeFinal();
+    // The extent is not expanded to a multiple of the specified `interval`, so zero may get off its tick.
+    if ((alignTo.model as AxisBaseModel<ValueAxisBaseOption>).get('interval') != null) {
+        return;
+    }
+
+    // A blank axis has no labels, so its min/max does not matter.
+    const fixMM: ScaleExtentFixMinMax = isBlank ? [false, false] : originalFixMM;
+    let sizes = isBlank ? [0, 0] : getSizesAroundZero(effMM);
+    const ratios = getRatiosAroundZero(sizes);
+    let hasTarget = false;
+
+    each(targetAxes, function (axis) {
+        const extentInfo = axis.scale.rawExtentInfo.makeFinal();
+        if (extentInfo.isBlank || extentInfo.fixMM[0] || extentInfo.fixMM[1]) {
+            return;
+        }
+        hasTarget = true;
+        const targetRatios = getRatiosAroundZero(getSizesAroundZero(extentInfo.effMM));
+        if (isInverseDifferent(alignTo, axis)) {
+            targetRatios.reverse();
+        }
+        ratios[0] = mathMax(ratios[0], targetRatios[0]);
+        ratios[1] = mathMax(ratios[1], targetRatios[1]);
+    });
+    if (!hasTarget) {
+        return;
+    }
+
+    if (!sizes[0] && !sizes[1] && !fixMM[0] && !fixMM[1]) {
+        sizes = ratios;
+    }
+    // If there is some room already, a small extension is not worth the extra tick it may add.
+    const tolerance = (sizes[0] + sizes[1]) / 10;
+    const extended = map(sizes, function (size, idx) {
+        const oppositeSize = sizes[1 - idx];
+        const needed = mathMin(
+            oppositeSize * ratios[idx] / ratios[1 - idx],
+            // Otherwise the interval may get larger than the fixed side, and no tick is left there.
+            fixMM[1 - idx] ? oppositeSize : Infinity
+        );
+        return fixMM[idx] ? effMM[idx]
+            : (idx ? 1 : -1) * (needed > size + (size && tolerance) ? needed : size);
+    });
+
+    alignTo.scale.rawExtentInfo.setAlignZeroMM(extended, fixMM);
+}
+
+/**
+ * @return The size of the part below zero and of the part above zero.
+ */
+function getSizesAroundZero(extent: number[]): number[] {
+    return [mathMax(-extent[0], 0), mathMax(extent[1], 0)];
+}
+
+function getRatiosAroundZero(sizes: number[]): number[] {
+    const span = sizes[0] + sizes[1] || 1;
+    return [sizes[0] / span, sizes[1] / span];
+}
+
+function isInverseDifferent(axis1: Axis, axis2: Axis): boolean {
+    return !axis1.inverse !== !axis2.inverse;
+}
+
+/**
+ * @return The index of the nice tick that is zero.
+ */
+function findZeroSegIdx(alignToTicks: ScaleTick[], t0: number, niceSegCount: number): number | NullUndefined {
+    let zeroSegIdx: number | NullUndefined;
+    each(alignToTicks, function (tick, idx) {
+        const segIdx = t0 ? idx - 1 : idx;
+        if (tick.value === 0 && segIdx <= niceSegCount) {
+            zeroSegIdx = segIdx;
+        }
+    });
+    return zeroSegIdx;
 }
