@@ -489,13 +489,15 @@ export function blurSeries(
                 singleEnterBlur(child);
             });
 
-            if (isArrayLike(focus)) {
-                leaveBlurOfIndices(seriesModel.getData(), focus as ArrayLike<number>);
-            }
-            else if (isObject(focus)) {
-                const dataTypes = keys(focus);
-                for (let d = 0; d < dataTypes.length; d++) {
-                    leaveBlurOfIndices(seriesModel.getData(dataTypes[d] as SeriesDataType), focus[dataTypes[d]]);
+            if (sameSeries) {
+                if (isArrayLike(focus)) {
+                    leaveBlurOfIndices(seriesModel.getData(), focus as ArrayLike<number>);
+                }
+                else if (isObject(focus)) {
+                    const dataTypes = keys(focus);
+                    for (let d = 0; d < dataTypes.length; d++) {
+                        leaveBlurOfIndices(seriesModel.getData(dataTypes[d] as SeriesDataType), focus[dataTypes[d]]);
+                    }
                 }
             }
 
@@ -548,6 +550,13 @@ export function blurSeriesFromHighlightPayload(
     api: ExtensionAPI
 ) {
     const seriesIndex = seriesModel.seriesIndex;
+    if (seriesModel.getHighlightFocusFromPayload) {
+        const customFocus = seriesModel.getHighlightFocusFromPayload(payload);
+        if (customFocus) {
+            blurSeries(seriesIndex, customFocus.focus, customFocus.blurScope, api);
+            return;
+        }
+    }
     const data = seriesModel.getData(payload.dataType);
     if (!data) {
         if (__DEV__) {
@@ -555,10 +564,29 @@ export function blurSeriesFromHighlightPayload(
         }
         return;
     }
-    let dataIndex = queryDataIndex(data, payload);
-    // Pick the first one if there is multiple/none exists.
-    dataIndex = (isArray(dataIndex) ? dataIndex[0] : dataIndex) || 0;
-    let el = data.getItemGraphicEl(dataIndex as number);
+    const rawDataIndex = queryDataIndex(data, payload);
+    let dataIndex: number;
+    if (rawDataIndex == null) {
+        dataIndex = 0;
+    }
+    else if (isArray(rawDataIndex)) {
+        for (let i = 0; i < rawDataIndex.length; i++) {
+            if (rawDataIndex[i] >= 0) {
+                dataIndex = rawDataIndex[i];
+                break;
+            }
+        }
+        if (dataIndex == null) {
+            return;
+        }
+    }
+    else if (rawDataIndex >= 0) {
+        dataIndex = rawDataIndex;
+    }
+    else {
+        return;
+    }
+    let el = data.getItemGraphicEl(dataIndex);
     if (!el) {
         const count = data.count();
         let current = 0;

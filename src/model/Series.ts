@@ -32,6 +32,10 @@ import {
     ColorBy,
     StatesOptionMixin,
     DimensionLoose,
+    HighlightPayload,
+    InnerFocus,
+    BlurScope,
+    NullUndefined,
 } from '../util/types';
 import ComponentModel, { ComponentModelConstructor } from './Component';
 import {PaletteMixin} from './mixin/palette';
@@ -144,6 +148,11 @@ interface SeriesModel {
     ): boolean;
 
     enableAriaDecal(): void;
+
+    getHighlightFocusFromPayload(payload: HighlightPayload): {
+        focus: InnerFocus;
+        blurScope?: BlurScope;
+    } | NullUndefined;
 }
 
 class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentModel<Opt> {
