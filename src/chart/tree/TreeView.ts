@@ -524,12 +524,15 @@ function drawEdge(
                     edge = symbolEl.__edge = new TreePath({
                         shape: {
                             parentPoint: [targetLayout.x, targetLayout.y],
-                            childPoints: [[targetLayout.x, targetLayout.y]],
-                            orient: orient,
-                            forkPosition: edgeForkPosition
+                            childPoints: [[targetLayout.x, targetLayout.y]]
                         }
                     });
                 }
+                // Only interpolate the points. The fork position can be a string.
+                (edge as TreePath).setShape({
+                    orient: orient,
+                    forkPosition: edgeForkPosition
+                });
                 graphic.updateProps(edge as Path, {
                     shape: {
                         parentPoint: [targetLayout.x, targetLayout.y],
