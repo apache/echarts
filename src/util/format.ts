@@ -183,6 +183,7 @@ interface GetTooltipMarkerOpt {
     // id name for marker. If only one marker is in a rich text, this can be omitted.
     // By default: 'markerX'
     markerId?: string;
+    opacity?: number;
 }
 // Only support color string
 export function getTooltipMarker(color: ColorString, extraCssText?: string): TooltipMarker;
@@ -196,20 +197,27 @@ export function getTooltipMarker(inOpt: ColorString | GetTooltipMarkerOpt, extra
     const type = opt.type;
     extraCssText = opt.extraCssText;
     const renderMode = opt.renderMode || 'html';
+    const rawOpacity = opt.opacity;
+    const opacity = zrUtil.isNumber(rawOpacity) && isFinite(rawOpacity)
+        ? Math.max(0, Math.min(1, rawOpacity))
+        : null;
 
     if (!color) {
         return '';
     }
 
     if (renderMode === 'html') {
+        const opacityCss = opacity != null && opacity !== 1
+            ? 'opacity:' + opacity + ';'
+            : '';
         return type === 'subItem'
         ? '<span style="display:inline-block;vertical-align:middle;margin-right:8px;margin-left:3px;'
             + 'border-radius:4px;width:4px;height:4px;background-color:'
             // Only support string
-            + encodeHTML(color) + ';' + (extraCssText || '') + '"></span>'
+            + encodeHTML(color) + ';' + opacityCss + (extraCssText || '') + '"></span>'
         : '<span style="display:inline-block;margin-right:4px;'
             + 'border-radius:10px;width:10px;height:10px;background-color:'
-            + encodeHTML(color) + ';' + (extraCssText || '') + '"></span>';
+            + encodeHTML(color) + ';' + opacityCss + (extraCssText || '') + '"></span>';
     }
     else {
         // Should better not to auto generate style name by auto-increment number here.
@@ -217,22 +225,26 @@ export function getTooltipMarker(inOpt: ColorString | GetTooltipMarkerOpt, extra
         // called repeatedly when mouse move and the auto-increment number increases fast.
         // Users can make their own style name by theirselves, make it unique and readable.
         const markerId = opt.markerId || 'markerX';
+        const style: Dictionary<unknown> = type === 'subItem'
+            ? {
+                width: 4,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: color
+            }
+            : {
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                backgroundColor: color
+            };
+        if (opacity != null && opacity !== 1) {
+            style.opacity = opacity;
+        }
         return {
             renderMode: renderMode,
             content: '{' + markerId + '|}  ',
-            style: type === 'subItem'
-                ? {
-                    width: 4,
-                    height: 4,
-                    borderRadius: 2,
-                    backgroundColor: color
-                }
-                : {
-                    width: 10,
-                    height: 10,
-                    borderRadius: 5,
-                    backgroundColor: color
-                }
+            style: style
         };
     }
 }

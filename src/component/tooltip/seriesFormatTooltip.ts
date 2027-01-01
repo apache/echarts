@@ -22,6 +22,7 @@ import { trim, isArray, each, reduce } from 'zrender/src/core/util';
 import { DimensionName, DimensionType, ColorString } from '../../util/types';
 import {
     retrieveVisualColorForTooltipMarker,
+    retrieveOpacityForTooltipMarker,
     TooltipMarkupBlockFragment,
     createTooltipMarkup,
     TooltipMarkupSection
@@ -47,6 +48,7 @@ export function defaultSeriesFormatTooltip(opt: {
     const value = series.getRawValue(dataIndex) as any;
     const isValueArr = isArray(value);
     const markerColor = retrieveVisualColorForTooltipMarker(series, dataIndex);
+    const markerOpacity = retrieveOpacityForTooltipMarker(series, dataIndex);
 
     // Complicated rule for pretty tooltip.
     let inlineValue;
@@ -54,7 +56,9 @@ export function defaultSeriesFormatTooltip(opt: {
     let subBlocks: TooltipMarkupBlockFragment[];
     let sortParam: unknown;
     if (tooltipDimLen > 1 || (isValueArr && !tooltipDimLen)) {
-        const formatArrResult = formatTooltipArrayValue(value, series, dataIndex, tooltipDims, markerColor);
+        const formatArrResult = formatTooltipArrayValue(
+            value, series, dataIndex, tooltipDims, markerColor, markerOpacity
+        );
         inlineValue = formatArrResult.inlineValues;
         inlineValueType = formatArrResult.inlineValueTypes;
         subBlocks = formatArrResult.blocks;
@@ -86,6 +90,7 @@ export function defaultSeriesFormatTooltip(opt: {
             createTooltipMarkup('nameValue', {
                 markerType: 'item',
                 markerColor: markerColor,
+                markerOpacity: markerOpacity,
                 // Do not mix display seriesName and itemName in one tooltip,
                 // which might confuses users.
                 name: inlineName,
@@ -105,7 +110,8 @@ function formatTooltipArrayValue(
     series: SeriesModel,
     dataIndex: number,
     tooltipDims: DimensionName[],
-    colorStr: ColorString
+    colorStr: ColorString,
+    markerOpacity?: number
 ): {
     inlineValues: unknown[];
     inlineValueTypes: DimensionType[];
@@ -140,6 +146,7 @@ function formatTooltipArrayValue(
             blocks.push(createTooltipMarkup('nameValue', {
                 markerType: 'subItem',
                 markerColor: colorStr,
+                markerOpacity: markerOpacity,
                 name: dimInfo.displayName,
                 value: val,
                 valueType: dimInfo.type

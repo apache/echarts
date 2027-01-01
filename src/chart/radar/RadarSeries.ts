@@ -40,7 +40,7 @@ import GlobalModel from '../../model/Global';
 import SeriesData from '../../data/SeriesData';
 import Radar from '../../coord/radar/Radar';
 import {
-    createTooltipMarkup, retrieveVisualColorForTooltipMarker
+    createTooltipMarkup, retrieveVisualColorForTooltipMarker, retrieveOpacityForTooltipMarker
 } from '../../component/tooltip/tooltipMarkup';
 
 type RadarSeriesDataValue = OptionDataValue[];
@@ -113,6 +113,7 @@ class RadarSeriesModel extends SeriesModel<RadarSeriesOption> {
         const name = this.getData().getName(dataIndex);
         const nameToDisplay = name === '' ? this.name : name;
         const markerColor = retrieveVisualColorForTooltipMarker(this, dataIndex);
+        const markerOpacity = retrieveOpacityForTooltipMarker(this, dataIndex);
 
         return createTooltipMarkup('section', {
             header: nameToDisplay,
@@ -122,6 +123,7 @@ class RadarSeriesModel extends SeriesModel<RadarSeriesOption> {
                 return createTooltipMarkup('nameValue', {
                     markerType: 'subItem',
                     markerColor: markerColor,
+                    markerOpacity: markerOpacity,
                     name: axis.name,
                     value: val,
                     sortParam: val
