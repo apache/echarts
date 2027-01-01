@@ -197,12 +197,48 @@ const LABEL_LAYOUT_PROPS = ['x', 'y', 'rotation'];
 class LabelManager {
 
     private _labelList: LabelDesc[] = [];
+    private _hideOverlapLabels: LabelLayoutWithGeometry[] = [];
     private _chartViewList: ChartView[] = [];
 
     constructor() {}
 
     clearLabels() {
+        // Restore `ignore` modified by `hideOverlap` before clearing the list,
+        // because views that reuse textContent without resetting `ignore`
+        // (such as custom series, #15989) or series skipped on partial updates
+        // would otherwise capture `label.ignore = true` as `defaultAttr.ignore`
+        // on the next layout pass.
+        // Track the labels actually passed to `hideOverlap` in `layout()` instead
+        // of re-reading `layoutOption.hideOverlap`, because `seriesModel.mergeOption`
+        // can mutate `seriesModel.option.labelLayout` in place (e.g. `hideOverlap: false`)
+        // before `clearLabels()` runs.
+        for (let i = 0; i < this._hideOverlapLabels.length; i++) {
+            const labelItem = this._hideOverlapLabels[i];
+            const defaultAttr = labelItem.defaultAttr;
+            const label = labelItem.label;
+            const hostEl = label.__hostTarget;
+            if (hostEl && hostEl.__zr && isElementRemoved(hostEl)) {
+                continue;
+            }
+            // Skip components explicitly detached via removeTextContent()/removeTextGuideLine()
+            // (`__hostTarget === null`), while still restoring elements temporarily removed by
+            // ChartView.remove() (`hostEl.__zr === null`) that CustomChartView._data retains.
+            if (hostEl !== null && !defaultAttr.ignore) {
+                if (label.hasState()) {
+                    label.clearStates(true);
+                }
+                label.attr('ignore', defaultAttr.ignore);
+            }
+            const labelLine = labelItem.labelLine;
+            if (labelLine && labelLine.__hostTarget !== null && !defaultAttr.labelGuideIgnore) {
+                if (labelLine.hasState()) {
+                    labelLine.clearStates(true);
+                }
+                labelLine.attr('ignore', defaultAttr.labelGuideIgnore);
+            }
+        }
         this._labelList = [];
+        this._hideOverlapLabels = [];
         this._chartViewList = [];
     }
 
@@ -466,6 +502,7 @@ class LabelManager {
 
         restoreIgnore(labelsNeedsHideOverlap);
         hideOverlap(labelsNeedsHideOverlap);
+        this._hideOverlapLabels = labelsNeedsHideOverlap;
     }
 
     /**
