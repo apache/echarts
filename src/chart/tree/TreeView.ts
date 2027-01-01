@@ -469,7 +469,7 @@ function updateNode(
                 // TODO: A bit tricky.
                 const parentEl = node.parentNode
                     && data.getItemGraphicEl(node.parentNode.dataIndex);
-                if (!(parentEl && (parentEl as ECElement).hoverState === HOVER_STATE_BLUR)) {
+                if (symbolEl.__edge && !(parentEl && (parentEl as ECElement).hoverState === HOVER_STATE_BLUR)) {
                     setStatesFlag(symbolEl.__edge, toState);
                 }
             }
@@ -590,6 +590,8 @@ function removeNodeEdge(
     const curvature = seriesModel.get(['lineStyle', 'curveness']);
 
     if (edge) {
+        (edge === symbolEl.__edge ? symbolEl : sourceSymbolEl).__edge = null;
+
         if (edgeShape === 'curve') {
             graphic.removeElement(edge as Path, {
                 shape: getEdgeShape(
