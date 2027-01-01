@@ -255,6 +255,22 @@ export class SourceManager {
                 resultSourceList = result.sourceList;
                 upstreamSignList = result.upstreamSignList;
             }
+            // The upstream dataset is declared but not found. Do not treat this dataset as a root
+            // dataset, otherwise an obscure "invalid sourceFormat" error is thrown later.
+            else if (isUpstreamDatasetRequired(datasetModel)) {
+                let errMsg = '';
+                if (__DEV__) {
+                    const fromDatasetId = datasetModel.get('fromDatasetId', true);
+                    errMsg = 'Can not find the upstream dataset of the dataset (index: '
+                        + datasetModel.componentIndex + ') by '
+                        + (fromDatasetId != null
+                            ? '`fromDatasetId`: "' + fromDatasetId + '"'
+                            : '`fromDatasetIndex`: ' + datasetModel.get('fromDatasetIndex', true)
+                        )
+                        + '.';
+                }
+                doThrow(errMsg);
+            }
             // Is root dataset.
             else {
                 const sourceData = datasetModel.get('source', true);
@@ -471,6 +487,14 @@ export class SourceManager {
 export function disableTransformOptionMerge(datasetModel: DatasetModel): void {
     const transformOption = datasetModel.option.transform;
     transformOption && setAsPrimitive(datasetModel.option.transform);
+}
+
+/**
+ * Whether the dataset is declared to be based on an upstream dataset.
+ * Keep the same rule as `queryDatasetUpstreamDatasetModels`.
+ */
+function isUpstreamDatasetRequired(datasetModel: DatasetModel): boolean {
+    return !!(datasetModel.get('transform', true) || datasetModel.get('fromTransformResult', true));
 }
 
 function isSeries(sourceHost: SourceManager['_sourceHost']): sourceHost is SeriesEncodableModel {
