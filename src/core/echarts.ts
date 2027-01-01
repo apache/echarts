@@ -979,34 +979,49 @@ class ECharts extends Eventful<ECEventDefinition> {
         }
 
         opts = opts || {};
-        const excludeComponents = opts.excludeComponents;
+        return this._renderWithoutComponents(opts.excludeComponents, () => (
+            this._zr.painter.getType() === 'svg'
+                ? this.getSvgDataURL()
+                : this.renderToCanvas(opts).toDataURL(
+                    'image/' + (opts.type || 'png')
+                )
+        ));
+    }
+
+    /**
+     * Hide the given components while `render` is running.
+     */
+    private _renderWithoutComponents<T>(excludeComponents: string[], render: () => T): T {
         const ecModel = this._model;
         const excludesComponentViews: ComponentView[] = [];
         const self = this;
 
-        each(excludeComponents, function (componentType) {
+        // A connected chart may not have an option yet.
+        ecModel && each(excludeComponents, function (componentType) {
             ecModel.eachComponent({
                 mainType: componentType
             }, function (component) {
                 const view = self._componentsMap[component.__viewId];
-                if (!view.group.ignore) {
+                if (view && !view.group.ignore) {
                     excludesComponentViews.push(view);
                     view.group.ignore = true;
                 }
             });
         });
 
-        const url = this._zr.painter.getType() === 'svg'
-            ? this.getSvgDataURL()
-            : this.renderToCanvas(opts).toDataURL(
-                'image/' + (opts.type || 'png')
-            );
-
-        each(excludesComponentViews, function (view) {
-            view.group.ignore = false;
-        });
-
-        return url;
+        try {
+            return render();
+        }
+        finally {
+            each(excludesComponentViews, function (view) {
+                view.group.ignore = false;
+            });
+            // Rendering to canvas may repaint the chart itself without these components.
+            const painter = this._zr.painter;
+            if (excludesComponentViews.length && painter.getType() === 'canvas') {
+                painter.refresh();
+            }
+        }
     }
 
     getConnectedDataURL(opts?: {
@@ -1043,7 +1058,9 @@ class ECharts extends Eventful<ECEventDefinition> {
                 if (chart.group === groupId) {
                     const canvas = isSvg
                         ? (chart.getZr().painter as SVGPainter).getSvgDom().innerHTML
-                        : chart.renderToCanvas(clone(opts));
+                        : chart._renderWithoutComponents(opts.excludeComponents, function () {
+                            return chart.renderToCanvas(clone(opts));
+                        });
                     const boundingRect = chart.getDom().getBoundingClientRect();
                     left = mathMin(boundingRect.left, left);
                     top = mathMin(boundingRect.top, top);
