@@ -645,6 +645,13 @@ class ECharts extends Eventful<ECEventDefinition> {
                 throw e;
             }
 
+            // The pending update has been performed. End the EC cycle and clear the pending
+            // update before the flush below, so that `rendered` and `finished` are triggered
+            // outside EC_CYCLE (see EC_CYCLE), and `finished` is not delayed to an extra repaint
+            // by a stale pending update (see `bindRenderedEvent`).
+            this[IN_EC_CYCLE_KEY] = false;
+            this[PENDING_UPDATE] = null;
+
             // At present, in each frame, zrender performs:
             //   (1) animation step forward.
             //   (2) trigger('frame') (where this `_onframe` is called)
@@ -652,9 +659,6 @@ class ECharts extends Eventful<ECEventDefinition> {
             // If we do nothing here, since we use `setToFinal: true`, the step (3) above
             // will render the final state of the elements before the real animation started.
             this._zr.flush();
-
-            this[IN_EC_CYCLE_KEY] = false;
-            this[PENDING_UPDATE] = null;
 
             flushPendingActions.call(this, silent);
             triggerUpdatedEvent.call(this, silent);
@@ -805,6 +809,10 @@ class ECharts extends Eventful<ECEventDefinition> {
                 throw e;
             }
 
+            // A previous lazy update (if any) has been performed by the update above.
+            // Clear it before flush, otherwise `finished` is only triggered after an extra repaint.
+            this[PENDING_UPDATE] = null;
+
             // Ensure zr refresh sychronously, and then pixel in canvas can be
             // fetched after `setOption`.
             if (!this._ssr) {
@@ -812,7 +820,6 @@ class ECharts extends Eventful<ECEventDefinition> {
                 this._zr.flush();
             }
 
-            this[PENDING_UPDATE] = null;
             this[IN_EC_CYCLE_KEY] = false;
 
             flushPendingActions.call(this, silent);
