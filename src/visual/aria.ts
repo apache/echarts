@@ -158,8 +158,8 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
         }
 
         const seriesCnt = ecModel.getSeriesCount();
-        const maxDataCnt = labelModel.get(['data', 'maxCount']) || 10;
-        const maxSeriesCnt = labelModel.get(['series', 'maxCount']) || 10;
+        const maxDataCnt = labelModel.get(['data', 'maxCount']) ?? 10;
+        const maxSeriesCnt = labelModel.get(['series', 'maxCount']) ?? 10;
         const displaySeriesCnt = Math.min(seriesCnt, maxSeriesCnt);
 
         let ariaLabel;
@@ -201,6 +201,11 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
                         seriesType: getSeriesTypeName(seriesModel.subType as SeriesTypes)
                     });
 
+                    if (maxDataCnt === 0) {
+                        seriesLabels.push(seriesLabel);
+                        return;
+                    }
+
                     const data = seriesModel.getData();
                     if (data.count() > maxDataCnt) {
                         // Show part of data
@@ -238,10 +243,12 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
                 }
             });
 
-            const separatorModel = labelModel.getModel(['series', 'multiple', 'separator']);
-            const middleSeparator = separatorModel.get('middle');
-            const endSeparator = separatorModel.get('end');
-            ariaLabel += seriesLabels.join(middleSeparator) + endSeparator;
+            if (displaySeriesCnt > 0) {
+                const separatorModel = labelModel.getModel(['series', 'multiple', 'separator']);
+                const middleSeparator = separatorModel.get('middle');
+                const endSeparator = separatorModel.get('end');
+                ariaLabel += seriesLabels.join(middleSeparator) + endSeparator;
+            }
 
             dom.setAttribute('aria-label', ariaLabel);
         }
