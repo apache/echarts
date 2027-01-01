@@ -355,7 +355,9 @@ const iterator: TaskDataIterator = (function () {
     let current: number;
     let modBy: number;
     let modDataCount: number;
-    let winCount: number;
+    let groupSize: number;
+    let longGroupCount: number;
+    let longGroupEnd: number;
 
     const it: TaskDataIterator = {
         reset: function (s: number, e: number, sStep: number, sCount: number): void {
@@ -364,9 +366,14 @@ const iterator: TaskDataIterator = (function () {
 
             modBy = sStep;
             modDataCount = sCount;
-            winCount = Math.ceil(modDataCount / modBy);
-
-            it.next = (modBy > 1 && modDataCount > 0) ? modNext : sequentialNext;
+            it.next = sequentialNext;
+            if (modBy > 1 && modBy < modDataCount) {
+                // Each remainder forms a group. The first N % modBy groups have one more item.
+                groupSize = Math.floor(modDataCount / modBy);
+                longGroupCount = modDataCount % modBy;
+                longGroupEnd = longGroupCount * (groupSize + 1);
+                it.next = modNext;
+            }
         }
     };
 
@@ -377,16 +384,15 @@ const iterator: TaskDataIterator = (function () {
     }
 
     function modNext(): number {
-        const dataIndex = (current % winCount) * modBy + Math.ceil(current / winCount);
-        const result = current >= end
-            ? null
-            : dataIndex < modDataCount
-            ? dataIndex
-            // If modDataCount is smaller than data.count() (consider `appendData` case),
-            // Use normal linear rendering mode.
-            : current;
-        current++;
-        return result;
+        // Process appended data in order after the original modulo groups.
+        if (current >= end || current >= modDataCount) {
+            return sequentialNext();
+        }
+        const isLong = current < longGroupEnd;
+        const size = isLong ? groupSize + 1 : groupSize;
+        // For short groups, discount the extra item in each preceding long group.
+        const position = current++ - (isLong ? 0 : longGroupCount);
+        return (position % size) * modBy + Math.floor(position / size);
     }
 })();
 
