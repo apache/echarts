@@ -273,7 +273,8 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
 
     mergeOption(option: Ops, ecModel: GlobalModel) {
         super.mergeOption(option, ecModel);
-        this._updateSelector(option);
+        // `option` has been merged into `this.option`, which is the one to be normalized.
+        this._updateSelector(this.option);
     }
 
     private _updateSelector(option: Ops) {
