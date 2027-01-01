@@ -27,7 +27,7 @@ import CartesianAxisModel from '../../coord/cartesian/AxisModel';
 import GridModel from '../../coord/cartesian/GridModel';
 import { Payload } from '../../util/types';
 import { getAxisBreakHelper } from './axisBreakHelper';
-import { shouldAxisShow } from '../../coord/axisHelper';
+import { createAxisTickAnidAllocator, shouldAxisShow } from '../../coord/axisHelper';
 
 const selfBuilderAttrs = [
     'splitArea', 'splitLine', 'minorSplitLine', 'breakArea'
@@ -124,15 +124,15 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
         const p1 = [];
         const p2 = [];
 
+        const nextAnid = createAxisTickAnidAllocator(axis, 'line');
         const lineStyle = lineStyleModel.getLineStyle();
         for (let i = 0; i < ticksCoords.length; i++) {
             const tickCoord = axis.toGlobalCoord(ticksCoords[i].coord);
+            const anid = nextAnid(ticksCoords[i].tickValue);
 
             if ((i === 0 && !showMinLine) || (i === ticksCoords.length - 1 && !showMaxLine)) {
                 continue;
             }
-
-            const tickValue = ticksCoords[i].tickValue;
 
             if (isHorizontal) {
                 p1[0] = tickCoord;
@@ -149,7 +149,7 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
 
             const colorIndex = (lineCount++) % lineColors.length;
             const line = new graphic.Line({
-                anid: tickValue != null ? 'line_' + tickValue : null,
+                anid: anid,
                 autoBatch: true,
                 shape: {
                     x1: p1[0],

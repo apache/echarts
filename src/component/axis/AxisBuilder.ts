@@ -33,6 +33,7 @@ import {createSymbol, normalizeSymbolOffset} from '../../util/symbol';
 import * as matrixUtil from 'zrender/src/core/matrix';
 import {applyTransform as v2ApplyTransform} from 'zrender/src/core/vector';
 import {
+    createAxisTickAnidAllocator,
     getTickValueOutermost,
     isNameLocationCenter, shouldShowAllLabels,
 } from '../../coord/axisHelper';
@@ -74,7 +75,7 @@ import {
     AxisLabelInfoDetermined,
     AxisLabelsComputingContext, AxisTickLabelComputingKind, createAxisLabelsComputingContext
 } from '../../coord/axisTickLabelBuilder';
-import { AxisTickCoord } from '../../coord/Axis';
+import Axis, { AxisTickCoord } from '../../coord/Axis';
 import { isOrdinalScale, isTimeScale } from '../../scale/helper';
 
 
@@ -1185,6 +1186,7 @@ function ignoreEl(el: Element) {
 }
 
 function createTicks(
+    axis: Axis,
     ticksCoords: AxisTickCoord[],
     tickTransform: matrixUtil.MatrixArray,
     tickEndCoord: number,
@@ -1194,6 +1196,7 @@ function createTicks(
     const tickEls = [];
     const pt1: number[] = [];
     const pt2: number[] = [];
+    const nextAnid = createAxisTickAnidAllocator(axis, anidPrefix);
     for (let i = 0; i < ticksCoords.length; i++) {
         const tickCoord = ticksCoords[i].coord;
 
@@ -1220,7 +1223,7 @@ function createTicks(
             silent: true
         });
         graphic.subPixelOptimizeLine(tickEl.shape, tickEl.style.lineWidth);
-        tickEl.anid = anidPrefix + '_' + ticksCoords[i].tickValue;
+        tickEl.anid = nextAnid(ticksCoords[i].tickValue);
         tickEls.push(tickEl);
 
         const inner = getTickInner(tickEl);
@@ -1256,7 +1259,7 @@ function buildAxisMajorTicks(
 
     const ticksCoords = axis.getTicksCoords();
 
-    const ticksEls = createTicks(ticksCoords, transformGroup.transform, tickEndCoord, defaults(
+    const ticksEls = createTicks(axis, ticksCoords, transformGroup.transform, tickEndCoord, defaults(
         lineStyleModel.getLineStyle(),
         {
             stroke: axisModel.get(['axisLine', 'lineStyle', 'color'])
@@ -1305,7 +1308,7 @@ function buildAxisMinorTicks(
 
     for (let i = 0; i < minorTicksCoords.length; i++) {
         const minorTicksEls = createTicks(
-            minorTicksCoords[i], transformGroup.transform, tickEndCoord, minorTickLineStyle, 'minorticks_' + i
+            axis, minorTicksCoords[i], transformGroup.transform, tickEndCoord, minorTickLineStyle, 'minorticks_' + i
         );
         for (let k = 0; k < minorTicksEls.length; k++) {
             group.add(minorTicksEls[k]);
@@ -1374,6 +1377,7 @@ function buildAxisLabel(
     const rawCategoryData = axisModel.getCategories && axisModel.getCategories(true);
 
     const labelEls: graphic.Text[] = [];
+    const nextAnid = createAxisTickAnidAllocator(axis, 'label', false);
     const triggerEvent = axisModel.get('triggerEvent');
     let z2Min = Infinity;
     let z2Max = -Infinity;
@@ -1463,7 +1467,7 @@ function buildAxisLabel(
             })
         });
 
-        textEl.anid = 'label_' + tickValue;
+        textEl.anid = nextAnid(labelItemTick.value);
 
         const inner = getLabelInner(textEl);
         inner.labelInfo = labelItem;

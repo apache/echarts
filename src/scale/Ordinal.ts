@@ -305,6 +305,10 @@ class OrdinalScale extends Scale<OrdinalScale> {
             : tickValue;
     }
 
+    isSorted(): boolean {
+        return this._ordinalNumbersByTick != null;
+    }
+
     /**
      * Get item on tick
      */

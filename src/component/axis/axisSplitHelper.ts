@@ -27,6 +27,7 @@ import type SingleAxisModel from '../../coord/single/AxisModel';
 import type CartesianAxisModel from '../../coord/cartesian/AxisModel';
 import AxisView from './AxisView';
 import type { AxisBaseModel } from '../../coord/AxisBaseModel';
+import { createAxisTickAnidAllocator } from '../../coord/axisHelper';
 
 const inner = makeInner<{
     // Hash map of color index
@@ -61,6 +62,9 @@ export function rectCoordAxisBuildSplitArea(
         return;
     }
 
+    const nextAnid = createAxisTickAnidAllocator(axis, 'area');
+    const tickAnids = zrUtil.map(ticksCoords, item => nextAnid(item.tickValue));
+
     // For Making appropriate splitArea animation, the color and anid
     // should be corresponding to previous one if possible.
     const areaColorsLen = areaColors.length;
@@ -69,7 +73,8 @@ export function rectCoordAxisBuildSplitArea(
     let colorIndex = 0;
     if (lastSplitAreaColors) {
         for (let i = 0; i < ticksCoords.length; i++) {
-            const cIndex = lastSplitAreaColors.get(ticksCoords[i].tickValue);
+            const anid = tickAnids[i];
+            const cIndex = anid != null ? lastSplitAreaColors.get(anid) : null;
             if (cIndex != null) {
                 colorIndex = (cIndex + (areaColorsLen - 1) * i) % areaColorsLen;
                 break;
@@ -104,10 +109,10 @@ export function rectCoordAxisBuildSplitArea(
             prev = y + height;
         }
 
-        const tickValue = ticksCoords[i - 1].tickValue;
-        tickValue != null && newSplitAreaColors.set(tickValue, colorIndex);
+        const anid = tickAnids[i - 1];
+        anid != null && newSplitAreaColors.set(anid, colorIndex);
         axisGroup.add(new graphic.Rect({
-            anid: tickValue != null ? 'area_' + tickValue : null,
+            anid: anid,
             shape: {
                 x: x,
                 y: y,
