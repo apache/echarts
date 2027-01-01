@@ -446,7 +446,10 @@ function getMillisecondsInterval(approxInterval: number) {
 // that month to make ticks "nice".
 function getFirstTimestampOfUnit(timestamp: number, unitName: TimeUnit, isUTC: boolean) {
     const upperUnitIdx = Math.max(0, indexOf(primaryTimeUnits, unitName) - 1);
-    return roundTime(new Date(timestamp), primaryTimeUnits[upperUnitIdx], isUTC).getTime();
+    const upperUnit = primaryTimeUnits[upperUnitIdx];
+    // Seconds and minutes have the same boundaries in local time and UTC.
+    // Local setters would move a repeated time back to its first occurrence.
+    return roundTime(new Date(timestamp), upperUnit, isUTC || upperUnit === 'second' || upperUnit === 'minute').getTime();
 }
 
 function createEstimateNiceMultiple(
@@ -600,20 +603,21 @@ function createIntervalTicks(
                     getterName = hoursGetterName(isUTC);
                     setterName = hoursSetterName(isUTC);
                     break;
+                // Advance elapsed sub-hour units without resetting the local DST offset.
                 case 'minute':
                     interval = getMinutesAndSecondsInterval(approxInterval, true);
-                    getterName = minutesGetterName(isUTC);
-                    setterName = minutesSetterName(isUTC);
+                    getterName = minutesGetterName(true);
+                    setterName = minutesSetterName(true);
                     break;
                 case 'second':
                     interval = getMinutesAndSecondsInterval(approxInterval, false);
-                    getterName = secondsGetterName(isUTC);
-                    setterName = secondsSetterName(isUTC);
+                    getterName = secondsGetterName(true);
+                    setterName = secondsSetterName(true);
                     break;
                 case 'millisecond':
                     interval = getMillisecondsInterval(approxInterval);
-                    getterName = millisecondsGetterName(isUTC);
-                    setterName = millisecondsSetterName(isUTC);
+                    getterName = millisecondsGetterName(true);
+                    setterName = millisecondsSetterName(true);
                     break;
             }
 
