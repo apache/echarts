@@ -517,12 +517,15 @@ class MapDraw {
         this._controller.disable();
     }
 
-    findHighDownDispatchers(name: string, geoModel: GeoModel): Element[] {
+    findHighDownDispatchers(name: string, mapOrGeoModel: MapOrGeoModel): Element[] {
         if (name == null) {
             return [];
         }
 
-        const geo = geoModel.coordinateSystem;
+        const geo = mapOrGeoModel && mapOrGeoModel.coordinateSystem;
+        if (!geo) {
+            return [];
+        }
 
         if (geo.resourceType === 'geoJSON') {
             const regionsGroupByName = this._regionsGroupByName;
@@ -534,6 +537,8 @@ class MapDraw {
         else if (geo.resourceType === 'geoSVG') {
             return this._svgDispatcherMap && this._svgDispatcherMap.get(name) || [];
         }
+
+        return [];
     }
 
     private _svgResourceChanged(mapName: string): boolean {
