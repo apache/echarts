@@ -66,6 +66,7 @@ const inner = modelUtil.makeInner<{
     data: SeriesData
     dataBeforeProcessed: SeriesData
     sourceManager: SourceManager
+    nameIsAuto?: boolean
 }, SeriesModel>();
 
 function getSelectionKey(data: SeriesData, dataIndex: number): string {
@@ -298,6 +299,10 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
 
     mergeOption(newSeriesOption: Opt, ecModel: GlobalModel) {
         // this.settingTask.dirty();
+
+        if (newSeriesOption.name != null) {
+            inner(this).nameIsAuto = false;
+        }
 
         newSeriesOption = zrUtil.merge(this.option, newSeriesOption, true);
         this.fillDataTextStyle(newSeriesOption.data as ArrayLike<any>);
@@ -774,10 +779,15 @@ mountExtend(SeriesModel, ComponentModel as SeriesModelConstructor);
 function autoSeriesName(seriesModel: SeriesModel): void {
     // User specified name has higher priority, otherwise it may cause
     // series can not be queried unexpectedly.
-    const name = seriesModel.name;
-    if (!modelUtil.isNameSpecified(seriesModel)) {
-        seriesModel.name = getSeriesAutoName(seriesModel) || name;
+    const state = inner(seriesModel);
+    if (state.nameIsAuto || !modelUtil.isNameSpecified(seriesModel)) {
+        state.nameIsAuto = true;
+        seriesModel.name = getSeriesAutoName(seriesModel) || seriesModel.name;
     }
+}
+
+export function inheritSeriesAutoName(seriesModel: SeriesModel, previous: SeriesModel): void {
+    inner(seriesModel).nameIsAuto = inner(previous).nameIsAuto;
 }
 
 function getSeriesAutoName(seriesModel: SeriesModel): string {
