@@ -321,6 +321,7 @@ class GaugeSeriesModel extends SeriesModel<GaugeSeriesOption> {
             fontSize: 30,
             fontWeight: 'bold',
             lineHeight: 30,
+            rotate: 0,
             valueAnimation: false
         }
     };
