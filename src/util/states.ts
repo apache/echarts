@@ -398,7 +398,7 @@ export function leaveSelect(el: Element) {
 }
 
 function shouldSilent(el: Element, e: ElementEvent) {
-    return (el as ExtendedElement).__highDownSilentOnTouch && e.zrByTouch;
+    return (el as ExtendedElement).__highDownSilentOnTouch && e && e.zrByTouch;
 }
 
 export function allLeaveBlur(api: ExtensionAPI) {

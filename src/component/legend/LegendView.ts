@@ -76,6 +76,10 @@ class LegendView extends ComponentView {
      */
     private _isFirstRender: boolean;
 
+    private _hoveredDownplay: (() => void) | null;
+
+    private _onGlobalOut: (() => void) | null;
+
     init() {
 
         this.group.add(this._contentGroup = new Group());
@@ -110,6 +114,17 @@ class LegendView extends ComponentView {
         this._isFirstRender = false;
 
         this.resetInner();
+
+        if (!this._onGlobalOut) {
+            this._onGlobalOut = () => {
+                if (this._hoveredDownplay) {
+                    const downplay = this._hoveredDownplay;
+                    this._hoveredDownplay = null;
+                    downplay();
+                }
+            };
+            api.getZr().on('globalout', this._onGlobalOut);
+        }
 
         if (!legendModel.get('show', true)) {
             return;
@@ -166,6 +181,7 @@ class LegendView extends ComponentView {
     }
 
     protected resetInner() {
+        this._hoveredDownplay = null;
         this.getContentGroup().removeAll();
         this._backgroundEl && this.group.remove(this._backgroundEl);
         this.getSelectorGroup().removeAll();
@@ -229,9 +245,16 @@ class LegendView extends ComponentView {
                     lineVisualStyle, style, legendIcon, selectMode, api
                 );
 
+                const onDownplay = curry(dispatchDownplayAction, seriesModel.name, null, api, excludeSeriesId);
                 itemGroup.on('click', curry(dispatchSelectAction, name, null, api, excludeSeriesId))
-                    .on('mouseover', curry(dispatchHighlightAction, seriesModel.name, null, api, excludeSeriesId))
-                    .on('mouseout', curry(dispatchDownplayAction, seriesModel.name, null, api, excludeSeriesId));
+                    .on('mouseover', () => {
+                        this._hoveredDownplay = onDownplay;
+                        dispatchHighlightAction(seriesModel.name, null, api, excludeSeriesId);
+                    })
+                    .on('mouseout', () => {
+                        this._hoveredDownplay = null;
+                        onDownplay();
+                    });
 
                 if (ecModel.ssr) {
                     itemGroup.eachChild(child => {
@@ -285,11 +308,18 @@ class LegendView extends ComponentView {
                         );
 
                         // FIXME: consider different series has items with the same name.
+                        const onDownplay = curry(dispatchDownplayAction, null, name, api, excludeSeriesId);
                         itemGroup.on('click', curry(dispatchSelectAction, null, name, api, excludeSeriesId))
                             // Should not specify the series name, consider legend controls
                             // more than one pie series.
-                            .on('mouseover', curry(dispatchHighlightAction, null, name, api, excludeSeriesId))
-                            .on('mouseout', curry(dispatchDownplayAction, null, name, api, excludeSeriesId));
+                            .on('mouseover', () => {
+                                this._hoveredDownplay = onDownplay;
+                                dispatchHighlightAction(null, name, api, excludeSeriesId);
+                            })
+                            .on('mouseout', () => {
+                                this._hoveredDownplay = null;
+                                onDownplay();
+                            });
 
                         if (ecModel.ssr) {
                             itemGroup.eachChild(child => {
@@ -589,9 +619,22 @@ class LegendView extends ComponentView {
     /**
      * @protected
      */
-    remove() {
+    remove(ecModel?: GlobalModel, api?: ExtensionAPI) {
+        this._hoveredDownplay = null;
+        if (this._onGlobalOut && api) {
+            api.getZr().off('globalout', this._onGlobalOut);
+            this._onGlobalOut = null;
+        }
         this.getContentGroup().removeAll();
         this._isFirstRender = true;
+    }
+
+    dispose(ecModel: GlobalModel, api: ExtensionAPI) {
+        this._hoveredDownplay = null;
+        if (this._onGlobalOut) {
+            api.getZr().off('globalout', this._onGlobalOut);
+            this._onGlobalOut = null;
+        }
     }
 
 }
