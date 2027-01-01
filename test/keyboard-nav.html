@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><script src="../dist/echarts.js"></script></head>
+<body>
+<div id="main" tabindex="0" aria-label="Events chart. Use arrow keys." style="width:600px;height:400px"></div>
+<script>
+    var el = document.getElementById('main');
+    var chart = echarts.init(el);
+    var data = [5, 20, 36, 10];
+    chart.setOption({
+        aria: {enabled: true},
+        tooltip: {},
+        xAxis: {data: ['Mon', 'Tue', 'Wed', 'Thu']},
+        yAxis: {},
+        series: [{type: 'bar', data: data}]
+    });
+    var index = -1;
+    el.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        chart.dispatchAction({type: 'downplay', seriesIndex: 0});
+        var step = e.key === 'ArrowRight' ? 1 : -1;
+        index = index < 0 ? 0 : (index + step + data.length) % data.length;
+        chart.dispatchAction({type: 'highlight', seriesIndex: 0, dataIndex: index});
+        chart.dispatchAction({type: 'showTip', seriesIndex: 0, dataIndex: index});
+    });
+</script>
+</body>
+</html>
