@@ -194,7 +194,7 @@ class Single implements CoordinateSystem, CoordinateSystemMaster {
         }
         else {
             return axis.contain(axis.toLocalCoord(point[1]))
-            && (point[0] >= rect.y && point[0] <= (rect.y + rect.height));
+            && (point[0] >= rect.x && point[0] <= (rect.x + rect.width));
         }
     }
 

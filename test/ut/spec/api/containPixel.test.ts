@@ -424,5 +424,40 @@ describe('api/containPixel', function () {
         expect(chart.containPixel('series', [3, 4])).toEqual(false);
     });
 
+    it('singleAxis', function () {
+        chart.setOption({
+            singleAxis: [
+                {
+                    type: 'value',
+                    orient: 'vertical',
+                    position: 'left',
+                    left: 300,
+                    width: 100,
+                    top: 20,
+                    height: 200
+                },
+                {
+                    type: 'value',
+                    orient: 'horizontal',
+                    left: 50,
+                    width: 400,
+                    top: 300,
+                    height: 50
+                }
+            ],
+            series: [
+                {type: 'scatter', coordinateSystem: 'singleAxis', singleAxisIndex: 0, data: [1, 2]},
+                {type: 'scatter', coordinateSystem: 'singleAxis', singleAxisIndex: 1, data: [1, 2]}
+            ]
+        });
+
+        expect(chart.containPixel({seriesIndex: 0}, [350, 120])).toEqual(true);
+        expect(chart.containPixel({seriesIndex: 0}, [100, 120])).toEqual(false);
+        expect(chart.containPixel({seriesIndex: 0}, [450, 120])).toEqual(false);
+        expect(chart.containPixel({seriesIndex: 0}, [350, 250])).toEqual(false);
+        expect(chart.containPixel({seriesIndex: 1}, [100, 320])).toEqual(true);
+        expect(chart.containPixel({seriesIndex: 1}, [100, 100])).toEqual(false);
+    });
+
 
 });
