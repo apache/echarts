@@ -564,6 +564,7 @@ function createOrUpdateRepeatSymbols(
     const pathPosition = symbolMeta.pathPosition;
     const valueDim = opt.valueDim;
     const repeatTimes = symbolMeta.repeatTimes || 0;
+    const isZeroScale = !symbolMeta.symbolScale[0] || !symbolMeta.symbolScale[1];
 
     let index = 0;
     const unit = symbolSize[opt.valueDim.index] + valueLineWidth + symbolMeta.symbolMargin * 2;
@@ -572,7 +573,19 @@ function createOrUpdateRepeatSymbols(
         path.__pictorialAnimationIndex = index;
         path.__pictorialRepeatTimes = repeatTimes;
         if (index < repeatTimes) {
-            updateAttr(path, null, makeTarget(index), symbolMeta, isUpdate);
+            if (!isZeroScale) {
+                path.ignore = false;
+            }
+            updateAttr(
+                path,
+                null,
+                makeTarget(index),
+                symbolMeta,
+                isUpdate,
+                isZeroScale ? function () {
+                    path.ignore = true;
+                } : undefined
+            );
         }
         else {
             updateAttr(path, null, { scaleX: 0, scaleY: 0 }, symbolMeta, isUpdate, function () {
@@ -587,6 +600,7 @@ function createOrUpdateRepeatSymbols(
 
     for (; index < repeatTimes; index++) {
         const path = createPath(symbolMeta);
+        path.ignore = isZeroScale;
         path.__pictorialAnimationIndex = index;
         path.__pictorialRepeatTimes = repeatTimes;
         bundle.add(path);
@@ -640,9 +654,11 @@ function createOrUpdateSingleSymbol(
 ) {
     const bundle = bar.__pictorialBundle;
     let mainPath = bar.__pictorialMainPath;
+    const isZeroScale = !symbolMeta.symbolScale[0] || !symbolMeta.symbolScale[1];
 
     if (!mainPath) {
         mainPath = bar.__pictorialMainPath = createPath(symbolMeta);
+        mainPath.ignore = isZeroScale;
         bundle.add(mainPath);
 
         updateAttr(
@@ -663,6 +679,9 @@ function createOrUpdateSingleSymbol(
         );
     }
     else {
+        if (!isZeroScale) {
+            mainPath.ignore = false;
+        }
         updateAttr(
             mainPath,
             null,
@@ -674,7 +693,10 @@ function createOrUpdateSingleSymbol(
                 rotation: symbolMeta.rotation
             },
             symbolMeta,
-            isUpdate
+            isUpdate,
+            isZeroScale ? function () {
+                mainPath.ignore = true;
+            } : undefined
         );
     }
 }
@@ -873,6 +895,7 @@ function updateAttr<T extends Element>(
     // when symbolCip used, only clip path has init animation, otherwise it would be weird effect.
     if (symbolMeta.symbolClip && !isUpdate) {
         animationAttrs && el.attr(animationAttrs);
+        cb && cb();
     }
     else {
         animationAttrs && graphic[isUpdate ? 'updateProps' : 'initProps'](
