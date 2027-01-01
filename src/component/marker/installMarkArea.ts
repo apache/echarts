@@ -18,7 +18,7 @@
 */
 
 import { EChartsExtensionInstallRegisters } from '../../extension';
-import checkMarkerInSeries from './checkMarkerInSeries';
+import { enableMarkerComponentIfNeeded } from './checkMarkerInSeries';
 import MarkAreaModel from './MarkAreaModel';
 import MarkAreaView from './MarkAreaView';
 
@@ -27,9 +27,7 @@ export function install(registers: EChartsExtensionInstallRegisters) {
     registers.registerComponentView(MarkAreaView);
 
     registers.registerPreprocessor(function (opt) {
-        if (checkMarkerInSeries(opt.series, 'markArea')) {
-            // Make sure markArea component is enabled
-            opt.markArea = opt.markArea || {};
-        }
+        // Make sure markArea component is enabled
+        enableMarkerComponentIfNeeded(opt, 'markArea');
     });
 }
