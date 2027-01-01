@@ -874,10 +874,13 @@ class DataStore {
         valueDimension: DimensionIndex,
         rate: number
     ): DataStore {
+        const len = this.count();
+        if (len < 2) {
+            return this.clone([valueDimension]);
+        }
         const target = this.clone([valueDimension], true);
         const targetStorage = target._chunks;
         const dimStore = targetStorage[valueDimension];
-        const len = this.count();
 
         let sampledIndex = 0;
 
@@ -910,24 +913,23 @@ class DataStore {
             avgY /= (nextFrameEnd - nextFrameStart);
 
             const frameStart = i;
-            const frameEnd = Math.min(i + frameSize, len);
+            // The last point is appended separately below.
+            const frameEnd = nextFrameStart;
 
             const pointAX = i - 1;
             const pointAY = dimStore[currentRawIndex] as number;
 
             maxArea = -1;
 
-            nextRawIndex = frameStart;
+            nextRawIndex = -1;
 
             let firstNaNIndex = -1;
-            let countNaN = 0;
             // Find a point from current frame that construct a triangle with largest area with previous selected point
             // And the average of next frame.
             for (let idx = frameStart; idx < frameEnd; idx++) {
                 const rawIndex = this.getRawIndex(idx);
                 const y = dimStore[rawIndex] as number;
                 if (isNaN(y)) {
-                    countNaN++;
                     if (firstNaNIndex < 0) {
                         firstNaNIndex = rawIndex;
                     }
@@ -941,9 +943,16 @@ class DataStore {
                     maxArea = area;
                     nextRawIndex = rawIndex; // Next a is this b
                 }
+                else if (nextRawIndex < 0) {
+                    // After a gap all areas can be NaN. Keep the first valid raw index.
+                    nextRawIndex = rawIndex;
+                }
             }
 
-            if (countNaN > 0 && countNaN < frameEnd - frameStart) {
+            if (nextRawIndex < 0) {
+                nextRawIndex = firstNaNIndex;
+            }
+            else if (firstNaNIndex >= 0) {
                 // Append first NaN point in every bucket.
                 // It is necessary to ensure the correct order of indices.
                 newIndices[sampledIndex++] = Math.min(firstNaNIndex, nextRawIndex);
