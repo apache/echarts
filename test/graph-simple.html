@@ -31,6 +31,7 @@ under the License.
 
         <div id="main0"></div>
         <div id="main1"></div>
+        <div id="main2"></div>
 
 
         <script>
@@ -182,6 +183,29 @@ under the License.
                     ],
                     option: getOption(false),
                     height: 500
+                });
+
+                testHelper.create(echarts, 'main2', {
+                    title: 'Vertical and horizontal edges should meet the node centers even after zooming (#19177)',
+                    option: {
+                        series: {
+                            type: 'graph',
+                            roam: true,
+                            symbolSize: 24,
+                            itemStyle: {opacity: 0.5},
+                            lineStyle: {color: 'red', opacity: 1},
+                            data: [
+                                {x: 0, y: 0},
+                                {x: 0, y: 10},
+                                {x: 10, y: 10}
+                            ],
+                            links: [
+                                {source: 0, target: 1},
+                                {source: 1, target: 2},
+                                {source: 2, target: 0}
+                            ]
+                        }
+                    }
                 });
             });
 
