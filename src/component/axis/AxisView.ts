@@ -23,6 +23,7 @@ import { AxisBaseModel } from '../../coord/AxisBaseModel';
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import { Payload, Dictionary } from '../../util/types';
+import { warn } from '../../util/log';
 import type BaseAxisPointer from '../axisPointer/BaseAxisPointer';
 
 const axisPointerClazz: Dictionary<AxisPointerConstructor> = {};
@@ -111,8 +112,8 @@ class AxisView extends ComponentView {
 
     static registerAxisPointerClass(type: string, clazz: AxisPointerConstructor) {
         if (__DEV__) {
-            if (axisPointerClazz[type]) {
-                throw new Error('axisPointer ' + type + ' exists');
+            if (axisPointerClazz[type] && axisPointerClazz[type] !== clazz) {
+                warn('axisPointer ' + type + ' exists');
             }
         }
         axisPointerClazz[type] = clazz;
