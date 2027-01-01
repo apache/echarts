@@ -56,6 +56,9 @@ interface SeriesGroupMeta {
     axisIndex: number
 }
 
+// Key: series name.
+type NamedSeriesMap = zrUtil.HashMap<boolean, string>;
+
 interface SeriesGroup {
     series: SeriesModel[]
     categoryAxis: Axis
@@ -165,6 +168,22 @@ function assembleOtherSeries(series: SeriesModel[]) {
     }).join('\n\n' + BLOCK_SPLITER + '\n\n');
 }
 
+/**
+ * Collect the series whose lines all start with an item name in `assembleOtherSeries`.
+ */
+function collectNamedSeries(series: SeriesModel[]): NamedSeriesMap {
+    const namedSeries: NamedSeriesMap = zrUtil.createHashMap();
+    zrUtil.each(series, function (seriesModel) {
+        const data = seriesModel.getRawData();
+        let allNamed = true;
+        data.each(function (dataIndex) {
+            allNamed = allNamed && !!data.getName(dataIndex);
+        });
+        namedSeries.set(trim(seriesModel.name), allNamed);
+    });
+    return namedSeries;
+}
+
 function getContentFromModel(ecModel: GlobalModel) {
 
     const result = groupSeries(ecModel);
@@ -177,7 +196,9 @@ function getContentFromModel(ecModel: GlobalModel) {
                 return !!str.replace(/[\n\t\s]/g, '');
             }).join('\n\n' + BLOCK_SPLITER + '\n\n'),
 
-        meta: result.meta
+        meta: result.meta,
+
+        namedSeries: collectNamedSeries(result.other)
     };
 }
 
@@ -225,7 +246,7 @@ function parseTSVContents(tsv: string) {
     };
 }
 
-function parseListContents(str: string) {
+function parseListContents(str: string, namedSeries: NamedSeriesMap) {
     const lines = str.split(/\n+/g);
     const seriesName = trim(lines.shift());
 
@@ -242,7 +263,10 @@ function parseListContents(str: string) {
         let name = '';
         let value: number[];
         let hasName = false;
-        if (isNaN(items[0] as unknown as number)) { // First item is name
+        // First item is name. The name can also be numeric, like a year.
+        if (isNaN(items[0] as unknown as number)
+            || (items.length > 1 && namedSeries.get(seriesName))
+        ) {
             hasName = true;
             name = items[0];
             items = items.slice(1);
@@ -269,7 +293,7 @@ function parseListContents(str: string) {
     };
 }
 
-function parseContents(str: string, blockMetaList: SeriesGroupMeta[]) {
+function parseContents(str: string, blockMetaList: SeriesGroupMeta[], namedSeries: NamedSeriesMap) {
     const blocks = str.split(new RegExp('\n*' + BLOCK_SPLITER + '\n*', 'g'));
     const newOption: ECUnitOption = {
         series: []
@@ -289,7 +313,7 @@ function parseContents(str: string, blockMetaList: SeriesGroupMeta[]) {
             }
         }
         else {
-            const result = parseListContents(block);
+            const result = parseListContents(block, namedSeries);
             (newOption.series as SeriesOption[]).push(result);
         }
     });
@@ -416,7 +440,7 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
                     newOption = contentToOption(viewMain, api.getOption());
                 }
                 else {
-                    newOption = parseContents(textarea.value, blockMetaList);
+                    newOption = parseContents(textarea.value, blockMetaList, result.namedSeries);
                 }
             }
             catch (e) {
