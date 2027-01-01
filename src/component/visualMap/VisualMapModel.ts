@@ -36,6 +36,7 @@ import {
     ComponentOnCalendarOptionMixin,
     ComponentOnMatrixOptionMixin,
     OptionId,
+    ParsedValue,
 } from '../../util/types';
 import ComponentModel from '../../model/Component';
 import Model from '../../model/Model';
@@ -648,6 +649,14 @@ class VisualMapModel<Opts extends VisualMapOption = VisualMapOption> extends Com
      */
     getValueState(value: any): VisualMapModel['stateList'][number] {
         return null;
+    }
+
+    /**
+     * Get the value that should be mapped to visuals for a data item. By default it is
+     * the value in the data store. Can be overridden if that value is not sufficient.
+     */
+    resolveDataValue(data: SeriesData, dimIndex: DimensionIndex, dataIndex: number, value: ParsedValue): ParsedValue {
+        return value;
     }
 
     /**

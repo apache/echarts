@@ -200,7 +200,10 @@ export function incrementalApplyVisual<VisualState extends string>(
     stateList: readonly VisualState[],
     visualMappings: VisualMappingCollection<VisualState>,
     getValueState: (valueOrIndex: ParsedValue | number) => VisualState,
-    dim?: DimensionLoose
+    dim?: DimensionLoose,
+    // Optional. Only available when `dim` is specified. Can be used to replace
+    // the value read from the data store before it is mapped to visuals.
+    resolveValue?: (data: SeriesData, dimIndex: DimensionIndex, dataIndex: number, value: ParsedValue) => ParsedValue
 ): StageHandlerProgressExecutor {
     const visualTypesMap: Partial<Record<VisualState, BuiltinVisualProperty[]>> = {};
     zrUtil.each(stateList, function (state) {
@@ -234,9 +237,12 @@ export function incrementalApplyVisual<VisualState extends string>(
                     continue;
                 }
 
-                const value = dim != null
+                let value = dim != null
                     ? store.get(dimIndex, dataIndex)
                     : dataIndex;
+                if (resolveValue && dim != null) {
+                    value = resolveValue(data, dimIndex, dataIndex, value);
+                }
 
                 const valueState = getValueState(value);
                 const mappings = visualMappings[valueState];
