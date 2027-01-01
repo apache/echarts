@@ -475,6 +475,9 @@ function updateNode(
             }
         };
     }
+    else {
+        (symbolEl as ECElement).onHoverStateChange = null;
+    }
 }
 
 function drawEdge(
@@ -495,6 +498,14 @@ function drawEdge(
     const edgeForkPosition = seriesModel.get('edgeForkPosition');
     const lineStyle = itemModel.getModel('lineStyle').getLineStyle();
     let edge = symbolEl.__edge;
+
+    if (edge && (edge instanceof TreePath) !== (edgeShape === 'polyline')) {
+        // `edgeShape` changed, there is no way to use animation between a curve and a polyline,
+        // so remove the old one and create a new one if needed.
+        graphic.removeElementWithFadeOut(edge, seriesModel, node.dataIndex);
+        edge = symbolEl.__edge = null;
+    }
+
     // curve edge from node -> parent
     // polyline edge from node -> children
     if (edgeShape === 'curve') {
