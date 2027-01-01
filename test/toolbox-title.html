@@ -45,6 +45,8 @@ under the License.
 
         <div id="main3"></div>
 
+        <div id="main4"></div>
+
 
 
 
@@ -195,6 +197,32 @@ under the License.
         </script>
 
 
+        <script>
+        require(['echarts'], function (echarts) {
+            testHelper.create(echarts, 'main4', {
+                title: 'Hover the icon. Both lines should be left-aligned to the left of the icon (#20812).',
+                option: {
+                    toolbox: {
+                        top: 'middle',
+                        feature: {
+                            myFeature: {
+                                show: true,
+                                title: 'My feature title\nSecond line',
+                                icon: 'path://M0 0L15 0L15 15L0 15Z',
+                                emphasis: {
+                                    iconStyle: {
+                                        textPosition: 'left',
+                                        textAlign: 'left'
+                                    }
+                                },
+                                onclick: function () {}
+                            }
+                        }
+                    }
+                }
+            });
+        });
+        </script>
     </body>
 </html>
 
