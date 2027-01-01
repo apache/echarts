@@ -382,6 +382,11 @@ function mappingByIndex<T extends MappingExistingItem>(
     newCmptOptions: ComponentOption[],
     brandNew: boolean
 ): void {
+    // The items before `firstCandidateIdx` are mapped already or internal components, so no option can be
+    // mapped to them. Starting the search from there, rather than from 0, keeps the mapping linear in the
+    // number of options (otherwise `setOption` is quadratic in the number of series).
+    let firstCandidateIdx = 0;
+
     each(newCmptOptions, function (cmptOption) {
         if (!cmptOption) {
             return;
@@ -389,7 +394,7 @@ function mappingByIndex<T extends MappingExistingItem>(
 
         // Find the first place that not mapped by id and not internal component (consider the "hole").
         let resultItem;
-        let nextIdx = 0;
+        let nextIdx = firstCandidateIdx;
         while (
             // Be `!resultItem` only when `nextIdx >= result.length`.
             (resultItem = result[nextIdx])
@@ -410,6 +415,14 @@ function mappingByIndex<T extends MappingExistingItem>(
                 )
             )
         ) {
+            // Do not move `firstCandidateIdx` past an item that is only unavailable to the current option
+            // (an existing with another id): the next options may be mapped to it.
+            if (
+                nextIdx === firstCandidateIdx
+                && (resultItem.newOption || isComponentIdInternal(resultItem.existing))
+            ) {
+                firstCandidateIdx++;
+            }
             nextIdx++;
         }
 
@@ -425,7 +438,6 @@ function mappingByIndex<T extends MappingExistingItem>(
                 keyInfo: null
             });
         }
-        nextIdx++;
     });
 }
 

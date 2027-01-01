@@ -454,6 +454,34 @@ describe('modelAndOptionMapping', function () {
         });
 
 
+        it('mergePartialNoIdMapsToExistingAfterNewId', function () {
+            const option: EChartsOption = {
+                xAxis: {data: ['a']},
+                yAxis: {},
+                series: [
+                    {type: 'line', data: [11], id: 10},
+                    {type: 'line', data: [22], id: 20}
+                ]
+            };
+            chart.setOption(option);
+
+            // The option with a new id can not be mapped to the existing series, but the next option
+            // without id is mapped to the first one by index.
+            chart.setOption({
+                series: [
+                    {type: 'bar', data: [444], id: 40},
+                    {type: 'line', data: [111]}
+                ]
+            });
+            expect(countChartViews(chart)).toEqual(3);
+            expect(countSeries(chart)).toEqual(3);
+
+            expect(getData0(chart, 0)).toEqual(111);
+            expect(getData0(chart, 1)).toEqual(22);
+            expect(getData0(chart, 2)).toEqual(444);
+        });
+
+
         it('idDuplicate', function () {
             const option: EChartsOption = {
                 xAxis: {data: ['a']},
@@ -847,6 +875,40 @@ describe('modelAndOptionMapping', function () {
             expect(getModel(chart, 'dataZoom', 0).id).toEqual('a');
             expect(getModel(chart, 'dataZoom', 1).id).toEqual('b');
             expect(getModel(chart, 'dataZoom', 4).id).toEqual('c');
+        });
+
+        it('manySeries', function () {
+            const count = 500;
+            const series = [];
+            for (let i = 0; i < count; i++) {
+                series.push({type: 'line', data: [i]});
+            }
+            chart.setOption({xAxis: {data: ['a']}, yAxis: {}, series}, true);
+            expect(countSeries(chart)).toEqual(count);
+
+            // Every third option has a new id and is appended, the others are mapped by index.
+            const merged = [];
+            for (let i = 0; i < count; i++) {
+                merged.push(
+                    i % 3 === 0 ? {type: 'line', id: 'new' + i, data: [-i]} : {type: 'line', data: [count + i]}
+                );
+            }
+            chart.setOption({series: merged});
+
+            const appended = Math.ceil(count / 3);
+            expect(countSeries(chart)).toEqual(count + appended);
+            let mappedIdx = 0;
+            let appendedIdx = count;
+            for (let i = 0; i < count; i++) {
+                if (i % 3 === 0) {
+                    expect(getData0(chart, appendedIdx++)).toEqual(-i);
+                }
+                else {
+                    expect(getData0(chart, mappedIdx++)).toEqual(count + i);
+                }
+            }
+            // The existing series without option keep their data.
+            expect(getData0(chart, count - 1)).toEqual(count - 1);
         });
 
     });
