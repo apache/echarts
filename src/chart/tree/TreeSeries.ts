@@ -17,6 +17,7 @@
 * under the License.
 */
 
+import { hasOwn, isArray, keys } from 'zrender/src/core/util';
 import SeriesModel from '../../model/Series';
 import Tree from '../../data/Tree';
 import {
@@ -40,6 +41,7 @@ import SeriesData from '../../data/SeriesData';
 import View from '../../coord/View';
 import { LayoutRect } from '../../util/layout';
 import Model from '../../model/Model';
+import GlobalModel from '../../model/Global';
 import { createTooltipMarkup } from '../../component/tooltip/tooltipMarkup';
 import { wrapTreePathInfo } from '../helper/treeHelper';
 import tokens from '../../visual/tokens';
@@ -196,6 +198,45 @@ class TreeSeriesModel extends SeriesModel<TreeSeriesOption> implements RoamHostM
         return tree.data;
     }
 
+    mergeOption(newSeriesOption: TreeSeriesOption, ecModel: GlobalModel) {
+        const oldData = this.getRawData();
+        const oldTree = oldData && oldData.tree;
+        const oldOption = this.option;
+        const oldOptionData = oldOption && oldOption.data;
+        const oldInitialTreeDepth = oldOption && oldOption.initialTreeDepth;
+        const oldExpandAndCollapse = oldOption && oldOption.expandAndCollapse;
+
+        super.mergeOption(newSeriesOption, ecModel);
+
+        if (!oldTree) {
+            return;
+        }
+        const newData = this.getRawData();
+        const newTree = newData && newData.tree;
+        if (!newTree) {
+            return;
+        }
+
+        // A merge may re-apply the complete series option with unchanged data,
+        // initialTreeDepth and expandAndCollapse when only an option like zoom
+        // changes. Preserve the toggled state unless an expand-affecting option
+        // actually changed. Compare data by value because setOption clones it.
+        const newOption = this.option;
+        const dataChanged = newOption.data !== oldOptionData
+            && !isTreeDataEqual(oldOptionData, newOption.data);
+        if (!dataChanged
+            && newOption.initialTreeDepth === oldInitialTreeDepth
+            && newOption.expandAndCollapse === oldExpandAndCollapse
+        ) {
+            oldTree.eachNode('preorder', function (oldNode) {
+                const newNode = newTree.getNodeByDataIndex(oldNode.dataIndex);
+                if (newNode) {
+                    newNode.isExpand = oldNode.isExpand;
+                }
+            });
+        }
+    }
+
     /**
      * Make the configuration 'orient' backward compatibly, with 'horizontal = LR', 'vertical = TB'.
      * @returns {string} orient
@@ -314,6 +355,41 @@ class TreeSeriesModel extends SeriesModel<TreeSeriesOption> implements RoamHostM
 
         animationDurationUpdate: 500
     };
+}
+
+function isTreeDataEqual(a: any, b: any): boolean {
+    if (a === b) {
+        return true;
+    }
+    if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') {
+        return typeof a === 'number' && typeof b === 'number' && isNaN(a) && isNaN(b);
+    }
+    if (a instanceof Date || b instanceof Date) {
+        return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+    }
+    if (isArray(a) || isArray(b)) {
+        if (!isArray(a) || !isArray(b) || a.length !== b.length) {
+            return false;
+        }
+        for (let i = 0; i < a.length; i++) {
+            if (!isTreeDataEqual(a[i], b[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+    const aKeys = keys(a);
+    const bKeys = keys(b);
+    if (aKeys.length !== bKeys.length) {
+        return false;
+    }
+    for (let i = 0; i < aKeys.length; i++) {
+        const key = aKeys[i];
+        if (!hasOwn(b, key) || !isTreeDataEqual(a[key], b[key])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 export default TreeSeriesModel;
