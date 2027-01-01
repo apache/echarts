@@ -170,12 +170,13 @@ function getContentFromModel(ecModel: GlobalModel) {
     const result = groupSeries(ecModel);
 
     return {
+        // Match the line endings returned by textarea.value when checking for edits.
         value: zrUtil.filter([
                 assembleSeriesWithCategoryAxis(result.seriesGroupByCategoryAxis),
                 assembleOtherSeries(result.other)
             ], function (str) {
                 return !!str.replace(/[\n\t\s]/g, '');
-            }).join('\n\n' + BLOCK_SPLITER + '\n\n'),
+            }).join('\n\n' + BLOCK_SPLITER + '\n\n').replace(/\r\n?/g, '\n'),
 
         meta: result.meta
     };
@@ -319,6 +320,20 @@ export interface ToolboxDataViewFeatureOption extends ToolboxFeatureOption {
 class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
 
     private _dom: HTMLDivElement;
+    private _textarea: HTMLTextAreaElement;
+    private _content: ReturnType<typeof getContentFromModel>;
+
+    render() {
+        const textarea = this._textarea;
+        // Only refresh the built-in editor if the user has no pending edits.
+        if (textarea && textarea.value === this._content.value) {
+            // The axis metadata can change even when the displayed values are identical.
+            this._content = getContentFromModel(this.ecModel);
+            if (textarea.value !== this._content.value) {
+                textarea.value = this._content.value;
+            }
+        }
+    }
 
     onclick(ecModel: GlobalModel, api: ExtensionAPI) {
         // FIXME: better way?
@@ -330,9 +345,7 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
 
         const container = api.getDom();
         const model = this.model;
-        if (this._dom) {
-            container.removeChild(this._dom);
-        }
+        this.dispose(ecModel, api);
         const root = document.createElement('div');
         // use padding to avoid 5px whitespace
         root.style.cssText = 'position:absolute;top:0;bottom:0;left:0;right:0;padding:5px';
@@ -351,7 +364,6 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
 
         const optionToContent = model.get('optionToContent');
         const contentToOption = model.get('contentToOption');
-        const result = getContentFromModel(ecModel);
         if (zrUtil.isFunction(optionToContent)) {
             const htmlOrDom = optionToContent(api.getOption());
             if (zrUtil.isString(htmlOrDom)) {
@@ -370,11 +382,11 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
             style.color = model.get('textColor');
             style.borderColor = model.get('textareaBorderColor');
             style.backgroundColor = model.get('textareaColor');
-            textarea.value = result.value;
+            this._textarea = textarea;
+            this._content = getContentFromModel(ecModel);
+            textarea.value = this._content.value;
             viewMain.appendChild(textarea);
         }
-
-        const blockMetaList = result.meta;
 
         const buttonContainer = document.createElement('div');
         buttonContainer.style.cssText = 'position:absolute;bottom:5px;left:0;right:0';
@@ -394,8 +406,7 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
         const self = this;
 
         function close() {
-            container.removeChild(root);
-            self._dom = null;
+            self.dispose(ecModel, api);
         }
         addEventListener(closeButton, 'click', close);
 
@@ -416,7 +427,7 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
                     newOption = contentToOption(viewMain, api.getOption());
                 }
                 else {
-                    newOption = parseContents(textarea.value, blockMetaList);
+                    newOption = parseContents(textarea.value, self._content.meta);
                 }
             }
             catch (e) {
@@ -455,6 +466,9 @@ class DataView extends ToolboxFeature<ToolboxDataViewFeatureOption> {
 
     dispose(ecModel: GlobalModel, api: ExtensionAPI) {
         this._dom && api.getDom().removeChild(this._dom);
+        this._dom = null;
+        this._textarea = null;
+        this._content = null;
     }
 
     static getDefaultOption(ecModel: GlobalModel) {
