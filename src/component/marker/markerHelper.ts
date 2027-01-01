@@ -17,7 +17,6 @@
 * under the License.
 */
 
-import * as numberUtil from '../../util/number';
 import {isDimensionStacked} from '../../data/helper/dataStackHelper';
 import SeriesModel from '../../model/Series';
 import SeriesData from '../../data/SeriesData';
@@ -79,12 +78,6 @@ function markerTypeCalculatorWithExtent(
     coordArr[otherCoordIndex] = data.get(otherDataDim, dataIndex);
     coordArr[targetCoordIndex] = data.get(calcDataDim, dataIndex);
     const coordArrValue = data.get(targetDataDim, dataIndex);
-    // Make it simple, do not visit all stacked value to count precision.
-    let precision = numberUtil.getPrecision(data.get(targetDataDim, dataIndex));
-    precision = Math.min(precision, 20);
-    if (precision >= 0) {
-        coordArr[targetCoordIndex] = +(coordArr[targetCoordIndex] as number).toFixed(precision);
-    }
 
     return [coordArr, coordArrValue];
 }
