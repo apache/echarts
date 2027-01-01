@@ -91,13 +91,15 @@ class CalendarView extends ComponentView {
         const itemRectStyleModel = calendarModel.getModel('itemStyle').getItemStyle();
         const sw = coordSys.getCellWidth();
         const sh = coordSys.getCellHeight();
+        const end = rangeData.end;
 
-        for (let i = rangeData.start.time;
-            i <= rangeData.end.time;
-            i = coordSys.getNextNDay(i, 1).time
+        // A midnight DST transition can move subsequent dates past midnight.
+        for (let day = rangeData.start;
+            day.time <= end.time || (isFinite(day.time) && day.formatedDate === end.formatedDate);
+            day = coordSys.getNextNDay(day.time, 1)
         ) {
 
-            const point = coordSys.dataToCalendarLayout([i], false).tl;
+            const point = coordSys.dataToCalendarLayout([day.time], false).tl;
 
             // every rect
             const rect = new graphic.Rect({
