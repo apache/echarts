@@ -2589,6 +2589,38 @@ class ECharts extends Eventful<ECEventDefinition> {
             else if (el.hoverState === HOVER_STATE_BLUR && el.states.blur) {
                 newStates.push('blur');
             }
+
+            const lastNewState = newStates.length ? el.states[newStates[newStates.length - 1]] : null;
+            const willUseHoverLayer = !!(lastNewState && lastNewState.hoverLayer)
+                && el.type !== 'text' && el.type !== 'tspan'
+                && !el.getTextContent();
+            const wasInHoverLayer = !!el.__inHover;
+
+            if (!wasInHoverLayer && willUseHoverLayer) {
+                // When entering hover layer from a non-normal main-layer state (e.g. `blur`),
+                // ZRender sets `__inHover` before applying states, so main-layer styles would
+                // not be restored to normal and would leak when leaving hover layer.
+                if (oldStates.length > 0) {
+                    el.clearStates(true);
+                }
+                // Finish any running state-transition animators on the main layer before
+                // entering hover layer so `style` settles and main layer is marked dirty.
+                if (el.animators && el.animators.length) {
+                    for (let i = el.animators.length - 1; i >= 0; i--) {
+                        const animator = el.animators[i];
+                        if (animator && animator.__fromStateTransition) {
+                            animator.stop(true);
+                        }
+                    }
+                }
+            }
+            else if (wasInHoverLayer && !willUseHoverLayer && newStates.length > 0) {
+                // When leaving hover layer directly to another non-empty state (e.g. `blur`),
+                // ZRender still has `__inHover` set while applying the new state, which would
+                // write to `__hoverStyle` instead of main-layer `style`.
+                el.clearStates(true);
+            }
+
             el.useStates(newStates);
         }
 
