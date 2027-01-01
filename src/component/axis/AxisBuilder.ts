@@ -629,6 +629,20 @@ class AxisBuilder {
         return eventData;
     }
 
+    static getAxisLabelColor(
+        axisModel: AxisBaseModel, labelModel: Model, rawLabel: string, tickValue: number, index: number
+    ): ColorString {
+        const color = labelModel.getTextColor() as AxisLabelBaseOptionNuance['color']
+            || axisModel.get(['axisLine', 'lineStyle', 'color']);
+        if (!isFunction(color)) {
+            return color as ColorString;
+        }
+        // Category ticks may be reindexed by dataZoom. Value axes historically pass
+        // a string, but without the thousands separators of the formatted label.
+        const type = axisModel.axis.type;
+        return color(type === 'category' ? rawLabel : type === 'value' ? tickValue + '' : tickValue, index);
+    }
+
     static isLabelSilent(axisModel: AxisBaseModel): boolean {
         const tooltipOpt = axisModel.get('tooltip');
         return axisModel.get('silent')
@@ -1394,9 +1408,6 @@ function buildAxisLabel(
             }
         }
 
-        const textColor = itemLabelModel.getTextColor() as AxisBaseOption['axisLabel']['color']
-            || axisModel.get(['axisLine', 'lineStyle', 'color']);
-
         const align = itemLabelModel.getShallow('align', true)
             || labelLayout.textAlign;
         const alignMin = retrieve2(
@@ -1443,23 +1454,7 @@ function buildAxisLabel(
                 verticalAlign: index === 0
                     ? verticalAlignMin
                     : index === labels.length - 1 ? verticalAlignMax : verticalAlign,
-                fill: isFunction(textColor)
-                    ? textColor(
-                        // (1) In category axis with data zoom, tick is not the original
-                        // index of axis.data. So tick should not be exposed to user
-                        // in category axis.
-                        // (2) Compatible with previous version, which always use formatted label as
-                        // input. But in interval scale the formatted label is like '223,445', which
-                        // maked user replace ','. So we modify it to return original val but remain
-                        // it as 'string' to avoid error in replacing.
-                        axis.type === 'category'
-                            ? rawLabel
-                            : axis.type === 'value'
-                            ? tickValue + ''
-                            : tickValue,
-                        index
-                    )
-                    : textColor as string,
+                fill: AxisBuilder.getAxisLabelColor(axisModel, itemLabelModel, rawLabel, tickValue, index),
             })
         });
 

@@ -27,7 +27,7 @@ import { AngleAxisModel } from '../../coord/polar/AxisModel';
 import GlobalModel from '../../model/Global';
 import Polar from '../../coord/polar/Polar';
 import AngleAxis from '../../coord/polar/AngleAxis';
-import { ZRTextAlign, ZRTextVerticalAlign, ColorString } from '../../util/types';
+import { ZRTextAlign, ZRTextVerticalAlign } from '../../util/types';
 import { getECData } from '../../util/innerStore';
 import { AxisLabelBaseOptionNuance } from '../../coord/axisCommonTypes';
 import { getTickValueOutermost } from '../../coord/axisHelper';
@@ -108,7 +108,6 @@ class AngleAxisView extends AxisView {
             labels.push(labelItem);
         });
 
-        fixAngleOverlap(labels);
         fixAngleOverlap(ticksAngles);
 
         zrUtil.each(elementList, function (name) {
@@ -248,8 +247,20 @@ const angelAxisElementsBuilders: Record<typeof elementList[number], AngleAxisEle
         const labelMargin = commonLabelModel.get('margin');
         const triggerEvent = angleAxisModel.get('triggerEvent');
 
-        // Use length of ticksAngles because it may remove the last tick to avoid overlapping
+        // On a full circle the endpoints coincide. Apply explicit visibility before
+        // removing the duplicate so that the last interior label is never dropped.
+        const hideMin = commonLabelModel.get('showMinLabel') === false;
+        if (commonLabelModel.get('showMaxLabel') === false) {
+            labels.pop();
+        }
+        else if (!hideMin) {
+            fixAngleOverlap(labels);
+        }
+
         zrUtil.each(labels, function (labelItem, idx) {
+            if (idx === 0 && hideMin) {
+                return;
+            }
             let labelModel = commonLabelModel;
             const tickValue = labelItem.tick.value;
 
@@ -277,8 +288,7 @@ const angelAxisElementsBuilders: Record<typeof elementList[number], AngleAxisEle
                 style: createTextStyle<AxisLabelBaseOptionNuance>(labelModel, {
                     x: p[0],
                     y: p[1],
-                    fill: labelModel.getTextColor()
-                        || angleAxisModel.get(['axisLine', 'lineStyle', 'color']) as ColorString,
+                    fill: AxisBuilder.getAxisLabelColor(angleAxisModel, labelModel, labelItem.rawLabel, tickValue, idx),
                     text: labelItem.formattedLabel,
                     align: labelTextAlign,
                     verticalAlign: labelTextVerticalAlign
