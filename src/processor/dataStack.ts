@@ -102,6 +102,23 @@ function dataStack(ecModel: GlobalModel) {
     });
 }
 
+function isNegativeOnlySeries(data: SeriesData, stackedDimension: string): boolean {
+    let hasNegative = false;
+    const count = data.count();
+    for (let i = 0; i < count; i++) {
+        const val = data.get(stackedDimension, i) as number;
+        if (isFinite(val)) {
+            if (val > 0) {
+                return false;
+            }
+            if (val < 0) {
+                hasNegative = true;
+            }
+        }
+    }
+    return hasNegative;
+}
+
 function calculateStack(stackInfoList: StackInfo[]) {
     each(stackInfoList, function (targetStackInfo, idxInStack) {
         const resultVal: number[] = [];
@@ -110,6 +127,7 @@ function calculateStack(stackInfoList: StackInfo[]) {
         const targetData = targetStackInfo.data;
         const isStackedByIndex = targetStackInfo.isStackedByIndex;
         const stackStrategy = targetStackInfo.seriesModel.get('stackStrategy') || 'samesign';
+        let isZeroNegative: boolean;
 
         // Should not write on raw data, because stack series model list changes
         // depending on legend selection.
@@ -135,6 +153,22 @@ function calculateStack(stackInfoList: StackInfo[]) {
             // If stackOver is NaN, chart view will render point on value start.
             let stackedOver = NaN;
 
+            // Under 'samesign', a 0 value belongs to the negative stack when all
+            // non-zero finite values in the series are negative; otherwise it
+            // belongs to the positive stack. See #15572.
+            let stackPositiveForSameSign: boolean;
+            if (stackStrategy === 'samesign') {
+                if (sum === 0) {
+                    if (isZeroNegative == null && idxInStack > 0) {
+                        isZeroNegative = isNegativeOnlySeries(targetData, targetStackInfo.stackedDimension);
+                    }
+                    stackPositiveForSameSign = !isZeroNegative;
+                }
+                else {
+                    stackPositiveForSameSign = sum > 0;
+                }
+            }
+
             for (let j = idxInStack - 1; j >= 0; j--) {
                 const stackInfo = stackInfoList[j];
 
@@ -157,8 +191,7 @@ function calculateStack(stackInfoList: StackInfo[]) {
                         (stackStrategy === 'all' && !isNaN(val)) // single stack group
                         || (stackStrategy === 'positive' && val > 0)
                         || (stackStrategy === 'negative' && val < 0)
-                        || (stackStrategy === 'samesign' && sum >= 0 && val > 0) // All positive stack
-                        || (stackStrategy === 'samesign' && sum <= 0 && val < 0) // All negative stack
+                        || (stackStrategy === 'samesign' && (stackPositiveForSameSign ? val > 0 : val < 0))
                     ) {
                         // The sum has to be very small to be affected by the
                         // floating arithmetic problem. An incorrect result will probably
