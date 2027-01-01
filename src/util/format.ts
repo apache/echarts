@@ -113,6 +113,11 @@ const wrapVar = function (varName: string, seriesIdx?: number): string {
     return '{' + varName + (seriesIdx == null ? '' : seriesIdx) + '}';
 };
 
+// A variable may be used more than once in a template, thus the global flag is needed.
+const makeVarReg = function (varName: string, seriesIdx?: number): RegExp {
+    return new RegExp(wrapVar(varName, seriesIdx), 'g');
+};
+
 export interface TplFormatterParam extends Dictionary<any> {
     // Param name list for mapping `a`, `b`, `c`, `d`, `e`
     $vars: string[];
@@ -137,14 +142,14 @@ export function formatTpl(
     const $vars = paramsList[0].$vars || [];
     for (let i = 0; i < $vars.length; i++) {
         const alias = TPL_VAR_ALIAS[i];
-        tpl = zrUtil.stringReplace(tpl, wrapVar(alias), wrapVar(alias, 0));
+        tpl = zrUtil.stringReplace(tpl, makeVarReg(alias), wrapVar(alias, 0));
     }
     for (let seriesIdx = 0; seriesIdx < seriesLen; seriesIdx++) {
         for (let k = 0; k < $vars.length; k++) {
             const val = paramsList[seriesIdx][$vars[k]];
             tpl = zrUtil.stringReplace(
                 tpl,
-                wrapVar(TPL_VAR_ALIAS[k], seriesIdx),
+                makeVarReg(TPL_VAR_ALIAS[k], seriesIdx),
                 encode ? encodeHTML(val) : val
             );
         }
@@ -160,7 +165,7 @@ export function formatTplSimple(tpl: string, param: Dictionary<any>, encode?: bo
     zrUtil.each(param, function (value, key) {
         tpl = zrUtil.stringReplace(
             tpl,
-            '{' + key + '}',
+            makeVarReg(key),
             encode ? encodeHTML(value) : value
         );
     });
