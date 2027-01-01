@@ -486,7 +486,10 @@ export function createProgressiveLayout(seriesType: string): StageHandler {
                         else {
                             largePoints[idxOffset] = x;
                             largePoints[idxOffset + 1] = y;
-                            largePoints[idxOffset + 2] = isValueAxisH ? width : height;
+                            // A value out of the log domain (e.g., 0 on a log axis) gives a
+                            // non-finite size, which breaks the path of all of the bars in SVG.
+                            const valueSize = isValueAxisH ? width : height;
+                            largePoints[idxOffset + 2] = isFinite(valueSize) ? valueSize : 0;
 
                             if (largeBackgroundPoints) {
                                 largeBackgroundPoints[idxOffset] = isValueAxisH ? coordLayout.x : x;
