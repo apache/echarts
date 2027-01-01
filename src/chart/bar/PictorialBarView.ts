@@ -846,7 +846,8 @@ function getShapeStr(data: SeriesData, symbolMeta: SymbolMeta) {
     return [
         data.getItemVisual(symbolMeta.dataIndex, 'symbol') || 'none',
         !!symbolMeta.symbolRepeat,
-        !!symbolMeta.symbolClip
+        !!symbolMeta.symbolClip,
+        symbolMeta.symbolPatternSize
     ].join(':');
 }
 
