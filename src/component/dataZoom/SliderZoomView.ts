@@ -45,7 +45,7 @@ import { createTextStyle } from '../../label/labelStyle';
 import SeriesData from '../../data/SeriesData';
 import tokens from '../../visual/tokens';
 import { isOrdinalScale, isTimeScale } from '../../scale/helper';
-import { AxisProxyWindow } from './AxisProxy';
+import AxisProxy, { AxisProxyWindow } from './AxisProxy';
 import type Scale from '../../scale/Scale';
 
 
@@ -828,10 +828,10 @@ class SliderZoomView extends DataZoomView {
         let labelTexts = ['', ''];
 
         if (dataZoomModel.get('showDetail')) {
-            const axisProxy = dataZoomModel.findRepresentativeAxisProxy();
-            const scale = axisProxy.getAxisModel().axis.scale;
+            const axisProxy = getLabelAxisProxy(dataZoomModel);
 
             if (axisProxy) {
+                const scale = axisProxy.getAxisModel().axis.scale;
                 const range = this._range;
 
                 let window: AxisProxyWindow;
@@ -1125,6 +1125,26 @@ class SliderZoomView extends DataZoomView {
         return rect;
     }
 
+}
+
+function getLabelAxisProxy(dataZoomModel: SliderZoomModel): AxisProxy {
+    const proxy = dataZoomModel.findRepresentativeAxisProxy();
+    if (!proxy || !proxy.getAxisModel().axis.scale.isBlank()) {
+        return proxy;
+    }
+
+    // A legend toggle can leave the representative axis without data.
+    // Use another target for labels only, keeping the zoom range unchanged.
+    let fallback: AxisProxy;
+    dataZoomModel.eachTargetAxis((dim, index) => {
+        if (!fallback) {
+            const candidate = dataZoomModel.getAxisProxy(dim, index);
+            if (candidate && !candidate.getAxisModel().axis.scale.isBlank()) {
+                fallback = candidate;
+            }
+        }
+    });
+    return fallback || proxy;
 }
 
 function formatLabel(

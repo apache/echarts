@@ -41,6 +41,7 @@ under the License.
 <div id="main1"></div>
 <div id="main2"></div>
 <div id="main3"></div>
+<div id="main4"></div>
 
 
 
@@ -224,6 +225,35 @@ under the License.
                         'Never show the handle labels.'
                     ],
                     option: option
+                });
+            });
+        </script>
+        <script>
+            require(['echarts'], function (echarts) {
+                testHelper.create(echarts, 'main4', {
+                    title: [
+                        'One slider controls two axes (#20791).',
+                        'Hide Left in the legend. The handle labels should change from 0–200 to 0–100.',
+                        'Drag the handles, then show Left. The labels should use the left axis again.'
+                    ],
+                    option: {
+                        legend: {},
+                        grid: { left: 100 },
+                        xAxis: { type: 'category', data: ['a', 'b'] },
+                        yAxis: [{}, {}],
+                        dataZoom: {
+                            type: 'slider',
+                            yAxisIndex: [0, 1],
+                            left: 20,
+                            filterMode: 'none',
+                            handleLabel: { show: true },
+                            labelPrecision: 0
+                        },
+                        series: [
+                            { type: 'line', name: 'Left', data: [50, 200] },
+                            { type: 'line', name: 'Right', yAxisIndex: 1, data: [100, 25] }
+                        ]
+                    }
                 });
             });
         </script>
