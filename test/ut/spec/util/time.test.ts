@@ -97,6 +97,19 @@ describe('util/time', function () {
             expect(format(anotherTime, '{h}', true)).toEqual('11');
         });
 
+        it('should format midnight and noon as 12 on a 12-hour clock', function () {
+            const midnight = Date.UTC(2003, 3, 9, 0, 4);
+            expect(format(midnight, '{hh}:{mm} {A}', true)).toEqual('12:04 AM');
+            expect(format(midnight, '{h} {a}', true)).toEqual('12 am');
+
+            const noon = Date.UTC(2003, 3, 9, 12, 4);
+            expect(format(noon, '{hh}:{mm} {A}', true)).toEqual('12:04 PM');
+            expect(format(noon, '{h} {a}', true)).toEqual('12 pm');
+
+            expect(format(Date.UTC(2003, 3, 9, 13), '{h} {a}', true)).toEqual('1 pm');
+            expect(format(Date.UTC(2003, 3, 9, 23), '{h} {a}', true)).toEqual('11 pm');
+        });
+
         // test {mm}, {m} ...
         it('should format minute', function () {
             expect(format(time, '{mm}', true)).toEqual('04');
