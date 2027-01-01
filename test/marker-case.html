@@ -40,6 +40,7 @@ under the License.
         <div id="main0"></div>
         <div id="main1"></div>
         <div id="main2"></div>
+        <div id="main3"></div>
 
 
 
@@ -209,5 +210,41 @@ under the License.
                 });
             });
             </script>
+
+        <script>
+        require(['echarts'], function (echarts) {
+            var chart = testHelper.create(echarts, 'main3', {
+                title: [
+                    'With filterMode: none, the two dashed markLines should stop at the grid edges.',
+                    'Only the real endpoint inside the grid should have a symbol.',
+                    'Expand the slider to restore all endpoints. Other modes hide lines with an end outside.'
+                ],
+                buttons: ['none', 'filter', 'empty', 'weakFilter'].map(function (mode) {
+                    return {
+                        text: mode,
+                        onclick: function () {
+                            chart.setOption({dataZoom: {filterMode: mode, start: 20, end: 80}});
+                        }
+                    };
+                }),
+                option: {
+                    xAxis: {type: 'value', min: 0, max: 10},
+                    yAxis: {type: 'value', min: 0, max: 10},
+                    dataZoom: {type: 'slider', filterMode: 'none', start: 20, end: 80},
+                    series: {
+                        type: 'line',
+                        data: [[0, 2], [3, 6], [5, 4], [7, 7], [10, 5]],
+                        markLine: {
+                            label: {position: 'middle', formatter: '{b}'},
+                            data: [
+                                [{name: 'Crossing', coord: [0, 1]}, {coord: [10, 9]}],
+                                [{name: 'One end visible', coord: [5, 8]}, {coord: [10, 2]}]
+                            ]
+                        }
+                    }
+                }
+            });
+        });
+        </script>
     </body>
 </html>

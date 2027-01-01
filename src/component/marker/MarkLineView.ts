@@ -49,6 +49,8 @@ import {
 import { makeInner } from '../../util/model';
 import { LineDataVisual } from '../../visual/commonVisualTypes';
 import { getVisualFromData } from '../../visual/helper';
+import DataZoomModel from '../dataZoom/DataZoomModel';
+import OrdinalScale from '../../scale/Ordinal';
 import Axis2D from '../../coord/cartesian/Axis2D';
 import SeriesDimensionDefine from '../../data/SeriesDimensionDefine';
 
@@ -169,6 +171,94 @@ function ifMarkLineHasOnlyDim(
     const dimName = coordSys.dimensions[dimIndex];
     return isInfinity(fromCoord[otherDimIndex]) && isInfinity(toCoord[otherDimIndex])
         && fromCoord[dimIndex] === toCoord[dimIndex] && coordSys.getAxis(dimName).containData(fromCoord[dimIndex]);
+}
+
+function getClipAxes(seriesModel: SeriesModel, coordSys: Cartesian2D) {
+    const clipAxes: boolean[] = [];
+    // The first dataZoom targeting an axis determines how its data is filtered.
+    seriesModel.ecModel.eachComponent('dataZoom', function (model: DataZoomModel) {
+        if (model.get('filterMode') === 'none') {
+            for (let i = 0; i < 2; i++) {
+                const dim = i ? 'y' : 'x';
+                const proxy = model.getAxisProxy(dim, coordSys.getAxis(dim).index);
+                if (proxy && proxy.hostedBy(model)) {
+                    const range = proxy.getWindow().percent;
+                    clipAxes[i] = range[0] > 0 || range[1] < 100;
+                }
+            }
+        }
+    });
+    return clipAxes;
+}
+
+// Clip in screen space so that the visible part of a diagonal keeps its slope,
+// including when the axis is reversed or logarithmic.
+function clipMarkLine(
+    coordSys: Cartesian2D, item: MarkLine2DDataItemOption, clipAxes: boolean[]
+) {
+    const from = item[0];
+    const to = item[1];
+    if (!from.coord || !to.coord || from.x != null || from.y != null || to.x != null || to.y != null) {
+        return false;
+    }
+
+    const p0: number[] = [];
+    const p1: number[] = [];
+    let start = 0;
+    let end = 1;
+    for (let i = 0; i < 2; i++) {
+        const axis = coordSys.getAxis(i ? 'y' : 'x');
+        const scale = axis.scale;
+        const a = scale.parse(from.coord[i]);
+        const b = scale.parse(to.coord[i]);
+        if (!isFinite(a) || !isFinite(b)) {
+            return false;
+        }
+        p0[i] = axis.toGlobalCoord(axis.dataToCoord(a));
+        p1[i] = axis.toGlobalCoord(axis.dataToCoord(b));
+        if (scale.contain(a) && scale.contain(b)) {
+            continue;
+        }
+
+        const extent = scale.getExtent();
+        if (!clipAxes[i] || extent[0] === extent[1] || !isFinite(p0[i]) || !isFinite(p1[i])) {
+            return false;
+        }
+        if (scale.type === 'ordinal') {
+            const count = (scale as OrdinalScale).getOrdinalMeta().categories.length;
+            if (a < 0 || a >= count || b < 0 || b >= count) {
+                return false;
+            }
+        }
+        const delta = p1[i] - p0[i];
+        if (delta === 0) {
+            return false;
+        }
+        const bounds = axis.getGlobalExtent();
+        const t0 = (bounds[0] - p0[i]) / delta;
+        const t1 = (bounds[1] - p0[i]) / delta;
+        start = Math.max(start, Math.min(t0, t1));
+        end = Math.min(end, Math.max(t0, t1));
+        if (start >= end) {
+            return false;
+        }
+    }
+
+    // Only replace the layout of a clipped end, not its data coordinates.
+    // The grid intersection is not an actual endpoint, so it has no symbol.
+    function clippedEnd(index: number, t: number) {
+        const point = item[index] = extend({}, item[index]);
+        point.x = p0[0] + t * (p1[0] - p0[0]);
+        point.y = p0[1] + t * (p1[1] - p0[1]);
+        point.symbol = 'none';
+    }
+    if (start > 0) {
+        clippedEnd(0, start);
+    }
+    if (end < 1) {
+        clippedEnd(1, end);
+    }
+    return true;
 }
 
 function markLineFilter(
@@ -471,9 +561,14 @@ function createList(coordSys: CoordinateSystem, seriesModel: SeriesModel, mlMode
         markLineTransform, seriesModel, coordSys, mlModel
     ));
     if (coordSys) {
-        optData = filter(
-            optData, curry(markLineFilter, coordSys)
-        );
+        const clipAxes = !seriesModel.getMarkerPosition
+            && isCoordinateSystemType<Cartesian2D>(coordSys, 'cartesian2d')
+            && getClipAxes(seriesModel, coordSys);
+        optData = filter(optData, function (item: MarkLine2DDataItemOption) {
+            return markLineFilter(coordSys, item)
+                || (clipAxes && (clipAxes[0] || clipAxes[1])
+                    && clipMarkLine(coordSys as Cartesian2D, item, clipAxes));
+        });
     }
 
     const dimValueGetter = markerHelper.createMarkerDimValueGetter(!!coordSys, coordDimsInfos);
