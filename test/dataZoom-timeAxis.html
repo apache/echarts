@@ -39,6 +39,7 @@ under the License.
 
         <div id="main0"></div>
         <div id="main1"></div>
+        <div id="main2"></div>
 
 
 
@@ -216,6 +217,46 @@ under the License.
                         'large scale data'
                     ],
                     option: option
+                });
+            });
+        </script>
+
+
+        <script>
+            require(['echarts'], function (echarts) {
+                var hour = 3600 * 1000;
+                var first = Date.UTC(2024, 3, 15, 9, 30);
+                var second = Date.UTC(2024, 4, 15, 9, 30);
+
+                testHelper.create(echarts, 'main2', {
+                    title: [
+                        'Time axis break in slider data shadow (#21567)',
+                        'Both peaks should line up with the preview, near 25% and 75%.',
+                        'Drag the handles to the peaks. The selected interval should start',
+                        'and end at 12:30 UTC, on April 15 and May 15 respectively.'
+                    ],
+                    option: {
+                        useUTC: true,
+                        animation: false,
+                        xAxis: {
+                            type: 'time',
+                            min: 'dataMin',
+                            max: 'dataMax',
+                            breaks: [{start: first + 6 * hour, end: second, gap: '1%'}]
+                        },
+                        yAxis: {type: 'value'},
+                        dataZoom: [
+                            {type: 'inside', minValueSpan: hour},
+                            {type: 'slider', minValueSpan: hour, showDataShadow: true}
+                        ],
+                        series: [{
+                            type: 'line',
+                            data: [
+                                [first, 1], [first + 3 * hour, 15], [first + 6 * hour, 3],
+                                [second, 4], [second + 3 * hour, 17], [second + 6 * hour, 6]
+                            ]
+                        }]
+                    }
                 });
             });
         </script>
