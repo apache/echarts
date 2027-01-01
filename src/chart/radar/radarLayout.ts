@@ -64,7 +64,7 @@ function radarLayout(ecModel: GlobalModel) {
 }
 
 function isValidPoint(point: Point) {
-    return !isNaN(point[0]) && !isNaN(point[1]);
+    return isFinite(point[0]) && isFinite(point[1]);
 }
 
 function getValueMissingPoint(coordSys: Radar): Point {

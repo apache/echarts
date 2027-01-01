@@ -19,6 +19,7 @@
 
 import IndicatorAxis from './IndicatorAxis';
 import IntervalScale from '../../scale/Interval';
+import LogScale from '../../scale/Log';
 import * as numberUtil from '../../util/number';
 import { CoordinateSystemMaster, CoordinateSystem } from '../CoordinateSystem';
 import RadarModel, {
@@ -66,10 +67,14 @@ class Radar implements CoordinateSystem, CoordinateSystemMaster {
 
         this._indicatorAxes = map(radarModel.getIndicatorModels(), function (indicatorModel, idx) {
             const dim = 'indicator_' + idx;
-            const indicatorAxis = new IndicatorAxis(dim,
-                new IntervalScale()
-                // (indicatorModel.get('axisType') === 'log') ? new LogScale() : new IntervalScale()
+            const axisType = indicatorModel.get('axisType') === 'log' ? 'log' : 'value';
+            const indicatorAxis = new IndicatorAxis(
+                dim,
+                axisType === 'log'
+                    ? new LogScale({ logBase: null, breakOption: null })
+                    : new IntervalScale()
             );
+            indicatorAxis.type = axisType;
             indicatorAxis.name = indicatorModel.get('name');
             // Inject model and axis
             indicatorAxis.model = indicatorModel;
