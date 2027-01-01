@@ -425,6 +425,7 @@ export function createProgressiveLayout(seriesType: string): StageHandler {
                     const store = data.getStore();
 
                     let idxOffset = 0;
+                    let dataIdxOffset = 0;
 
                     while ((dataIndex = params.next()) != null) {
                         const value = store.get(stacked ? stackedDimIdx : valueDimIdx, dataIndex);
@@ -494,7 +495,7 @@ export function createProgressiveLayout(seriesType: string): StageHandler {
                                 largeBackgroundPoints[idxOffset + 2] = bgSize;
                             }
 
-                            largeDataIndices[dataIndex] = dataIndex;
+                            largeDataIndices[dataIdxOffset++] = dataIndex;
                         }
 
                         idxOffset += 3;
