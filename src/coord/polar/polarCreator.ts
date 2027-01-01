@@ -114,7 +114,13 @@ function setAxis(axis: RadiusAxis | AngleAxis, axisModel: PolarAxisModel) {
     if (isAngleAxisModel(axisModel)) {
         axis.inverse = axis.inverse !== axisModel.get('clockwise');
         const startAngle = axisModel.get('startAngle');
-        const endAngle = axisModel.get('endAngle') ?? (startAngle + (axis.inverse ? -360 : 360));
+        let endAngle = axisModel.get('endAngle') ?? (startAngle + (axis.inverse ? -360 : 360));
+        // Go from `startAngle` to `endAngle` in the direction of `clockwise`, same as pie.
+        // e.g., `180` to `360` clockwise is the top half, that is, `180` to `0`.
+        const span = endAngle - startAngle;
+        if (Math.abs(span) < 360 && (axis.inverse ? span > 0 : span < 0)) {
+            endAngle += axis.inverse ? -360 : 360;
+        }
         axis.setExtent(startAngle, endAngle);
     }
 
