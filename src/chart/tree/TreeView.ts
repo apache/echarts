@@ -461,6 +461,9 @@ function updateNode(
         sourceLayout, targetLayout, group
     );
 
+    // The polyline edge is drawn from node to its children, so it belongs to the focused descendants.
+    const isEdgeInFocus = focus === 'descendant' && seriesModel.get('edgeShape') === 'polyline';
+
     if (symbolEl.__edge) {
         (symbolEl as ECElement).onHoverStateChange = function (toState) {
             if (toState !== 'blur') {
@@ -469,7 +472,7 @@ function updateNode(
                 // TODO: A bit tricky.
                 const parentEl = node.parentNode
                     && data.getItemGraphicEl(node.parentNode.dataIndex);
-                if (!(parentEl && (parentEl as ECElement).hoverState === HOVER_STATE_BLUR)) {
+                if (isEdgeInFocus || !(parentEl && (parentEl as ECElement).hoverState === HOVER_STATE_BLUR)) {
                     setStatesFlag(symbolEl.__edge, toState);
                 }
             }

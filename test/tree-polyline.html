@@ -33,6 +33,7 @@ under the License.
     <body>
 
         <div id="main0"></div>
+        <div id="main1"></div>
 
         <script>
 
@@ -214,6 +215,59 @@ under the License.
                     title: 'The corners of the two outermost edges of the subtree should be continuous, not jagged',
                     option: option,
                     height: 900
+                });
+            });
+
+        </script>
+
+        <script>
+
+            require(['echarts'], function (echarts) {
+
+                var option = {
+                    series: [{
+                        type: 'tree',
+                        data: [{
+                            name: 'root',
+                            children: [{
+                                name: 'A',
+                                children: [{
+                                    name: 'A1',
+                                    children: [{name: 'A11'}, {name: 'A12'}, {name: 'A13'}]
+                                }, {
+                                    name: 'A2'
+                                }]
+                            }, {
+                                name: 'B',
+                                children: [{name: 'B1'}, {name: 'B2'}]
+                            }]
+                        }],
+                        left: '15%',
+                        right: '15%',
+                        symbolSize: 12,
+                        edgeShape: 'polyline',
+                        initialTreeDepth: -1,
+                        lineStyle: {
+                            width: 3
+                        },
+                        label: {
+                            position: 'top'
+                        },
+                        emphasis: {
+                            focus: 'descendant'
+                        }
+                    }]
+                };
+
+                var chart = testHelper.create(echarts, 'main1', {
+                    title: [
+                        '`edgeShape: "polyline"` with `emphasis.focus: "descendant"`. #20136',
+                        'Hover on **A**: the edges from **A** to **A1** and **A2** should **not be blurred**,',
+                        'the same as the edges from **A1** to its children.',
+                        'The edges of **root** and **B** should be blurred.'
+                    ],
+                    option: option,
+                    height: 300
                 });
             });
 
