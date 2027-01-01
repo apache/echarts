@@ -68,6 +68,20 @@ describe('scale_interval', function () {
             expect(ticks[ticks.length - 1].value).toEqual(max);
         });
 
+        it('keeps a fixed minimum when all values equal that minimum', function () {
+            chart.setOption({
+                xAxis: {type: 'category'},
+                yAxis: {type: 'value', min: 100},
+                series: [{type: 'line', data: [100, 100]}]
+            });
+
+            const yAxis = getECModel(chart).getComponent('yAxis', 0) as CartesianAxisModel;
+            const scale = yAxis.axis.scale;
+            expect(scale.getExtent()[0]).toEqual(100);
+            expect(scale.getExtent()[1]).toBeGreaterThan(100);
+            expect(scale.getTicks()[0].value).toEqual(100);
+        });
+
         it('ticks_small_value', function () {
             chart.setOption({
                 tooltip: {},
