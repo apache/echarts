@@ -24,6 +24,7 @@ import {createHashMap, each, map, filter, isArray, extend} from 'zrender/src/cor
 import Element, { ElementAnimateConfig } from 'zrender/src/Element';
 import { applyMorphAnimation, getPathList } from './morphTransitionHelper';
 import Path from 'zrender/src/graphic/Path';
+import { clonePath } from 'zrender/src/tool/path';
 import { EChartsExtensionInstallRegisters } from '../extension';
 import { initProps } from '../util/graphic';
 import DataDiffer from '../data/DataDiffer';
@@ -53,7 +54,12 @@ const TRANSITION_NONE = 0;
 const TRANSITION_P2C = 1;
 const TRANSITION_C2P = 2;
 
-interface GlobalStore { oldSeries: SeriesModel[], oldDataGroupIds: string[], oldData: SeriesData[] };
+interface GlobalStore {
+    oldSeries: SeriesModel[];
+    oldDataGroupIds: string[];
+    oldData: SeriesData[];
+    oldElSnapshots?: Dictionary<Path[]>;
+};
 const getUniversalTransitionGlobalStore = makeInner<GlobalStore, ExtensionAPI>();
 
 interface DiffItem {
@@ -168,11 +174,11 @@ function removeEl(el: Element) {
         el.parent.remove(el);
     }
 }
-function stopAnimation(el: Element) {
-    el.stopAnimation();
+function stopAnimation(el: Element, forwardToLast?: boolean) {
+    el.stopAnimation(null, forwardToLast);
     if (el.isGroup) {
         el.traverse(child => {
-            child.stopAnimation();
+            child.stopAnimation(null, forwardToLast);
         });
     }
 }
@@ -209,7 +215,8 @@ function isAllIdSame(oldDiffItems: DiffItem[], newDiffItems: DiffItem[]) {
 function transitionBetween(
     oldList: TransitionSeries[],
     newList: TransitionSeries[],
-    api: ExtensionAPI
+    api: ExtensionAPI,
+    oldElSnapshots?: Dictionary<Path[]>
 ) {
 
     const oldDiffItems = flattenDataDiffItems(oldList);
@@ -349,9 +356,14 @@ function transitionBetween(
             return;
         }
 
+        const isOldElReused = oldEl && isElementStillInChart[oldEl.id];
+        const oldPaths = isOldElReused
+            ? oldElSnapshots && oldElSnapshots[oldEl.id]
+            : oldEl && getPathList(oldEl);
+
         if (
             // We can't use the elements that already being morphed
-            (oldEl && isElementStillInChart[oldEl.id])
+            isOldElReused && !oldPaths
         ) {
             return;
         }
@@ -360,17 +372,19 @@ function transitionBetween(
             // TODO: If keep animating the group in case
             // some of the elements don't want to be morphed.
             // TODO Label?
-            stopAnimation(newEl);
+            stopAnimation(newEl, true);
 
-            if (oldEl) {
-                stopAnimation(oldEl);
+            if (oldPaths && oldPaths.length) {
+                if (!isOldElReused && oldEl) {
+                    stopAnimation(oldEl);
 
-                // If old element is doing leaving animation. stop it and remove it immediately.
-                removeEl(oldEl);
+                    // If old element is doing leaving animation. stop it and remove it immediately.
+                    removeEl(oldEl);
+                }
 
                 hasMorphAnimation = true;
                 applyMorphAnimation(
-                    getPathList(oldEl),
+                    oldPaths,
                     getPathList(newEl),
                     newItem.divide,
                     newSeries,
@@ -399,25 +413,38 @@ function transitionBetween(
         const newData = newItem.data;
         const newSeries = newData.hostModel as SeriesModel;
         const newEl = newData.getItemGraphicEl(newItem.dataIndex);
-        const oldElsList = filter(
-            map(oldIndices, idx =>
-                oldDiffItems[idx].data.getItemGraphicEl(oldDiffItems[idx].dataIndex)
-            ),
-            oldEl => oldEl && oldEl !== newEl && !isElementStillInChart[oldEl.id]
-        );
+        const oldElsToRemove: Element[] = [];
+        const oldPathsList: Path[][] = [];
+
+        each(oldIndices, idx => {
+            const oldEl = oldDiffItems[idx].data.getItemGraphicEl(oldDiffItems[idx].dataIndex);
+            if (!oldEl) {
+                return;
+            }
+            if (oldEl === newEl || isElementStillInChart[oldEl.id]) {
+                const snapshot = oldElSnapshots && oldElSnapshots[oldEl.id];
+                if (snapshot && snapshot.length) {
+                    oldPathsList.push(snapshot);
+                }
+            }
+            else {
+                oldElsToRemove.push(oldEl);
+                oldPathsList.push(getPathList(oldEl));
+            }
+        });
 
         if (newEl) {
-            stopAnimation(newEl);
-            if (oldElsList.length) {
+            stopAnimation(newEl, true);
+            if (oldPathsList.length) {
                 // If old element is doing leaving animation. stop it and remove it immediately.
-                each(oldElsList, oldEl => {
+                each(oldElsToRemove, oldEl => {
                     stopAnimation(oldEl);
                     removeEl(oldEl);
                 });
 
                 hasMorphAnimation = true;
                 applyMorphAnimation(
-                    getPathList(oldElsList),
+                    oldPathsList,
                     getPathList(newEl),
                     newItem.divide,
                     newSeries,
@@ -436,8 +463,13 @@ function transitionBetween(
         const oldItem = oldDiffItems[oldIndex];
         const oldEl = oldItem.data.getItemGraphicEl(oldItem.dataIndex);
 
+        const isOldElReused = oldEl && isElementStillInChart[oldEl.id];
+        const oldPaths = isOldElReused
+            ? oldElSnapshots && oldElSnapshots[oldEl.id]
+            : oldEl && getPathList(oldEl);
+
         // We can't use the elements that already being morphed
-        if (oldEl && isElementStillInChart[oldEl.id]) {
+        if (isOldElReused && !oldPaths) {
             return;
         }
 
@@ -445,20 +477,22 @@ function transitionBetween(
             map(newIndices, idx =>
                 newDiffItems[idx].data.getItemGraphicEl(newDiffItems[idx].dataIndex)
             ),
-            el => el && el !== oldEl
+            el => el && (isOldElReused || el !== oldEl)
         );
         const newSeris = newDiffItems[newIndices[0]].data.hostModel as SeriesModel;
 
         if (newElsList.length) {
-            each(newElsList, newEl => stopAnimation(newEl));
-            if (oldEl) {
-                stopAnimation(oldEl);
-                // If old element is doing leaving animation. stop it and remove it immediately.
-                removeEl(oldEl);
+            each(newElsList, newEl => stopAnimation(newEl, true));
+            if (oldPaths && oldPaths.length) {
+                if (!isOldElReused && oldEl) {
+                    stopAnimation(oldEl);
+                    // If old element is doing leaving animation. stop it and remove it immediately.
+                    removeEl(oldEl);
+                }
 
                 hasMorphAnimation = true;
                 applyMorphAnimation(
-                    getPathList(oldEl),
+                    oldPaths,
                     getPathList(newElsList),
                     oldItem.divide, // Use divide on old.
                     newSeris,
@@ -716,7 +750,7 @@ function transitionSeriesFromOpt(
         }
     });
     if (from.length > 0 && to.length > 0) {
-        transitionBetween(from, to, api);
+        transitionBetween(from, to, api, globalStore.oldElSnapshots);
     }
 }
 
@@ -734,6 +768,65 @@ export function installUniversalTransition(registers: EChartsExtensionInstallReg
                 }
             });
         });
+
+        const globalStore = getUniversalTransitionGlobalStore(api);
+        globalStore.oldElSnapshots = null;
+        if (globalStore.oldSeries && params.updatedSeries && params.optionChanged) {
+            const oldDataBySeriesId = createHashMap<SeriesData>();
+            each(globalStore.oldSeries, (oldSeries, idx) => {
+                oldDataBySeriesId.set(oldSeries.id, globalStore.oldData[idx]);
+            });
+
+            each(params.updatedSeries, newSeries => {
+                if (!newSeries.isUniversalTransitionEnabled() || !newSeries.isAnimationEnabled()) {
+                    return;
+                }
+                const oldData = oldDataBySeriesId.get(newSeries.id);
+                const newData = newSeries.getData();
+                if (!oldData || !newData
+                    || oldData.count() >= DATA_COUNT_THRESHOLD
+                    || newData.count() >= DATA_COUNT_THRESHOLD
+                ) {
+                    return;
+                }
+
+                // Skip when all item ids match in order (1-to-1 basic transition).
+                if (oldData.count() === newData.count()) {
+                    let allSame = true;
+                    for (let i = 0; i < oldData.count(); i++) {
+                        if (oldData.getId(i) !== newData.getId(i)) {
+                            allSame = false;
+                            break;
+                        }
+                    }
+                    if (allSame) {
+                        return;
+                    }
+                }
+
+                const newIdMap = createHashMap<boolean>();
+                for (let i = 0; i < newData.count(); i++) {
+                    newIdMap.set(newData.getId(i), true);
+                }
+
+                for (let i = 0; i < oldData.count(); i++) {
+                    if (newIdMap.get(oldData.getId(i))) {
+                        const oldEl = oldData.getItemGraphicEl(i);
+                        if (oldEl) {
+                            const paths = getPathList(oldEl);
+                            if (paths.length) {
+                                const snapshots = globalStore.oldElSnapshots
+                                    || (globalStore.oldElSnapshots = {});
+                                snapshots[oldEl.id] = map(
+                                    paths,
+                                    path => clonePath(path, { toLocal: true })
+                                );
+                            }
+                        }
+                    }
+                }
+            });
+        }
     });
     registers.registerUpdateLifecycle('series:transition', (ecModel, api, params) => {
         // TODO api provide an namespace that can save stuff per instance
@@ -753,7 +846,7 @@ export function installUniversalTransition(registers: EChartsExtensionInstallReg
                 const updateBatches = findTransitionSeriesBatches(globalStore, params);
                 each(updateBatches.keys(), key => {
                     const batch = updateBatches.get(key);
-                    transitionBetween(batch.oldSeries, batch.newSeries, api);
+                    transitionBetween(batch.oldSeries, batch.newSeries, api, globalStore.oldElSnapshots);
                 });
             }
 
@@ -765,6 +858,8 @@ export function installUniversalTransition(registers: EChartsExtensionInstallReg
                 }
             });
         }
+
+        globalStore.oldElSnapshots = null;
 
         // Save all series of current update. Not only the updated one.
         const allSeries = ecModel.getSeries();
