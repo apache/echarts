@@ -19,7 +19,8 @@
 
 import {clone, createHashMap, defaults, each, map} from 'zrender/src/core/util';
 import {
-    asc, getAcceptableTickPrecision, linearMap, mathAbs, mathCeil, mathFloor, mathMax, mathMin, round
+    asc, DEFAULT_PRECISION_FOR_ROUNDING_ERROR, getAcceptableTickPrecision, linearMap,
+    mathAbs, mathCeil, mathFloor, mathLog, mathMax, mathMin, round
 } from '../../util/number';
 import sliderMove from '../helper/sliderMove';
 import GlobalModel from '../../model/Global';
@@ -27,11 +28,11 @@ import SeriesModel from '../../model/Series';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import { DimensionName, NullUndefined } from '../../util/types';
 // TODO Polar?
-import DataZoomModel from './DataZoomModel';
+import DataZoomModel, { DataZoomOption } from './DataZoomModel';
 import { AxisBaseModel } from '../../coord/AxisBaseModel';
 import { getAxisMainType, isCoordSupported, DataZoomAxisDimension } from './helper';
 import { ensureExtentAscSimply, SINGLE_REFERRING } from '../../util/model';
-import { isOrdinalScale, isTimeScale } from '../../scale/helper';
+import { isLogScale, isOrdinalScale, isTimeScale } from '../../scale/helper';
 import {
     AXIS_EXTENT_INFO_BUILD_FROM_DATA_ZOOM, scaleRawExtentInfoCreate,
     ScaleRawExtentResultForZoom,
@@ -154,13 +155,14 @@ class AxisProxy {
             end?: number // percent, 0 ~ 100
             startValue?: number | string | Date
             endValue?: number | string | Date
-        }
+        },
+        rangePropMode?: DataZoomOption['rangeMode']
     ): AxisProxyWindow {
         const dataExtent = this._extent;
         const axis = this.getAxisModel().axis;
         const scale = axis.scale;
-        const dataZoomModel = this._dataZoomModel;
-        const rangePropMode = dataZoomModel.getRangePropMode();
+        const isLog = isLogScale(scale);
+        rangePropMode = rangePropMode || this._dataZoomModel.getRangePropMode();
         const percentExtent = [0, 100];
         const percentWindow = [] as unknown as [number, number];
         const valueWindow = [] as unknown as [number, number];
@@ -259,11 +261,16 @@ class AxisProxy {
             toValue: boolean
         ) {
             const suffix = toValue ? 'Span' : 'ValueSpan';
-            sliderMove(
-                0, fromWindow, fromExtent, 'all',
-                spans['min' + suffix as 'minSpan' | 'minValueSpan'],
-                spans['max' + suffix as 'maxSpan' | 'maxValueSpan']
-            );
+            const minSpan = spans['min' + suffix as 'minSpan' | 'minValueSpan'];
+            const maxSpan = spans['max' + suffix as 'maxSpan' | 'maxValueSpan'];
+            // On a log axis, preserve in-bounds endpoints. Reconstructing the
+            // lower one from the span can erase it (e.g. 100 - 1e-18 === 100).
+            const span = fromWindow[1] - fromWindow[0];
+            if (!isLog || (minSpan != null && span < minSpan) || (maxSpan != null && span > maxSpan)
+                || fromWindow[0] < fromExtent[0] || fromWindow[1] > fromExtent[1]
+            ) {
+                sliderMove(0, fromWindow, fromExtent, 'all', minSpan, maxSpan);
+            }
             for (let i = 0; i < 2; i++) {
                 toWindow[i] = linearMap(fromWindow[i], fromExtent, toExtent, true);
                 if (toValue) {
@@ -297,11 +304,24 @@ class AxisProxy {
             // theroetically that defect can be resolved by introducing extra spaces between axis min/max tick
             // and axis boundary (see `SCALE_EXTENT_KIND_MAPPING`), it's complicated and unnecessary.
             : getAcceptableTickPrecision(valueWindow, pxSpan, 0.5);
+        // On a log axis a pixel represents a relative change in value. A single
+        // decimal precision for the entire range can round small values to zero.
+        const logPrecision = isLog
+            ? getAcceptableTickPrecision([mathLog(valueWindow[0]), mathLog(valueWindow[1])], pxSpan, 0.5)
+            : NaN;
         each([[0, mathCeil], [1, mathFloor]] as const, function ([idx, ceilOrFloor]) {
             if (!needRound[idx] || !isFinite(precision)) {
                 return;
             }
-            valueWindow[idx] = round(valueWindow[idx], precision);
+            const value = valueWindow[idx];
+            valueWindow[idx] = round(value, precision);
+            if (isFinite(logPrecision)) {
+                // Keep the existing rounding when it is more accurate at the upper end.
+                const relative = +value.toPrecision(mathMin(logPrecision + 1, DEFAULT_PRECISION_FOR_ROUNDING_ERROR));
+                if (mathAbs(value - relative) < mathAbs(value - valueWindow[idx])) {
+                    valueWindow[idx] = relative;
+                }
+            }
             valueWindow[idx] = mathMin(dataExtent[1], mathMax(dataExtent[0], valueWindow[idx])); // Clamp.
             if (percentWindow[idx] === percentExtent[idx]) {
                 // When `percent` is 0 or 100, `value` must be `dataExtent[0]` or `dataExtent[1]`
@@ -326,7 +346,8 @@ class AxisProxy {
             value: valueWindow,
             percent: percentWindow,
             percentInverted: percentInvertedWindow,
-            valuePrecision: precision,
+            // A fixed decimal precision cannot represent both ends on a log axis.
+            valuePrecision: isLog ? NaN : precision,
         };
     }
 
