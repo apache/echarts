@@ -338,7 +338,10 @@ class PieView extends ChartView {
             })
             .remove(function (idx) {
                 const piePiece = oldData.getItemGraphicEl(idx);
-                graphic.removeElementWithFadeOut(piePiece, seriesModel, idx);
+                if (piePiece) {
+                    (piePiece as unknown as ECElement).onHoverStateChange = null;
+                    graphic.removeElementWithFadeOut(piePiece, seriesModel, idx);
+                }
             })
             .execute();
 
@@ -372,9 +375,9 @@ class PieView extends ChartView {
             const labelPosition = labelModel.get('position')
                 || itemModel.get(['emphasis', 'label', 'position']);
             const isCenter = labelPosition === 'center';
-            // Center labels share the same position and are managed here so
-            // that their emphasis visibility can be coordinated; exclude them
-            // from the generic overlap hider.
+            // Center labels share the same position and manage their normal/emphasis
+            // visibility in `_updateCenterLabels`, so exclude them from LabelManager's
+            // generic layout/overlap handling (labelLayout callbacks do not apply).
             (textEl as unknown as ECElement).disableLabelLayout = isCenter;
             if (!isCenter) {
                 return;
