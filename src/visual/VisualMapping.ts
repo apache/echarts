@@ -29,11 +29,14 @@ import {
     ParsedValue
 } from '../util/types';
 import { warn } from '../util/log';
+import { makeInner } from '../util/model';
 
 const each = zrUtil.each;
 const isObject = zrUtil.isObject;
 
 const CATEGORY_DEFAULT_VISUAL_INDEX = -1;
+
+const PIECE_BINARY_SEARCH_THRESHOLD = 10;
 
 // Type of raw value
 type RawValue = ParsedValue;
@@ -96,6 +99,10 @@ interface VisualMappingPiece {
 
     visual?: VisualOptionPiecewise
 }
+
+const innerPieceList = makeInner<{
+    ordered: boolean
+}, VisualMappingPiece[]>();
 
 export interface VisualMappingOption {
     type?: BuiltinVisualProperty
@@ -475,9 +482,24 @@ class VisualMapping {
     static findPieceIndex(value: number, pieceList: VisualMappingPiece[], findClosestWhenOutside?: boolean): number {
         let possibleI: number;
         let abs = Infinity;
+        let start = 0;
+        let end = pieceList.length;
+
+        // This method is called for every data item, so avoid visiting all of the pieces if there are many.
+        if (end > PIECE_BINARY_SEARCH_THRESHOLD && isPieceListOrdered(pieceList)) {
+            // Find the first piece that does not end before `value`.
+            while (start < end) {
+                const mid = (start + end) >> 1;
+                pieceList[mid].interval[1] < value ? (start = mid + 1) : (end = mid);
+            }
+            // At most three pieces share the same end (like `[1, 2)`, `[2, 2]`, `(2, 3]`), so the piece that
+            // includes `value` or is the closest to it is at most two pieces away from the found one.
+            end = Math.min(start + 3, pieceList.length);
+            start = Math.max(start - 2, 0);
+        }
 
         // value has the higher priority.
-        for (let i = 0, len = pieceList.length; i < len; i++) {
+        for (let i = start; i < end; i++) {
             const pieceValue = pieceList[i].value;
             if (pieceValue != null) {
                 if (pieceValue === value
@@ -494,7 +516,7 @@ class VisualMapping {
             }
         }
 
-        for (let i = 0, len = pieceList.length; i < len; i++) {
+        for (let i = start; i < end; i++) {
             const piece = pieceList[i];
             const interval = piece.interval;
             const close = piece.close;
@@ -538,6 +560,32 @@ class VisualMapping {
         }
 
     }
+}
+
+/**
+ * Whether the pieces are numeric, ascending and not overlapped, and each `value` is in its own place.
+ * `reformIntervals` does not ensure the last one: it moves the interval of a `value` that is inside another piece.
+ * Cached, since a piece list is not modified after being created.
+ */
+function isPieceListOrdered(pieceList: VisualMappingPiece[]): boolean {
+    const inner = innerPieceList(pieceList);
+    if (inner.ordered == null) {
+        inner.ordered = true;
+        let lastInterval = [-Infinity, -Infinity];
+        for (let i = 0; i < pieceList.length && inner.ordered; i++) {
+            const value = pieceList[i].value;
+            const interval = pieceList[i].interval || [] as number[];
+            inner.ordered = zrUtil.isNumber(interval[0])
+                && zrUtil.isNumber(interval[1])
+                && interval[0] <= interval[1]
+                && interval[0] >= lastInterval[1]
+                // At most one piece like `[2, 2]` at the same place.
+                && interval[1] > lastInterval[0]
+                && (value == null || (interval[0] === value && interval[1] === value));
+            lastInterval = interval;
+        }
+    }
+    return inner.ordered;
 }
 
 function preprocessForPiecewise(thisOption: VisualMappingInnerOption) {
