@@ -264,11 +264,15 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
     }
 
     function getTitle() {
-        let title = ecModel.get('title') as TitleOption | TitleOption[];
-        if (title && (title as TitleOption[]).length) {
-            title = (title as TitleOption[])[0];
+        const titles = ecModel.get('title') as TitleOption | TitleOption[];
+        const title = zrUtil.find(zrUtil.isArray(titles) ? titles : [titles],
+            item => item && item.show !== false && !!item.text);
+        if (title) {
+            // Match zrender's rich text tokens only when the title uses rich text.
+            return title.textStyle && title.textStyle.rich && zrUtil.isString(title.text)
+                ? title.text.replace(/\{[a-zA-Z0-9_]+\|([^}]*)\}/g, '$1')
+                : title.text;
         }
-        return title && (title as TitleOption).text;
     }
 
     function getSeriesTypeName(type: SeriesTypes) {

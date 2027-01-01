@@ -23,6 +23,34 @@ import { createChart } from '../../core/utHelper';
 describe('aria label text', function () {
     let chart: EChartsType;
 
+    it('uses the first visible title and reads rich text without style markers', function () {
+        chart = createChart({ opts: { locale: 'EN' } });
+        chart.setOption({
+            animation: false,
+            aria: { enabled: true },
+            title: [
+                { text: 'Previous report', show: false },
+                { text: '{season|Summer} report', textStyle: { rich: { season: { color: 'red' } } } }
+            ],
+            series: [{ type: 'pie', data: [42] }]
+        });
+        const label = chart.getDom().getAttribute('aria-label');
+        expect(label).toContain('Summer report');
+        expect(label).not.toContain('Previous report');
+        expect(label).not.toContain('season|');
+    });
+
+    it('preserves literal braces when rich text is not enabled', function () {
+        chart = createChart({ opts: { locale: 'EN' } });
+        chart.setOption({
+            animation: false,
+            aria: { enabled: true },
+            title: { text: '{A|B}' },
+            series: [{ type: 'pie', data: [42] }]
+        });
+        expect(chart.getDom().getAttribute('aria-label')).toContain('{A|B}');
+    });
+
     afterEach(function () {
         chart.dispose();
     });
