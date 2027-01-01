@@ -31,6 +31,7 @@ under the License.
     <body>
 
         <div id="main0"></div>
+        <div id="main1"></div>
 
         <script>
 
@@ -508,8 +509,35 @@ under the License.
 
             });
 
-
-
+            require(['echarts'], function (echarts) {
+                testHelper.create(echarts, 'main1', {
+                    title: [
+                        'Graph edge labels with hideOverlap (#18149)',
+                        'Expect one label above each horizontal line. The two top labels overlap.',
+                        'Zoom and pan. The labels should follow the edges without changing size.'
+                    ],
+                    option: {
+                        animation: false,
+                        series: [{
+                            type: 'graph',
+                            layout: 'none',
+                            roam: true,
+                            labelLayout: {hideOverlap: true},
+                            edgeLabel: {show: true, formatter: '{c}'},
+                            data: [
+                                {x: 0, y: 0}, {x: 160, y: 0},
+                                {x: 0, y: 100}, {x: 160, y: 100},
+                                {x: 20, y: 0}, {x: 140, y: 0}
+                            ],
+                            links: [
+                                {source: 0, target: 1, value: 'Top'},
+                                {source: 2, target: 3, value: 'Bottom'},
+                                {source: 4, target: 5, value: 'Overlapping'}
+                            ]
+                        }]
+                    }
+                });
+            });
         </script>
     </body>
 </html>
