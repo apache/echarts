@@ -722,6 +722,41 @@ class SeriesModel<Opt extends SeriesOption = SeriesOption> extends ComponentMode
         // Ignore select info in data if selectedMap exists.
         // NOTE It's only for legacy usage. edge data is not supported.
         if (this.option.selectedMap) {
+            if (zrUtil.isObject(this.option.selectedMap)) {
+                if (data.getLinkedDataAll && data.getLinkedDataAll().length > 1) {
+                    return;
+                }
+                const selectedMap = this.option.selectedMap;
+                let hasSelected = false;
+                zrUtil.each(selectedMap, function (val) {
+                    if (val) {
+                        hasSelected = true;
+                    }
+                });
+                if (!hasSelected) {
+                    this._selectedDataIndicesMap = {};
+                    return;
+                }
+                const prevSelectedDataIndicesMap = this._selectedDataIndicesMap;
+                const selectedDataIndicesMap: Dictionary<number> = {};
+                data.each(function (idx) {
+                    const key = getSelectionKey(data, idx);
+                    if (
+                        zrUtil.hasOwn(selectedMap, key)
+                        && selectedMap[key]
+                        && !data.getItemModel<{ select?: { disabled?: boolean } }>(idx).get(['select', 'disabled'])
+                    ) {
+                        const rawIndex = data.getRawIndex(idx);
+                        if (
+                            !zrUtil.hasOwn(selectedDataIndicesMap, key)
+                            || rawIndex === prevSelectedDataIndicesMap[key]
+                        ) {
+                            selectedDataIndicesMap[key] = rawIndex;
+                        }
+                    }
+                });
+                this._selectedDataIndicesMap = selectedDataIndicesMap;
+            }
             return;
         }
 
