@@ -27,7 +27,7 @@ import ComponentView from '../../view/Component';
 import ToolboxModel from './ToolboxModel';
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
-import { DisplayState, Dictionary, Payload, NullUndefined } from '../../util/types';
+import { DisplayState, Dictionary, Payload, NullUndefined, LabelOption } from '../../util/types';
 import {
     ToolboxFeature,
     getFeature,
@@ -48,6 +48,7 @@ type FeatureName = string;
 
 type ExtendedPath = IconPath & {
     __title: string
+    __textPosition?: LabelOption['position']
 };
 
 class ToolboxView extends ComponentView {
@@ -80,6 +81,17 @@ class ToolboxView extends ComponentView {
 
         const itemSize = +toolboxModel.get('itemSize');
         const isVertical = toolboxModel.get('orient') === 'vertical';
+        const defaultTextPosition = isVertical
+            ? (
+                toolboxModel.get('right') == null && toolboxModel.get('left') !== 'right'
+                    ? 'right' as const
+                    : 'left' as const
+            )
+            : (
+                toolboxModel.get('bottom') == null && toolboxModel.get('top') !== 'bottom'
+                    ? 'bottom' as const
+                    : 'top' as const
+            );
         const featureOpts = toolboxModel.get('feature') || {};
         const features = this._features || (this._features = createHashMap());
 
@@ -263,20 +275,11 @@ class ToolboxView extends ComponentView {
                 });
 
                 (path as ExtendedPath).__title = titlesMap[iconName];
+                (path as ExtendedPath).__textPosition = iconStyleEmphasisModel.get('textPosition')
+                    || defaultTextPosition;
                 (path as graphic.Path).on('mouseover', function () {
                     // Should not reuse above hoverStyle, which might be modified.
                     const hoverStyle = iconStyleEmphasisModel.getItemStyle();
-                    const defaultTextPosition = isVertical
-                        ? (
-                            toolboxModel.get('right') == null && toolboxModel.get('left') !== 'right'
-                                ? 'right' as const
-                                : 'left' as const
-                          )
-                        : (
-                            toolboxModel.get('bottom') == null && toolboxModel.get('top') !== 'bottom'
-                                ? 'bottom' as const
-                                : 'top' as const
-                          );
                     textContent.setStyle({
                         fill: (iconStyleEmphasisModel.get('textFill')
                             || hoverStyle.fill || hoverStyle.stroke || tokens.color.neutral99) as string,
@@ -346,6 +349,10 @@ class ToolboxView extends ComponentView {
             const emphasisTextState = textContent && textContent.ensureState('emphasis');
             // May be background element
             if (emphasisTextState && !isFunction(emphasisTextState) && titleText) {
+                const textPosition = (icon as ExtendedPath).__textPosition;
+                if (textPosition !== 'top' && textPosition !== 'bottom') {
+                    return;
+                }
                 const emphasisTextStyle = emphasisTextState.style || (emphasisTextState.style = {});
                 const rect = textContain.getBoundingRect(
                     titleText, ZRText.makeFont(emphasisTextStyle)
@@ -353,8 +360,8 @@ class ToolboxView extends ComponentView {
                 const offsetX = icon.x + group.x;
                 const offsetY = icon.y + group.y + itemSize;
 
-                let needPutOnTop = false;
-                if (offsetY + rect.height > api.getHeight()) {
+                let needPutOnTop = textPosition === 'top';
+                if (!needPutOnTop && offsetY + rect.height > api.getHeight()) {
                     emphasisTextConfig.position = 'top';
                     needPutOnTop = true;
                 }
