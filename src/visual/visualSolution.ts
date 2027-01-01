@@ -32,6 +32,7 @@ import {
     DimensionIndex
 } from '../util/types';
 import SeriesData from '../data/SeriesData';
+import OrdinalMeta from '../data/OrdinalMeta';
 import { getItemVisualFromData, setItemVisualFromData } from './helper';
 
 const each = zrUtil.each;
@@ -195,12 +196,14 @@ export function applyVisual<VisualState extends string, Scope>(
  * @param visualMappings <state, Object.<visualType, module:echarts/visual/VisualMapping>>
  * @param getValueState param: valueOrIndex, return: state.
  * @param dim dimension or dimension index.
+ * @param isCategory whether the visual mapping is category mode.
  */
 export function incrementalApplyVisual<VisualState extends string>(
     stateList: readonly VisualState[],
     visualMappings: VisualMappingCollection<VisualState>,
     getValueState: (valueOrIndex: ParsedValue | number) => VisualState,
-    dim?: DimensionLoose
+    dim?: DimensionLoose,
+    isCategory?: boolean
 ): StageHandlerProgressExecutor {
     const visualTypesMap: Partial<Record<VisualState, BuiltinVisualProperty[]>> = {};
     zrUtil.each(stateList, function (state) {
@@ -211,8 +214,13 @@ export function incrementalApplyVisual<VisualState extends string>(
     return {
         progress: function progress(params, data) {
             let dimIndex: DimensionIndex;
+            const store = data.getStore();
+            let ordinalMeta: OrdinalMeta;
             if (dim != null) {
                 dimIndex = data.getDimensionIndex(dim);
+                if (isCategory && dimIndex >= 0) {
+                    ordinalMeta = store.getOrdinalMeta(dimIndex);
+                }
             }
 
             function getVisual(key: string) {
@@ -224,7 +232,6 @@ export function incrementalApplyVisual<VisualState extends string>(
             }
 
             let dataIndex: number;
-            const store = data.getStore();
             while ((dataIndex = params.next()) != null) {
                 const rawDataItem = data.getRawDataItem(dataIndex);
 
@@ -234,9 +241,12 @@ export function incrementalApplyVisual<VisualState extends string>(
                     continue;
                 }
 
-                const value = dim != null
+                let value = dim != null
                     ? store.get(dimIndex, dataIndex)
                     : dataIndex;
+                if (ordinalMeta) {
+                    value = ordinalMeta.categories[value as number];
+                }
 
                 const valueState = getValueState(value);
                 const mappings = visualMappings[valueState];
