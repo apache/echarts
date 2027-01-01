@@ -107,6 +107,9 @@ class FunnelSeriesModel extends SeriesModel<FunnelSeriesOption> {
     static readonly type = 'series.' + SERIES_TYPE_FUNNEL;
     readonly type = FunnelSeriesModel.type;
 
+    private _labelLineShow: boolean;
+    private _emphasisLabelLineShow: boolean;
+
     init(option: FunnelSeriesOption) {
         super.init.apply(this, arguments as any);
 
@@ -126,17 +129,29 @@ class FunnelSeriesModel extends SeriesModel<FunnelSeriesOption> {
         });
     }
 
+    mergeOption(newOption: FunnelSeriesOption, ecModel: GlobalModel): void {
+        const option = this.option;
+        option.labelLine.show = this._labelLineShow;
+        option.emphasis.labelLine.show = this._emphasisLabelLineShow;
+
+        super.mergeOption(newOption, ecModel);
+
+        this._defaultLabelLine(option);
+    }
+
     _defaultLabelLine(option: FunnelSeriesOption) {
         // Extend labelLine emphasis
         defaultEmphasis(option, 'labelLine', ['show']);
 
         const labelLineNormalOpt = option.labelLine;
         const labelLineEmphasisOpt = option.emphasis.labelLine;
+        this._labelLineShow = labelLineNormalOpt.show;
+        this._emphasisLabelLineShow = labelLineEmphasisOpt.show;
         // Not show label line if `label.normal.show = false`
         labelLineNormalOpt.show = labelLineNormalOpt.show
-            && option.label.show;
+            && option.label && option.label.show;
         labelLineEmphasisOpt.show = labelLineEmphasisOpt.show
-            && option.emphasis.label.show;
+            && option.emphasis.label && option.emphasis.label.show;
     }
 
     // Overwrite

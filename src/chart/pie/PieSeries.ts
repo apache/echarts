@@ -152,6 +152,9 @@ class PieSeriesModel extends SeriesModel<PieSeriesOption> {
     static readonly type = 'series.' + SERIES_TYPE_PIE;
     readonly type = PieSeriesModel.type;
 
+    private _labelLineShow: boolean;
+    private _emphasisLabelLineShow: boolean;
+
     /**
      * @overwrite
      */
@@ -171,7 +174,13 @@ class PieSeriesModel extends SeriesModel<PieSeriesOption> {
      * @overwrite
      */
     mergeOption(): void {
+        const option = this.option;
+        option.labelLine.show = this._labelLineShow;
+        option.emphasis.labelLine.show = this._emphasisLabelLineShow;
+
         super.mergeOption.apply(this, arguments as any);
+
+        this._defaultLabelLine(option);
     }
 
     /**
@@ -212,11 +221,13 @@ class PieSeriesModel extends SeriesModel<PieSeriesOption> {
 
         const labelLineNormalOpt = option.labelLine;
         const labelLineEmphasisOpt = option.emphasis.labelLine;
+        this._labelLineShow = labelLineNormalOpt.show;
+        this._emphasisLabelLineShow = labelLineEmphasisOpt.show;
         // Not show label line if `label.normal.show = false`
         labelLineNormalOpt.show = labelLineNormalOpt.show
-            && option.label.show;
+            && option.label && option.label.show;
         labelLineEmphasisOpt.show = labelLineEmphasisOpt.show
-            && option.emphasis.label.show;
+            && option.emphasis.label && option.emphasis.label.show;
     }
 
     static defaultOption: Omit<PieSeriesOption, 'type'> = {
