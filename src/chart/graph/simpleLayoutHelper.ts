@@ -30,10 +30,17 @@ export function simpleLayout(seriesModel: GraphSeriesModel) {
         return;
     }
     const graph = seriesModel.getGraph();
+    const rawData = seriesModel.getRawData();
 
     graph.eachNode(function (node) {
-        const model = node.getModel<GraphNodeItemOption>();
-        node.setLayout([+model.get('x'), +model.get('y')]);
+        const position = rawData.getItemLayout(graph.data.getRawIndex(node.dataIndex));
+        if (position) {
+            node.setLayout(position);
+        }
+        else {
+            const model = node.getModel<GraphNodeItemOption>();
+            node.setLayout([+model.get('x'), +model.get('y')]);
+        }
     });
 
     simpleLayoutEdge(graph, seriesModel);
