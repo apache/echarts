@@ -191,7 +191,7 @@ interface BuiltinShapes {
     compoundPath: Partial<CompoundPath['shape']>
 }
 
-interface CustomSVGPathShapeOption {
+export interface CustomSVGPathShapeOption {
     // SVG Path, like 'M0,0 L0,-20 L70,-1 L70,0 Z'
     pathData?: string;
     // "d" is the alias of `pathData` follows the SVG convention.
@@ -408,6 +408,7 @@ export interface CustomSeriesOption extends
 export const customInnerStore = makeInner<{
     info: CustomExtraElementInfo;
     customPathData: string;
+    customPathShape: CustomSVGPathShapeOption;
     customGraphicType: string;
     customImagePath: CustomImageOption['style']['image'];
     // customText: string;
