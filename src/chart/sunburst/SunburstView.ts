@@ -175,7 +175,7 @@ class SunburstView extends ChartView {
                 }
 
                 // TODO event scope
-                viewRoot.piece.off('click');
+                self.virtualPiece.off('click');
                 self.virtualPiece.on('click', function (e) {
                     self._rootToNode(viewRoot.parentNode);
                 });
