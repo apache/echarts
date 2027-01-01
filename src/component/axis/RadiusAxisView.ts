@@ -105,7 +105,7 @@ const axisElementBuilders: Record<typeof selfBuilderAttrs[number], AxisElementBu
 
         const angleAxis = polar.getAngleAxis();
         const RADIAN = Math.PI / 180;
-        const angleExtent = angleAxis.getExtent();
+        const angleExtent = angleAxis.getFullExtent();
         const shapeType = Math.abs(angleExtent[1] - angleExtent[0]) === 360 ? 'Circle' : 'Arc';
 
         lineColors = lineColors instanceof Array ? lineColors : [lineColors];

@@ -142,7 +142,7 @@ const angelAxisElementsBuilders: Record<typeof elementList[number], AngleAxisEle
         const lineStyleModel = angleAxisModel.getModel(['axisLine', 'lineStyle']);
         const angleAxis = polar.getAngleAxis();
         const RADIAN = Math.PI / 180;
-        const angleExtent = angleAxis.getExtent();
+        const angleExtent = angleAxis.getFullExtent();
 
         // extent id of the axis radius (r0 and r)
         const rId = getRadiusIdx(polar);
