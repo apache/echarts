@@ -17,6 +17,7 @@
 * under the License.
 */
 
+import { isArray } from 'zrender/src/core/util';
 import { EChartsExtensionInstallRegisters } from '../../extension';
 import checkMarkerInSeries from './checkMarkerInSeries';
 import MarkAreaModel from './MarkAreaModel';
@@ -27,9 +28,11 @@ export function install(registers: EChartsExtensionInstallRegisters) {
     registers.registerComponentView(MarkAreaView);
 
     registers.registerPreprocessor(function (opt) {
-        if (checkMarkerInSeries(opt.series, 'markArea')) {
+        if (opt && checkMarkerInSeries(opt.series, 'markArea')) {
             // Make sure markArea component is enabled
-            opt.markArea = opt.markArea || {};
+            if (!opt.markArea || (isArray(opt.markArea) && !opt.markArea.length)) {
+                opt.markArea = {};
+            }
         }
     });
 }

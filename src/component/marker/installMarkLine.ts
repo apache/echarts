@@ -16,6 +16,7 @@
 * specific language governing permissions and limitations
 * under the License.
 */
+import { isArray } from 'zrender/src/core/util';
 import { EChartsExtensionInstallRegisters } from '../../extension';
 import checkMarkerInSeries from './checkMarkerInSeries';
 import MarkLineModel from './MarkLineModel';
@@ -26,9 +27,11 @@ export function install(registers: EChartsExtensionInstallRegisters) {
     registers.registerComponentView(MarkLineView);
 
     registers.registerPreprocessor(function (opt) {
-        if (checkMarkerInSeries(opt.series, 'markLine')) {
+        if (opt && checkMarkerInSeries(opt.series, 'markLine')) {
             // Make sure markLine component is enabled
-            opt.markLine = opt.markLine || {};
+            if (!opt.markLine || (isArray(opt.markLine) && !opt.markLine.length)) {
+                opt.markLine = {};
+            }
         }
     });
 }
