@@ -118,6 +118,7 @@ export interface GaugeDataItemOption extends GaugeStateOption,
     StatesOptionMixin<GaugeStateOption<CallbackDataParams>, GaugeStatesMixin> {
     name?: string
     value?: OptionDataValueNumeric
+    cursor?: string
     pointer?: PointerOption
     progress?: ProgressOption
     title?: TitleOption

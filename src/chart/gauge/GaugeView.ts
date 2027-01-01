@@ -532,9 +532,11 @@ class GaugeView extends ChartView {
                 const focus = emphasisModel.get('focus');
                 const blurScope = emphasisModel.get('blurScope');
                 const emphasisDisabled = emphasisModel.get('disabled');
+                const cursorStyle = itemModel.getShallow('cursor');
                 const autoColor = getColor(linearMap(data.get(valueDim, idx) as number, valueExtent, [0, 1], true));
                 if (showPointer) {
                     const pointer = data.getItemGraphicEl(idx) as ECSymbol;
+                    cursorStyle && pointer.attr('cursor', cursorStyle);
                     const symbolStyle = data.getItemVisual(idx, 'style');
                     const visualColor = symbolStyle.fill;
                     if (pointer instanceof ZRImage) {
@@ -564,6 +566,7 @@ class GaugeView extends ChartView {
 
                 if (showProgress) {
                     const progress = progressList[idx];
+                    cursorStyle && progress.attr('cursor', cursorStyle);
                     progress.useStyle(data.getItemVisual(idx, 'style'));
                     progress.setStyle(itemModel.getModel(['progress', 'itemStyle']).getItemStyle());
                     if (progress.style.fill === 'auto') {
