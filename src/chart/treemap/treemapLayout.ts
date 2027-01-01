@@ -159,7 +159,13 @@ export default {
             // Supplement layout.
             viewRootLayout = viewRoot.getLayout();
             each(viewAbovePath, function (node, index) {
-                const childValue = (viewAbovePath[index + 1] || viewRoot).getValue();
+                const child = viewAbovePath[index + 1] || viewRoot;
+                // A direct jump can skip levels previously hidden by leafDepth.
+                // Restore the path in display order for index-based color mapping.
+                if (zrUtil.indexOf(node.viewChildren, child) < 0) {
+                    node.viewChildren = getSortedChildren(node, options.sort);
+                }
+                const childValue = child.getValue();
                 node.setLayout(zrUtil.extend(
                     {
                         dataExtent: [childValue, childValue],
@@ -309,7 +315,6 @@ function initChildren(
     hideChildren: boolean,
     depth: number
 ) {
-    let viewChildren = node.children || [];
     let orderBy = options.sort;
     orderBy !== 'asc' && orderBy !== 'desc' && (orderBy = null);
 
@@ -320,12 +325,7 @@ function initChildren(
         return (node.viewChildren = []);
     }
 
-    // Sort children, order by desc.
-    viewChildren = zrUtil.filter(viewChildren, function (child) {
-        return !child.isRemoved();
-    });
-
-    sort(viewChildren, orderBy);
+    const viewChildren = getSortedChildren(node, orderBy);
 
     const info = statistic(nodeModel, viewChildren, orderBy);
 
@@ -402,13 +402,13 @@ function filterByThreshold(
     return sum;
 }
 
-/**
- * Sort
- */
-function sort(
-    viewChildren: TreemapLayoutNode[],
+function getSortedChildren(
+    node: TreemapLayoutNode,
     orderBy: OrderBy
 ) {
+    const viewChildren = zrUtil.filter(node.children || [], function (child) {
+        return !child.isRemoved();
+    });
     if (orderBy) {
         viewChildren.sort(function (a, b) {
             const diff = orderBy === 'asc'
