@@ -18,6 +18,7 @@
 */
 
 import { EChartsType, registerMap } from '../../../../../src/echarts';
+import { GeoJSONResource } from '../../../../../src/coord/geo/GeoJSONResource';
 import { GeoJSON } from '../../../../../src/coord/geo/geoTypes';
 import { createChart } from '../../../core/utHelper';
 
@@ -71,5 +72,40 @@ describe('geo', function () {
                 ]
             });
         }).not.toThrow();
+    });
+});
+
+describe('geo special areas', function () {
+    it('keeps the original map coordinates when a second map moves a region', function () {
+        const source: GeoJSON = {
+            type: 'FeatureCollection',
+            features: [{
+                type: 'Feature',
+                properties: { name: 'island' },
+                geometry: {
+                    type: 'Polygon',
+                    coordinates: [
+                        [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]],
+                        [[2, 2], [2, 4], [4, 4], [4, 2], [2, 2]]
+                    ]
+                }
+            }, {
+                type: 'Feature',
+                properties: { name: 'road' },
+                geometry: { type: 'LineString', coordinates: [[0, 0], [10, 10]] }
+            }]
+        };
+        const original = JSON.parse(JSON.stringify(source));
+        const plain = new GeoJSONResource('plain', source, {}).load(null, null);
+        const target = { left: 20, top: 30, width: 20, height: 20 };
+        const inset = new GeoJSONResource('inset', source, {
+            island: target, road: target
+        }).load(null, null);
+
+        expect(inset.regions[0].contain([30, 40])).toBe(true);
+        expect(inset.regions[0].contain([26, 36])).toBe(false);
+        expect(inset.regions[1].geometries[0]).toMatchObject({ points: [[[20, 30], [40, 50]]] });
+        expect(plain.regions[0].contain([5, 5])).toBe(true);
+        expect(source).toEqual(original);
     });
 });
