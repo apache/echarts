@@ -522,10 +522,11 @@ class DataStore {
         // TODO
         // Use quick select?
         asc(dimDataArray);
-        const len = this.count();
+        const len = dimDataArray.length;
         // calculate median
         return len === 0
-            ? 0
+            // No data at all gives 0; only missing values gives NaN.
+            ? (this.count() === 0 ? 0 : NaN)
             : len % 2 === 1
             ? dimDataArray[(len - 1) / 2]
             : (dimDataArray[len / 2] + dimDataArray[len / 2 - 1]) / 2;
