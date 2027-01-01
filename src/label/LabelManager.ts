@@ -169,8 +169,21 @@ const labelLayoutInnerStore = makeInner<{
         rotation?: number
     },
 
-    needsUpdateLabelLine?: boolean
+    needsUpdateLabelLine?: boolean,
+    draggableModified?: boolean,
+    defaultDraggable?: ZRText['draggable'],
+    defaultCursor?: string
 }, ZRText>();
+
+function restoreLabelDraggable(label: ZRText) {
+    const store = labelLayoutInnerStore(label);
+    if (store.draggableModified) {
+        label.off('drag');
+        label.draggable = store.defaultDraggable;
+        label.cursor = store.defaultCursor;
+        store.draggableModified = false;
+    }
+}
 
 const labelLineAnimationStore = makeInner<{
     oldLayout: {
@@ -202,6 +215,9 @@ class LabelManager {
     constructor() {}
 
     clearLabels() {
+        for (let i = 0; i < this._labelList.length; i++) {
+            restoreLabelDraggable(this._labelList[i].label);
+        }
         this._labelList = [];
         this._chartViewList = [];
     }
@@ -419,8 +435,14 @@ class LabelManager {
 
 
             if (layoutOption.draggable) {
+                if (!labelLayoutStore.draggableModified) {
+                    labelLayoutStore.defaultDraggable = label.draggable;
+                    labelLayoutStore.defaultCursor = defaultLabelAttr.cursor;
+                    labelLayoutStore.draggableModified = true;
+                }
                 label.draggable = true;
                 label.cursor = 'move';
+                label.off('drag');
                 if (hostEl) {
                     let hostModel: Model<LabelLineOptionMixin> =
                         labelItem.seriesModel as SeriesModel<LabelLineOptionMixin>;
@@ -432,9 +454,14 @@ class LabelManager {
                 }
             }
             else {
-                // TODO Other drag functions?
-                label.off('drag');
-                label.cursor = defaultLabelAttr.cursor;
+                if (labelLayoutStore.draggableModified) {
+                    restoreLabelDraggable(label);
+                }
+                else {
+                    // TODO Other drag functions?
+                    label.off('drag');
+                    label.cursor = defaultLabelAttr.cursor;
+                }
             }
         }
     }
