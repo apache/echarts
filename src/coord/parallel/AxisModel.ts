@@ -95,7 +95,7 @@ class ParallelAxisModel extends ComponentModel<ParallelAxisOption> {
      * @param intervals `interval.length === 0` means set all active.
      */
     setActiveIntervals(intervals: ParallelAxisInterval[]): void {
-        const activeIntervals = this.activeIntervals = zrUtil.clone(intervals);
+        const activeIntervals = this.activeIntervals = zrUtil.clone(intervals) || [];
 
         // Normalize
         if (activeIntervals) {

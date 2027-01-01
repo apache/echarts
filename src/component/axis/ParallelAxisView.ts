@@ -59,7 +59,7 @@ class ParallelAxisView extends ComponentView {
         api: ExtensionAPI,
         payload: Payload
     ): void {
-        if (fromAxisAreaSelect(axisModel, ecModel, payload)) {
+        if (fromAxisAreaSelect(this, payload)) {
             return;
         }
 
@@ -175,7 +175,8 @@ class ParallelAxisView extends ComponentView {
             this.api.dispatchAction({
                 type: 'axisAreaSelect',
                 parallelAxisId: axisModel.id,
-                intervals: intervals
+                intervals: intervals,
+                from: this.uid
             });
         }
     }
@@ -186,13 +187,11 @@ class ParallelAxisView extends ComponentView {
 }
 
 function fromAxisAreaSelect(
-    axisModel: ParallelAxisModel, ecModel: GlobalModel, payload: Payload
+    view: ParallelAxisView, payload: Payload
 ): boolean {
     return payload
         && payload.type === 'axisAreaSelect'
-        && ecModel.findComponents(
-            {mainType: 'parallelAxis', query: payload}
-        )[0] === axisModel;
+        && payload.from === view.uid;
 }
 
 function getCoverInfoList(axisModel: ParallelAxisModel): BrushCoverConfig[] {
