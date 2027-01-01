@@ -185,6 +185,16 @@ function turnPointsIntoStep(
         pt[1] = points[i + 1];
         stepPoints.push(pt[0], pt[1]);
 
+        // A step needs both endpoints. Keep the corner slots so the line
+        // stays aligned with its area baseline and animation target.
+        if (!connectNulls && (isPointIllegal(pt[0], pt[1]) || isPointIllegal(nextPt[0], nextPt[1]))) {
+            stepPoints.push(NaN, NaN);
+            if (stepTurnAt === 'middle') {
+                stepPoints.push(NaN, NaN);
+            }
+            continue;
+        }
+
         switch (stepTurnAt) {
             case 'end':
                 stepPt[baseIndex] = nextPt[baseIndex];
