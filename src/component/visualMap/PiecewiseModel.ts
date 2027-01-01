@@ -136,6 +136,7 @@ class PiecewiseModel extends VisualMapModel<PiecewiseVisualMapOption> {
 
         this._pieceList = [];
         resetMethods[this._mode].call(this, this._pieceList);
+        VisualMapping.preparePieceList(this._pieceList);
 
         this._resetSelected(newOption, isInit);
 

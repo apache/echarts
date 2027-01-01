@@ -22,7 +22,7 @@ import { createChart, getECModel } from '../../../core/utHelper';
 import { EChartsType } from '../../../../../src/echarts';
 import { EChartsOption } from '../../../../../src/export/option';
 import { ContinuousVisualMapOption } from '../../../../../src/component/visualMap/ContinuousModel';
-import { PiecewiseVisualMapOption } from '../../../../../src/component/visualMap/PiecewiseModel';
+import PiecewiseModel, { PiecewiseVisualMapOption } from '../../../../../src/component/visualMap/PiecewiseModel';
 import VisualMapModel from '../../../../../src/component/visualMap/VisualMapModel';
 import globalDefault from '../../../../../src/model/globalDefault';
 
@@ -35,6 +35,33 @@ describe('vsiaulMap_setOption', function () {
 
     afterEach(function () {
         chart.dispose();
+    });
+
+    it('updates piece lookup when only endpoint inclusion changes', function () {
+        chart.setOption({
+            xAxis: {},
+            yAxis: {},
+            series: [{type: 'line', data: [[0, 1], [1, 2], [2, 3]]}],
+            visualMap: {
+                type: 'piecewise',
+                show: false,
+                dimension: 0,
+                pieces: [{gte: 0, lt: 1, color: 'red'}, {gte: 1, lt: 2, color: 'blue'}]
+            }
+        });
+        const model = getECModel(chart).getComponent('visualMap') as PiecewiseModel;
+        expect(model.getValueState(0)).toBe('inRange');
+        expect(model.findTargetDataIndices(1)[0].dataIndex).toEqual([1]);
+        expect(chart.getVisual({seriesIndex: 0, dataIndex: 1}, 'color')).toBe('blue');
+
+        chart.setOption({
+            visualMap: {
+                pieces: [{gt: 0, lte: 1, color: 'red'}, {gt: 1, lte: 2, color: 'blue'}]
+            }
+        });
+        expect(model.getValueState(0)).toBe('outOfRange');
+        expect(model.findTargetDataIndices(1)[0].dataIndex).toEqual([2]);
+        expect(chart.getVisual({seriesIndex: 0, dataIndex: 1}, 'color')).toBe('red');
     });
 
     it('defaultTargetController', function (done) {

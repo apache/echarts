@@ -19,6 +19,7 @@
 
 import * as zrUtil from 'zrender/src/core/util';
 import * as zrColor from 'zrender/src/tool/color';
+import WeakMap from 'zrender/src/core/WeakMap';
 import {linearMap} from '../util/number';
 import { AllPropTypes, Dictionary } from 'zrender/src/core/types';
 import {
@@ -96,6 +97,8 @@ interface VisualMappingPiece {
 
     visual?: VisualOptionPiecewise
 }
+
+const sortedPieceListLengths = new WeakMap<VisualMappingPiece[], number>();
 
 export interface VisualMappingOption {
     type?: BuiltinVisualProperty
@@ -466,6 +469,31 @@ class VisualMapping {
     }
 
     /**
+     * Only prepare lists owned by PiecewiseModel or VisualMapping. Both finalize
+     * the intervals before this call and replace the list on option updates.
+     * The list itself serves as the index when matches are unique and ordered.
+     */
+    static preparePieceList(pieceList: VisualMappingPiece[]) {
+        sortedPieceListLengths.delete(pieceList);
+        for (let i = 0; i < pieceList.length; i++) {
+            const {value, interval, close} = pieceList[i];
+            if (value != null || !interval || !close
+                || !zrUtil.isNumber(interval[0]) || !zrUtil.isNumber(interval[1])
+                || !(interval[0] < interval[1])
+            ) {
+                return;
+            }
+            const prev = pieceList[i - 1];
+            if (prev && (prev.interval[1] > interval[0]
+                || (prev.interval[1] === interval[0] && prev.close[1] && close[0]))
+            ) {
+                return;
+            }
+        }
+        sortedPieceListLengths.set(pieceList, pieceList.length);
+    }
+
+    /**
      * @param value
      * @param pieceList [{value: ..., interval: [min, max]}, ...]
      *                         Always from small to big.
@@ -473,6 +501,11 @@ class VisualMapping {
      * @return index
      */
     static findPieceIndex(value: number, pieceList: VisualMappingPiece[], findClosestWhenOutside?: boolean): number {
+        // Keep the special handling of infinite values and coercion in the linear scan.
+        if (sortedPieceListLengths.get(pieceList) === pieceList.length && zrUtil.isNumber(value) && isFinite(value)) {
+            return findSortedPieceIndex(value, pieceList, findClosestWhenOutside);
+        }
+
         let possibleI: number;
         let abs = Infinity;
 
@@ -540,8 +573,52 @@ class VisualMapping {
     }
 }
 
+function findSortedPieceIndex(value: number, pieceList: VisualMappingPiece[], findClosestWhenOutside: boolean): number {
+    let lo = 0;
+    let hi = pieceList.length;
+    while (lo < hi) {
+        const mid = lo + ((hi - lo) >>> 1);
+        const {interval, close} = pieceList[mid];
+        if (!littleThan(close[0], interval[0], value)) {
+            hi = mid;
+        }
+        else if (!littleThan(close[1], value, interval[1])) {
+            lo = mid + 1;
+        }
+        else {
+            return mid;
+        }
+    }
+
+    if (findClosestWhenOutside) {
+        // lo is the insertion point. A tie goes to the piece on the left.
+        const left = lo > 0 ? value - pieceList[lo - 1].interval[1] : Infinity;
+        const right = lo < pieceList.length ? pieceList[lo].interval[0] - value : Infinity;
+        if (right < left) {
+            return lo;
+        }
+        if (left < Infinity) {
+            // Rounding can give several earlier endpoints the same distance.
+            // Like the linear scan, take the first one.
+            hi = lo - 1;
+            lo = 0;
+            while (lo < hi) {
+                const mid = lo + ((hi - lo) >>> 1);
+                if (value - pieceList[mid].interval[1] > left) {
+                    lo = mid + 1;
+                }
+                else {
+                    hi = mid;
+                }
+            }
+            return lo;
+        }
+    }
+}
+
 function preprocessForPiecewise(thisOption: VisualMappingInnerOption) {
     const pieceList = thisOption.pieceList;
+    VisualMapping.preparePieceList(pieceList);
     thisOption.hasSpecialVisual = false;
 
     zrUtil.each(pieceList, function (piece, index) {
