@@ -123,6 +123,21 @@ describe('api/converter', function () {
     });
 
 
+    // The first two ranges end on 23- and 25-hour days in America/New_York.
+    it.each([
+        ['2024-03-09', '2024-03-10', '2024-03-11'],
+        ['2024-11-02', '2024-11-03', '2024-11-04'],
+        ['2024-06-01', '2024-06-02 12:00:00', '2024-06-03']
+    ])('keeps the whole last day of calendar range %s to %s', (start, end, next) => {
+        chart.setOption({calendar: {range: [start, end]}});
+
+        const lastDay = chart.convertToPixel('calendar', [end]);
+        const lastInstant = +new Date(next + 'T00:00:00') - 1;
+        expect(lastDay.every(isFinite)).toBe(true);
+        expect(chart.convertToPixel('calendar', [lastInstant])).toEqual(lastDay);
+        expect(chart.convertToPixel('calendar', [next])).toEqual([NaN, NaN]);
+    });
+
     it('geo', function () {
         // TODO Needs namespace
         chart.setOption({

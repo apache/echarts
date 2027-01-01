@@ -268,7 +268,8 @@ class Calendar implements CoordinateSystem, CoordinateSystemMaster {
         // if not in range return [NaN, NaN]
         if (clamp && !(
             dayInfo.time >= range.start.time
-            && dayInfo.time < range.end.time + PROXIMATE_ONE_DAY
+            // Include the entire last local day, which can be shorter or longer than 24 hours.
+            && (dayInfo.time <= range.end.time || date === range.end.formatedDate)
         )) {
             out[0] = out[1] = NaN;
             return out;
