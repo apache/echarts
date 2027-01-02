@@ -98,4 +98,67 @@ describe('aria label text', function () {
             + '1:1:Series $\':Series $\':Item $&:Item $&:42:42.'
         );
     });
+
+    describe('values', function () {
+        function getLabel(option: object): string {
+            chart = createChart({ opts: { locale: 'EN' } });
+            chart.setOption({ animation: false, useUTC: true, aria: { enabled: true }, ...option });
+            return chart.getDom().getAttribute('aria-label');
+        }
+        const category = { type: 'category', data: ['Mon', 'Tue'] };
+
+        it('does not read the category index', function () {
+            const label = getLabel({
+                xAxis: category,
+                yAxis: {},
+                series: [{ type: 'line', data: [15, 25] }]
+            });
+            expect(label).toContain('the data for Mon is 15, the data for Tue is 25. ');
+        });
+
+        it('does not read the internal stack dimensions', function () {
+            const label = getLabel({
+                xAxis: {},
+                yAxis: category,
+                series: [
+                    { type: 'bar', stack: 'total', data: [10, 20] },
+                    { type: 'bar', stack: 'total', data: [1, 2] }
+                ]
+            });
+            expect(label).toContain('the data for Mon is 10, the data for Tue is 20. ');
+            expect(label).toContain('the data for Mon is 1, the data for Tue is 2. ');
+        });
+
+        it('does not read the stack dimensions of other series in the same dataset', function () {
+            const label = getLabel({
+                dataset: { source: [['day', 'A', 'B'], ['Mon', 10, 1], ['Tue', 20, 2]] },
+                xAxis: { type: 'category' },
+                yAxis: {},
+                series: [{ type: 'bar', stack: 'total' }, { type: 'bar', stack: 'total' }]
+            });
+            expect(label.match(/the data for Mon is 10, 1, the data for Tue is 20, 2\. /g).length).toEqual(2);
+        });
+
+        it('reads the name of a category that is not the item name', function () {
+            const label = getLabel({
+                xAxis: category,
+                yAxis: { type: 'category', data: ['am', 'pm'] },
+                visualMap: { min: 0, max: 10 },
+                series: [{ type: 'heatmap', data: [[0, 1, 5]] }]
+            });
+            expect(label).toMatch(/pm/);
+            expect(label).toMatch(/Mon/);
+            expect(label).toMatch(/ 5\. $/);
+            expect(label).not.toMatch(/[01], /);
+        });
+
+        it('formats time and empty values', function () {
+            const label = getLabel({
+                xAxis: { type: 'time' },
+                yAxis: {},
+                series: [{ type: 'line', data: [[Date.UTC(2024, 0, 1), 5], [Date.UTC(2024, 1, 1), null]] }]
+            });
+            expect(label).toContain('2024-01-01 00:00:00, 5, 2024-02-01 00:00:00, -. ');
+        });
+    });
 });
