@@ -79,6 +79,22 @@ const dataZoomProcessor: StageHandler = {
     // in block mode currently, it is not need to worry about that the overallProgress
     // execute every frame.
     overallReset(ecModel, api) {
+        const preResetAxisProxyMap = createHashMap<boolean>();
+
+        // Reset `value`-mode axes (both bounds set as values) before any `filterData`
+        // runs, so orthogonal data filtering cannot shrink their extent or clamp them.
+        ecModel.eachComponent('dataZoom', function (dataZoomModel: DataZoomModel) {
+            const rangePropMode = dataZoomModel.getRangePropMode();
+            if (rangePropMode[0] === 'value' && rangePropMode[1] === 'value') {
+                dataZoomModel.eachTargetAxis(function (axisDim, axisIndex) {
+                    const axisProxy = dataZoomModel.getAxisProxy(axisDim, axisIndex);
+                    if (axisProxy.hostedBy(dataZoomModel) && !getAlignTo(dataZoomModel, axisProxy)) {
+                        axisProxy.reset(dataZoomModel, null);
+                        preResetAxisProxyMap.set(axisDim + '_' + axisIndex, true);
+                    }
+                });
+            }
+        });
 
         ecModel.eachComponent('dataZoom', function (dataZoomModel: DataZoomModel) {
             // We calculate window and reset axis here but not in model
@@ -91,7 +107,7 @@ const dataZoomProcessor: StageHandler = {
                 if (alignToAxisProxy) {
                     axisProxyNeedAlign.push([axisProxy, alignToAxisProxy]);
                 }
-                else {
+                else if (!preResetAxisProxyMap.get(axisDim + '_' + axisIndex)) {
                     axisProxy.reset(dataZoomModel, null);
                 }
             });

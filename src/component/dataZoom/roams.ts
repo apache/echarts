@@ -29,14 +29,18 @@ import { makeInner } from '../../util/model';
 import { Dictionary, RoamOptionMixin, ZRElementEvent } from '../../util/types';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import InsideZoomModel from './InsideZoomModel';
+import DataZoomModel from './DataZoomModel';
+import type AxisProxy from './AxisProxy';
 import { each, curry, Curry1, HashMap, createHashMap, retrieve2 } from 'zrender/src/core/util';
 import {
     DataZoomPayloadBatchItem, collectReferCoordSysModelInfo,
-    DataZoomCoordSysMainType, DataZoomReferCoordSysInfo
+    DataZoomCoordSysMainType, DataZoomReferCoordSysInfo, DataZoomAxisDimension
 } from './helper';
 import { CoordinateSystemHostModel } from '../../coord/CoordinateSystem';
 import { DataZoomGetRangeHandlers } from './InsideZoomView';
 import { EChartsExtensionInstallRegisters } from '../../extension';
+import { linearMap } from '../../util/number';
+import { isOrdinalScale } from '../../scale/helper';
 
 interface DataZoomInfo {
     getRange: DataZoomGetRangeHandlers;
@@ -122,6 +126,7 @@ function createCoordSysRecord(api: ExtensionAPI, coordSysModel: CoordinateSystem
     each(['pan', 'zoom', 'scrollMove'] as const, function (eventName) {
         controller.on(eventName, function (event) {
             const batch: DataZoomPayloadBatchItem[] = [];
+            const batchedAxisKeys = createHashMap<boolean>();
 
             coordSysRecord.dataZoomInfoMap.each(function (dzInfo) {
                 // Check whether the behaviors (zoomOnMouseWheel, moveOnMouseMove,
@@ -138,18 +143,147 @@ function createCoordSysRecord(api: ExtensionAPI, coordSysModel: CoordinateSystem
                     event as any
                 );
 
-                !dzInfo.model.get('disabled', true) && range && batch.push({
-                    dataZoomId: dzInfo.model.id,
-                    start: range[0],
-                    end: range[1]
-                });
+                if (!dzInfo.model.get('disabled', true) && range) {
+                    const singleTarget = getSingleNonOrdinalAxisTarget(dzInfo.model);
+                    batch.push(makeRoamBatchItem(dzInfo.model, range, singleTarget));
+                    dzInfo.model.eachTargetAxis(function (axisDim, axisIndex) {
+                        batchedAxisKeys.set(axisDim + '_' + axisIndex, true);
+                    });
+                }
             });
 
-            batch.length && coordSysRecord.dispatchAction(batch);
+            if (batch.length) {
+                lockZoomedSiblingDataZooms(coordSysRecord.model, batch, batchedAxisKeys);
+                coordSysRecord.dispatchAction(batch);
+            }
         });
     });
 
     return coordSysRecord;
+}
+
+interface SingleTargetAxis {
+    key: string;
+    axisProxy: AxisProxy;
+}
+
+function getSingleNonOrdinalAxisTarget(dzModel: DataZoomModel): SingleTargetAxis | null {
+    let targetCount = 0;
+    let targetAxisDim: DataZoomAxisDimension;
+    let targetAxisIndex: number;
+    dzModel.eachTargetAxis(function (axisDim, axisIndex) {
+        targetCount++;
+        targetAxisDim = axisDim;
+        targetAxisIndex = axisIndex;
+    });
+    if (targetCount !== 1) {
+        return null;
+    }
+    const axisProxy = dzModel.getAxisProxy(targetAxisDim, targetAxisIndex);
+    if (!axisProxy) {
+        return null;
+    }
+    const axisModel = axisProxy.getAxisModel();
+    if (!axisModel || isOrdinalScale(axisModel.axis.scale)) {
+        return null;
+    }
+    return {
+        key: targetAxisDim + '_' + targetAxisIndex,
+        axisProxy: axisProxy
+    };
+}
+
+function makeRoamBatchItem(
+    dzModel: DataZoomModel,
+    range: number[],
+    singleTarget: SingleTargetAxis | null
+): DataZoomPayloadBatchItem {
+    // Emit value bounds on single continuous axes so orthogonal filtering does not
+    // cause unrelated zoomed axes to jump when panning/zooming on the canvas.
+    if (singleTarget) {
+        if (range[0] === 0 && range[1] === 100) {
+            return {
+                dataZoomId: dzModel.id,
+                start: 0,
+                end: 100
+            };
+        }
+        const extent = singleTarget.axisProxy.getExtent();
+        if (extent && isFinite(extent[0]) && isFinite(extent[1]) && extent[1] > extent[0]) {
+            return {
+                dataZoomId: dzModel.id,
+                startValue: linearMap(range[0], [0, 100], extent, true),
+                endValue: linearMap(range[1], [0, 100], extent, true)
+            };
+        }
+    }
+    return {
+        dataZoomId: dzModel.id,
+        start: range[0],
+        end: range[1]
+    };
+}
+
+/**
+ * Lock zoomed percent-mode sibling dataZooms on the same coordinate system
+ * into value mode before an interactive roam action filters orthogonal axes.
+ */
+function lockZoomedSiblingDataZooms(
+    coordSysModel: CoordinateSystemHostModel,
+    batch: DataZoomPayloadBatchItem[],
+    batchedAxisKeys: HashMap<boolean>
+): void {
+    const ecModel = coordSysModel.ecModel;
+    if (!ecModel) {
+        return;
+    }
+    ecModel.eachComponent('dataZoom', function (dzModel: DataZoomModel) {
+        if ((dzModel as InsideZoomModel).get('disabled', true)) {
+            return;
+        }
+        const singleTarget = getSingleNonOrdinalAxisTarget(dzModel);
+        if (
+            !singleTarget
+            || !singleTarget.axisProxy.hostedBy(dzModel)
+            || batchedAxisKeys.get(singleTarget.key)
+        ) {
+            return;
+        }
+        const coordInfoList = collectReferCoordSysModelInfo(dzModel).infoList;
+        let refersThisCoordSys = false;
+        for (let i = 0; i < coordInfoList.length; i++) {
+            if (coordInfoList[i].model === coordSysModel) {
+                refersThisCoordSys = true;
+                break;
+            }
+        }
+        if (!refersThisCoordSys) {
+            return;
+        }
+        const mode = dzModel.getRangePropMode();
+        if (mode[0] !== 'percent' && mode[1] !== 'percent') {
+            return;
+        }
+        const win = singleTarget.axisProxy.getWindow();
+        const extent = singleTarget.axisProxy.getExtent();
+        if (
+            win
+            && extent
+            && isFinite(extent[0])
+            && isFinite(extent[1])
+            && extent[1] > extent[0]
+            && (win.percent[0] !== 0 || win.percent[1] !== 100)
+            && isFinite(win.value[0])
+            && isFinite(win.value[1])
+        ) {
+            batch.push({
+                dataZoomId: dzModel.id,
+                startValue: win.value[0],
+                endValue: win.value[1]
+            });
+            batchedAxisKeys.set(singleTarget.key, true);
+        }
+    });
 }
 
 /**
