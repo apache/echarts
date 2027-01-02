@@ -25,6 +25,7 @@ import { createSourceFromSeriesDataOption, Source, createSource } from '@/src/da
 import { OptionDataItemObject,
     OptionDataValue,
     SOURCE_FORMAT_ARRAY_ROWS,
+    SOURCE_FORMAT_KEYED_COLUMNS,
     SOURCE_FORMAT_OBJECT_ROWS,
     SOURCE_FORMAT_ORIGINAL } from '@/src/util/types';
 import SeriesDimensionDefine from '@/src/data/SeriesDimensionDefine';
@@ -218,6 +219,24 @@ describe('SeriesData', function () {
             }, SOURCE_FORMAT_OBJECT_ROWS);
 
             expect(source.dimensionsDefine.map(dim => dim.name)).toEqual(['timestamp', 'ECM', 'GSWY']);
+        });
+
+        it('should keep trailing values in longer keyed columns (#20949)', function () {
+            const source = createSource({
+                short: [10],
+                long: [20, 30],
+                unused: [1, 2, 3]
+            }, {
+                dimensions: ['short', 'long'],
+                seriesLayoutBy: null,
+                sourceHeader: false
+            }, SOURCE_FORMAT_KEYED_COLUMNS);
+            const data = new SeriesData(['short', 'long'], new Model());
+            data.initData(source);
+
+            expect(data.count()).toBe(2);
+            expect(data.get('short', 1)).toBeNaN();
+            expect(data.get('long', 1)).toBe(30);
         });
 
         function createStore() {

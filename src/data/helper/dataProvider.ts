@@ -418,9 +418,16 @@ const rawSourceDataCounterMap: Dictionary<RawSourceDataCounter> = {
     [SOURCE_FORMAT_KEYED_COLUMNS]: function (
         rawData, startIndex, dimsDef
     ) {
-        const dimName = dimsDef[0].name;
-        const col = dimName != null ? (rawData as Dictionary<OptionDataValue[]>)[dimName] : null;
-        return col ? col.length : 0;
+        // Shorter columns have missing values beyond their end, regardless of column order.
+        let count = 0;
+        for (let i = 0; i < dimsDef.length; i++) {
+            const dimName = dimsDef[i].name;
+            const col = dimName != null ? (rawData as Dictionary<OptionDataValue[]>)[dimName] : null;
+            if (col && col.length > count) {
+                count = col.length;
+            }
+        }
+        return count;
     },
     [SOURCE_FORMAT_ORIGINAL]: countSimply
 };
