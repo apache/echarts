@@ -68,6 +68,7 @@ See `MIN_VERSION` in `echarts/build/testDts.js` for the minimal supported TS ver
 + CJS (and UMD):
     + dts:
         + `echarts/types/dist/echarts.d.cts`.
+        + `echarts/ssr/client/index.d.cts` (CommonJS SSR client).
     + Usage:
         ```ts
         // It enables usage in CJS+TS:

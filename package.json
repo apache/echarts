@@ -154,7 +154,11 @@
     "./types/dist/renderers": "./types/dist/renderers.d.ts",
     "./types/dist/shared": "./types/dist/shared.d.ts",
     "./ssr/client/index": {
-      "types": "./ssr/client/index.d.ts",
+      "types": {
+        "import": "./ssr/client/index.d.ts",
+        "require": "./ssr/client/index.d.cts",
+        "default": "./ssr/client/index.d.ts"
+      },
       "import": "./ssr/client/index.js",
       "require": "./ssr/client/dist/index.js"
     },

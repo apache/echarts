@@ -172,6 +172,7 @@ const compileWorkList = [
         },
         after: async function () {
             await transformLibFiles(ssrClientESMDir, 'lib');
+            await bundleSSRClientDTS();
         }
     }
 ];
@@ -502,6 +503,16 @@ async function bundleDTS() {
         file: nodePath.resolve(outDir, 'echarts.d.cts')
     });
 }
+
+// The SSR client has a CommonJS runtime entry and needs matching declarations.
+async function bundleSSRClientDTS() {
+    const bundle = await rollup.rollup({
+        input: nodePath.resolve(ssrClientTypeDir, 'index.d.ts'),
+        plugins: [dts({respectExternal: true, explicitFileExtension: 'js'})]
+    });
+    await bundle.write({file: nodePath.resolve(ecDir, 'ssr/client/index.d.cts')});
+}
+module.exports.bundleSSRClientDTS = bundleSSRClientDTS;
 
 function readTSConfig(tsConfigFilePath) {
     // tsconfig.json may have comment string, which is invalid if
