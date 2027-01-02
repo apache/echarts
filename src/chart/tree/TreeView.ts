@@ -34,7 +34,7 @@ import TreeSeriesModel, { TreeSeriesOption, TreeSeriesNodeItemOption, SERIES_TYP
 import Path, { PathProps, PathStyleProps } from 'zrender/src/graphic/Path';
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
-import { TreeNode } from '../../data/Tree';
+import Tree, { TreeNode } from '../../data/Tree';
 import SeriesData from '../../data/SeriesData';
 import { setStatesStylesFromModel, setStatesFlag, setDefaultStateProxy, HOVER_STATE_BLUR } from '../../util/states';
 import { AnimationOption, ECElement, RoamPayload } from '../../util/types';
@@ -141,6 +141,9 @@ class TreeView extends ChartView {
 
     private _data: SeriesData<TreeSeriesModel>;
 
+    private _leavingEls: { [dataIndex: number]: TreeSymbol };
+    private _leavingTree: Tree;
+
     private _min: number[];
     private _max: number[];
     private _firstRender: boolean;
@@ -185,6 +188,12 @@ class TreeView extends ChartView {
 
         const oldData = this._data;
 
+        if (this._leavingTree !== data.tree) {
+            this._leavingEls = null;
+            this._leavingTree = data.tree;
+        }
+        const leavingEls = this._leavingEls || (this._leavingEls = {});
+
         data.diff(oldData)
             .add(function (newIdx) {
                 if (symbolNeedsDraw(data, newIdx)) {
@@ -193,10 +202,14 @@ class TreeView extends ChartView {
                 }
             })
             .update(function (newIdx, oldIdx) {
-                const symbolEl = oldData.getItemGraphicEl(oldIdx) as TreeSymbol;
+                let symbolEl = oldData.getItemGraphicEl(oldIdx) as TreeSymbol;
                 if (!symbolNeedsDraw(data, newIdx)) {
-                    symbolEl && removeNode(oldData, oldIdx, symbolEl, group, seriesModel);
+                    symbolEl && removeNode(oldData, oldIdx, symbolEl, group, seriesModel, leavingEls);
                     return;
+                }
+                if (!symbolEl && leavingEls[oldIdx]) {
+                    symbolEl = leavingEls[oldIdx];
+                    delete leavingEls[oldIdx];
                 }
                 // Update node and edge
                 updateNode(data, newIdx, symbolEl, group, seriesModel);
@@ -209,7 +222,7 @@ class TreeView extends ChartView {
                 // so if we want to remove the symbol element we should insure
                 // that the symbol element is not null.
                 if (symbolEl) {
-                    removeNode(oldData, oldIdx, symbolEl, group, seriesModel);
+                    removeNode(oldData, oldIdx, symbolEl, group, seriesModel, leavingEls);
                 }
             })
             .execute();
@@ -312,6 +325,8 @@ class TreeView extends ChartView {
     remove() {
         this._mainGroup.removeAll();
         this._data = null;
+        this._leavingEls = null;
+        this._leavingTree = null;
     }
 
 }
@@ -353,6 +368,10 @@ function updateNode(
         : sourceLayout;
     const targetLayout = node.getLayout();
 
+    let isSymbolRemoving = false;
+    let oldSymbolOpacity: number;
+    let oldLabelOpacity: number;
+
     if (isInit) {
         symbolEl = new SymbolClz(data, dataIndex, null, {
             symbolInnerColor,
@@ -362,10 +381,28 @@ function updateNode(
         symbolEl.y = sourceOldLayout.y;
     }
     else {
+        const oldSymbolPath = symbolEl.getSymbolPath();
+        isSymbolRemoving = graphic.isElementRemoved(symbolEl)
+            || (oldSymbolPath && graphic.isElementRemoved(oldSymbolPath));
+        if (isSymbolRemoving) {
+            const oldTextContent = oldSymbolPath && oldSymbolPath.getTextContent();
+            oldSymbolOpacity = oldSymbolPath ? oldSymbolPath.style.opacity : undefined;
+            oldLabelOpacity = oldTextContent ? oldTextContent.style.opacity : undefined;
+            if (oldTextContent) {
+                // Stop leave animation so its done callback does not remove the reused label.
+                oldTextContent.stopAnimation('leave');
+            }
+        }
         symbolEl.updateData(data, dataIndex, null, {
             symbolInnerColor,
             useNameLabel: true
         });
+        if (isSymbolRemoving) {
+            const updatedSymbolPath = symbolEl.getSymbolPath();
+            restoreOpacity(updatedSymbolPath, oldSymbolOpacity, seriesModel, dataIndex);
+            const updatedTextContent = updatedSymbolPath && updatedSymbolPath.getTextContent();
+            restoreOpacity(updatedTextContent, oldLabelOpacity, seriesModel, dataIndex);
+        }
     }
 
     symbolEl.__radialOldRawX = symbolEl.__radialRawX;
@@ -495,6 +532,8 @@ function drawEdge(
     const edgeForkPosition = seriesModel.get('edgeForkPosition');
     const lineStyle = itemModel.getModel('lineStyle').getLineStyle();
     let edge = symbolEl.__edge;
+    const isEdgeRemoving = edge && graphic.isElementRemoved(edge);
+    const oldEdgeOpacity = isEdgeRemoving ? edge.style.opacity : undefined;
     // curve edge from node -> parent
     // polyline edge from node -> children
     if (edgeShape === 'curve') {
@@ -554,6 +593,10 @@ function drawEdge(
         setStatesStylesFromModel(edge, itemModel, 'lineStyle');
         setDefaultStateProxy(edge);
 
+        if (isEdgeRemoving) {
+            restoreOpacity(edge, oldEdgeOpacity, seriesModel);
+        }
+
         group.add(edge);
     }
 }
@@ -575,7 +618,7 @@ function removeNodeEdge(
     }
 
     const sourceSymbolEl = data.getItemGraphicEl(source.dataIndex) as TreeSymbol;
-    const sourceEdge = sourceSymbolEl.__edge;
+    const sourceEdge = sourceSymbolEl && sourceSymbolEl.__edge;
 
     // 1. when expand the sub tree, delete the children node should delete the edge of
     // the source at the same time. because the polyline edge shape is only owned by the source.
@@ -610,10 +653,15 @@ function removeNodeEdge(
             });
         }
         else if (edgeShape === 'polyline' && seriesModel.get('layout') === 'orthogonal') {
+            const childLen = ((edge as TreePath).shape.childPoints || []).length;
+            const targetChildPoints: number[][] = [];
+            for (let i = 0; i < Math.max(childLen, 1); i++) {
+                targetChildPoints.push([sourceLayout.x, sourceLayout.y]);
+            }
             graphic.removeElement(edge as Path, {
                 shape: {
                     parentPoint: [sourceLayout.x, sourceLayout.y],
-                    childPoints: [[sourceLayout.x, sourceLayout.y]]
+                    childPoints: targetChildPoints
                 },
                 style: {
                     opacity: 0
@@ -640,12 +688,31 @@ function getSourceNode(virtualRoot: TreeNode, node: TreeNode): { source: TreeNod
     };
 }
 
+function restoreOpacity(
+    el: graphic.Path | graphic.Text | graphic.Image,
+    fromOpacity: number,
+    seriesModel: TreeSeriesModel,
+    dataIndex?: number
+) {
+    if (!el || fromOpacity == null) {
+        return;
+    }
+    const targetOpacity = el.style.opacity != null ? el.style.opacity : 1;
+    if (fromOpacity !== targetOpacity) {
+        el.style.opacity = fromOpacity;
+        graphic.updateProps(el, {
+            style: { opacity: targetOpacity }
+        }, seriesModel, dataIndex);
+    }
+}
+
 function removeNode(
     data: SeriesData,
     dataIndex: number,
     symbolEl: TreeSymbol,
     group: graphic.Group,
-    seriesModel: TreeSeriesModel
+    seriesModel: TreeSeriesModel,
+    leavingEls: { [dataIndex: number]: TreeSymbol }
 ) {
     const node = data.tree.getNodeByDataIndex(dataIndex);
     const virtualRoot = data.tree.root;
@@ -658,16 +725,29 @@ function removeNode(
         easing: seriesModel.get('animationEasingUpdate')
     };
 
+    leavingEls[dataIndex] = symbolEl;
+
     graphic.removeElement(symbolEl, {
         x: sourceLayout.x + 1,
         y: sourceLayout.y + 1
     }, seriesModel, {
         cb() {
             group.remove(symbolEl);
-            data.setItemGraphicEl(dataIndex, null);
+            if (leavingEls[dataIndex] === symbolEl) {
+                delete leavingEls[dataIndex];
+            }
+            if (data.getItemGraphicEl(dataIndex) === symbolEl) {
+                data.setItemGraphicEl(dataIndex, null);
+            }
         },
         removeOpt: removeAnimationOpt
     });
+
+    const symbolPath = symbolEl.getSymbolPath();
+    if (symbolPath) {
+        // Clone style shallowly so fadeOut does not mutate shared item visual style.
+        symbolPath.useStyle(zrUtil.extend({}, symbolPath.style));
+    }
 
     symbolEl.fadeOut(null, data.hostModel as TreeSeriesModel, {
         fadeLabel: true,
