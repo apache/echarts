@@ -156,6 +156,17 @@ describe('SeriesData', function () {
             })).toEqual([12, 22, 32]);
         });
 
+        it('keeps the peak before gaps when LTTB sampling a shifted series', function () {
+            for (const baseline of [0, 100]) {
+                for (const nextFrame of [[baseline, NaN, baseline], [NaN, NaN, NaN]]) {
+                    const data = new SeriesData(['y'], new Model());
+                    data.initData([baseline, baseline + 9, baseline, baseline, ...nextFrame, baseline]);
+                    const sampled = data.lttbDownSample('y', 1 / 3);
+                    expect(sampled.getRawIndex(1)).toEqual(1);
+                }
+            }
+        });
+
         it('mapArray', function () {
             const data = new SeriesData(['x', 'y'], new Model());
             data.initData([[10, 15], [20, 25], [30, 35]]);

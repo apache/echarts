@@ -898,6 +898,7 @@ class DataStore {
 
             const avgX = (nextFrameEnd + nextFrameStart) / 2;
             let avgY = 0;
+            let validCount = 0;
 
             for (let idx = nextFrameStart; idx < nextFrameEnd; idx++) {
                 const rawIndex = this.getRawIndex(idx);
@@ -905,15 +906,17 @@ class DataStore {
                 if (isNaN(y)) {
                     continue;
                 }
-                avgY += y as number;
+                avgY += y;
+                validCount++;
             }
-            avgY /= (nextFrameEnd - nextFrameStart);
 
             const frameStart = i;
             const frameEnd = Math.min(i + frameSize, len);
 
             const pointAX = i - 1;
             const pointAY = dimStore[currentRawIndex] as number;
+            // With no next value, use a horizontal baseline rather than inventing a drop to zero.
+            avgY = validCount ? avgY / validCount : pointAY;
 
             maxArea = -1;
 
