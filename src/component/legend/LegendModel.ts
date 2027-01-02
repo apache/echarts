@@ -310,8 +310,13 @@ class LegendModel<Ops extends LegendOption = LegendOption> extends ComponentMode
                     break;
                 }
             }
-            // Try select the first if selectedMode is single
-            !hasSelected && this.select(legendData[0].get('name'));
+            if (!hasSelected) {
+                // The first entry can be a line break or refer to a series removed by setOption.
+                const firstAvailable = zrUtil.find(legendData, item =>
+                    zrUtil.indexOf(this._availableNames, item.get('name')) >= 0
+                );
+                this.select((firstAvailable || legendData[0]).get('name'));
+            }
         }
     }
 
