@@ -18,7 +18,7 @@
 */
 
 import ComponentView from '../../view/Component';
-import { HashMap, createHashMap, each } from 'zrender/src/core/util';
+import { HashMap, createHashMap, each, retrieve2 } from 'zrender/src/core/util';
 import MarkerModel from './MarkerModel';
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
@@ -26,7 +26,7 @@ import { makeInner } from '../../util/model';
 import SeriesModel from '../../model/Series';
 import Group from 'zrender/src/graphic/Group';
 import { enterBlur, leaveBlur } from '../../util/states';
-import { traverseUpdateZ, retrieveZInfo } from '../../util/graphic';
+import { traverseUpdateZ } from '../../util/graphic';
 
 const inner = makeInner<{
     keep: boolean
@@ -114,7 +114,11 @@ function updateZ(
         const markerDraw = markerGroupMap.get(seriesModel.id);
 
         if (markerModel && markerDraw && markerDraw.group) {
-            const { z, zlevel } = retrieveZInfo(markerModel);
+            const z = markerModel.get('z') || 0;
+            const zlevel = retrieve2(
+                markerModel.get('zlevel'),
+                seriesModel.get('zlevel')
+            ) || 0;
             traverseUpdateZ(markerDraw.group, z, zlevel);
         }
     });
