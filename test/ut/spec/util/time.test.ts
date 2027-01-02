@@ -21,6 +21,8 @@
 import {
     format, roundTime
 } from '@/src/util/time';
+import { registerLocale } from '@/src/core/locale';
+import langPTBR from '@/src/i18n/langPT-br';
 
 describe('util/time', function () {
 
@@ -57,6 +59,16 @@ describe('util/time', function () {
             expect(format(anotherTime, '{MMM}', true)).toEqual('Dec');
             expect(format(anotherTime, '{MM}', true)).toEqual('12');
             expect(format(anotherTime, '{M}', true)).toEqual('12');
+        });
+
+        it('should resolve registered locale names regardless of case', function () {
+            registerLocale('PT-br', langPTBR);
+            const template = '{MMMM} {eeee}';
+
+            expect(format(time, template, true, 'PT-br')).toEqual('Abril Quarta-feira');
+            expect(format(time, template, true, 'pt-BR')).toEqual('Abril Quarta-feira');
+            expect(format(time, template, true, 'PT-BR')).toEqual('Abril Quarta-feira');
+            expect(format(time, template, true, 'unknown')).toEqual('April Wednesday');
         });
 
         // test {dd}, {d} ...

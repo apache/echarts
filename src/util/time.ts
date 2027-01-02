@@ -293,6 +293,10 @@ export function format(
     const a = H >= 12 ? 'pm' : 'am';
     const A = a.toUpperCase();
 
+    // registerLocale stores locale names in uppercase.
+    if (zrUtil.isString(lang)) {
+        lang = lang.toUpperCase();
+    }
     const localeModel = lang instanceof Model ? lang
         : getLocaleModel(lang || SYSTEM_LANG) || getDefaultLocaleModel();
     const timeModel = localeModel.getModel('time');
