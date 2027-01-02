@@ -17,10 +17,50 @@
 * under the License.
 */
 
-import { createChart } from '../../core/utHelper';
+import { createChart, getECModel } from '../../core/utHelper';
 
 
 describe('bar', function () {
+
+    const shown = { label: { show: true } };
+    const hidden = { label: { show: false } };
+
+    it.each([
+        { initial: shown, updates: [hidden], expected: false },
+        { initial: hidden, updates: [shown], expected: true },
+        { initial: { ...shown, emphasis: shown }, updates: [hidden], expected: true },
+        { initial: { ...hidden, emphasis: hidden }, updates: [shown], expected: false },
+        { initial: shown, updates: [{ emphasis: shown }, hidden], expected: true },
+        { initial: hidden, updates: [{ emphasis: hidden }, shown], expected: false },
+        { initial: { ...shown, emphasis: hidden }, updates: [{ emphasis: shown }], expected: true },
+        { initial: { ...hidden, emphasis: shown }, updates: [{ emphasis: hidden }], expected: false }
+    ])('updates label visibility on emphasis from $initial with $updates', ({initial, updates, expected}) => {
+        const chart = createChart();
+        try {
+            chart.setOption({
+                animation: false,
+                xAxis: { type: 'category' },
+                yAxis: {},
+                series: [{ type: 'bar', data: [1], ...initial }]
+            });
+
+            for (const update of updates) {
+                chart.setOption({ series: [update] });
+            }
+            const lastUpdate = updates[updates.length - 1];
+            const normal = 'label' in lastUpdate ? lastUpdate.label.show : initial.label.show;
+            const bar = getECModel(chart).getSeriesByIndex(0).getData().getItemGraphicEl(0);
+            const label = bar.getTextContent();
+            expect(!!label && !label.ignore).toBe(normal);
+
+            chart.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: 0 });
+            chart.getZr().animation.trigger('frame', 0);
+            expect(!!label && !label.ignore).toBe(expected);
+        }
+        finally {
+            chart.dispose();
+        }
+    });
 
     it('should respect encoded object-row dimensions missing from earlier rows', function () {
         const chart = createChart({width: 400, height: 300});
