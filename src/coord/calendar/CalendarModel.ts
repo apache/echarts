@@ -32,6 +32,7 @@ import {
     LineStyleOption,
     ItemStyleOption,
     LabelOption,
+    HTMLTextOption,
     OptionDataValueDate
 } from '../../util/types';
 import GlobalModel from '../../model/Global';
@@ -65,6 +66,11 @@ export interface CalendarYearLabelFormatterCallbackParams {
     end: string
 }
 
+type CalendarLabelOption<P> = Omit<LabelOption, 'position'> & HTMLTextOption<P & {
+    text: string
+    componentIndex: number
+}>;
+
 export interface CalendarOption extends ComponentOption, BoxLayoutOptionMixin {
     mainType?: 'calendar'
 
@@ -89,7 +95,11 @@ export interface CalendarOption extends ComponentOption, BoxLayoutOptionMixin {
      */
     range?: OptionDataValueDate | (OptionDataValueDate)[]
 
-    dayLabel?: Omit<LabelOption, 'position'> & {
+    dayLabel?: CalendarLabelOption<{
+        /** Sunday is 0, independently of firstDay. */
+        day: number
+        nameMap: string
+    }> & {
         /**
          * First day of week.
          */
@@ -116,7 +126,7 @@ export interface CalendarOption extends ComponentOption, BoxLayoutOptionMixin {
         nameMap?: string | string[]
     }
 
-    monthLabel?: Omit<LabelOption, 'position'> & {
+    monthLabel?: CalendarLabelOption<CalendarMonthLabelFormatterCallbackParams> & {
         /**
          * Margin between month label and axis line.
          */
@@ -139,7 +149,7 @@ export interface CalendarOption extends ComponentOption, BoxLayoutOptionMixin {
         formatter?: string | ((params: CalendarMonthLabelFormatterCallbackParams) => string)
     }
 
-    yearLabel?: Omit<LabelOption, 'position'> & {
+    yearLabel?: CalendarLabelOption<CalendarYearLabelFormatterCallbackParams> & {
         /**
          * Margin between year label and axis line.
          */

@@ -494,7 +494,7 @@ export function createProgressiveLayout(seriesType: string): StageHandler {
                                 largeBackgroundPoints[idxOffset + 2] = bgSize;
                             }
 
-                            largeDataIndices[dataIndex] = dataIndex;
+                            largeDataIndices[idxOffset / 3] = dataIndex;
                         }
 
                         idxOffset += 3;

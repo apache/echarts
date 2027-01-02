@@ -32,11 +32,11 @@ import { subPixelOptimize } from 'zrender/src/graphic/helper/subPixelOptimize';
 import { Group, Text, Rect, Line, XY, setTooltipConfig, expandOrShrinkRect } from '../../util/graphic';
 import { clearTmpModel, ListIterator } from '../../util/model';
 import { getECData } from '../../util/innerStore';
-import { clone, retrieve2, isFunction, isString } from 'zrender/src/core/util';
+import { clone, extend, retrieve2, isFunction, isString } from 'zrender/src/core/util';
 import { formatTplSimple } from '../../util/format';
 import { invert } from 'zrender/src/core/matrix';
 import { MatrixBodyCorner, MatrixBodyOrCornerKind } from '../../coord/matrix/MatrixBodyCorner';
-import { setLabelStyle } from '../../label/labelStyle';
+import { applyHTMLText, setLabelStyle } from '../../label/labelStyle';
 import GlobalModel from '../../model/Global';
 
 const round = Math.round;
@@ -303,15 +303,16 @@ function createMatrixCell(
         _tmpCellLabelModel.ecModel = ecModel;
 
         const formatter = _tmpCellLabelModel.getShallow('formatter');
+        const html = ecModel.supportsHTMLText && _tmpCellLabelModel.getShallow('renderMode') === 'html';
+        const params = formatter || html ? {
+            componentType: 'matrix' as const,
+            componentIndex: matrixModel.componentIndex,
+            name: text,
+            value: textValue as unknown,
+            coord: xyLocator.slice() as MatrixXYLocator[],
+            $vars: ['name', 'value', 'coord'] as const
+        } : null;
         if (formatter) {
-            const params = {
-                componentType: 'matrix' as const,
-                componentIndex: matrixModel.componentIndex,
-                name: text,
-                value: textValue as unknown,
-                coord: xyLocator.slice() as MatrixXYLocator[],
-                $vars: ['name', 'value', 'coord'] as const
-            };
             if (isString(formatter)) {
                 text = formatTplSimple(formatter, params);
             }
@@ -338,6 +339,13 @@ function createMatrixCell(
         cellText = cellRect.getTextContent();
         if (cellText) {
             cellText.z2 = z2 + 1;
+            if (html && !cellText.ignore) {
+                applyHTMLText(cellText, {
+                    renderMode: 'html', htmlFormatter: _tmpCellLabelModel.getShallow('htmlFormatter'),
+                    htmlLayout: _tmpCellLabelModel.getShallow('htmlLayout'),
+                    htmlPriority: _tmpCellLabelModel.getShallow('htmlPriority')
+                }, extend({text}, params), false, _tmpCellLabelModel.ecModel);
+            }
 
             const style = cellText.style;
             if (style && (style.overflow && style.overflow !== 'none' && style.lineOverflow)) {

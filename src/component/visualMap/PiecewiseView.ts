@@ -52,10 +52,10 @@ class PiecewiseVisualMapView extends VisualMapView {
         const silent = !visualMapModel.get('selectedMode');
 
         endsText && this._renderEndsText(
-            thisGroup, endsText[0], itemSize, showLabel, itemAlign
+            thisGroup, viewData.firstEnd, itemSize, showLabel, itemAlign
         );
 
-        zrUtil.each(viewData.viewPieceList, function (item: typeof viewData.viewPieceList[number]) {
+        zrUtil.each(viewData.viewPieceList, function (item: typeof viewData.viewPieceList[number], viewIndex) {
             const piece = item.piece;
 
             const itemGroup = new graphic.Group();
@@ -73,7 +73,7 @@ class PiecewiseVisualMapView extends VisualMapView {
             if (showLabel) {
                 const visualState = this.visualMapModel.getValueState(representValue);
                 const align = textStyleModel.get('align') || itemAlign as TextAlign;
-                itemGroup.add(new graphic.Text({
+                const label = new graphic.Text({
                     style: createTextStyle(textStyleModel, {
                         x: align === 'right' ? -textGap : itemSize[0] + textGap,
                         y: itemSize[1] / 2,
@@ -86,14 +86,19 @@ class PiecewiseVisualMapView extends VisualMapView {
                         ),
                     }),
                     silent
-                }));
+                });
+                this.applyHTMLLabel(
+                    label, 'piece', piece.value != null ? piece.value : piece.interval,
+                    piece.index != null ? piece.index : viewIndex
+                );
+                itemGroup.add(label);
             }
 
             thisGroup.add(itemGroup);
         }, this);
 
         endsText && this._renderEndsText(
-            thisGroup, endsText[1], itemSize, showLabel, itemAlign
+            thisGroup, viewData.lastEnd, itemSize, showLabel, itemAlign
         );
 
         layout.box(
@@ -144,11 +149,12 @@ class PiecewiseVisualMapView extends VisualMapView {
 
     private _renderEndsText(
         group: graphic.Group,
-        text: string,
+        index: number,
         itemSize: number[],
         showLabel: boolean,
         itemAlign: helper.ItemAlign
     ) {
+        const text = this.visualMapModel.get('text')[index];
         if (!text) {
             return;
         }
@@ -156,7 +162,7 @@ class PiecewiseVisualMapView extends VisualMapView {
         const itemGroup = new graphic.Group();
         const textStyleModel = this.visualMapModel.textStyleModel;
 
-        itemGroup.add(new graphic.Text({
+        const label = new graphic.Text({
             style: createTextStyle(textStyleModel, {
                 x: showLabel ? (itemAlign === 'right' ? itemSize[0] : 0) : itemSize[0] / 2,
                 y: itemSize[1] / 2,
@@ -164,14 +170,16 @@ class PiecewiseVisualMapView extends VisualMapView {
                 align: showLabel ? (itemAlign as TextAlign) : 'center',
                 text
             })
-        }));
+        });
+        this.applyHTMLLabel(label, 'end', text, index);
+        itemGroup.add(label);
 
         group.add(itemGroup);
     }
 
     /**
      * @private
-     * @return {Object} {peiceList, endsText} The order is the same as screen pixel order.
+     * Order pieces and endpoints in screen pixel order.
      */
     private _getViewData() {
         const visualMapModel = this.visualMapModel;
@@ -179,22 +187,24 @@ class PiecewiseVisualMapView extends VisualMapView {
         const viewPieceList = zrUtil.map(visualMapModel.getPieceList(), function (piece, index) {
             return {piece: piece, indexInModelPieceList: index};
         });
-        let endsText = visualMapModel.get('text');
 
         // Consider orient and inverse.
         const orient = visualMapModel.get('orient');
         const inverse = visualMapModel.get('inverse');
 
         // Order of model pieceList is always [low, ..., high]
-        if (orient === 'horizontal' ? inverse : !inverse) {
+        const highFirst = orient === 'horizontal' ? inverse : !inverse;
+        if (highFirst) {
             viewPieceList.reverse();
         }
-        // Origin order of endsText is [high, low]
-        else if (endsText) {
-            endsText = endsText.slice().reverse();
-        }
-
-        return {viewPieceList: viewPieceList, endsText: endsText};
+        // Keep the original indices when displaying the [high, low] text array in reverse.
+        const endsText = visualMapModel.get('text');
+        const reverse = endsText && !highFirst;
+        return {
+            viewPieceList, endsText,
+            firstEnd: reverse ? endsText.length - 1 : 0,
+            lastEnd: reverse ? endsText.length - 2 : 1
+        };
     }
 
     private _createItemSymbol(

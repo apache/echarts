@@ -803,6 +803,8 @@ export type SeriesDataType = 'main' | 'node' | 'edge';
  * ```
  */
 export type ECUnitOption = {
+    /** Shared placement defaults for HTML labels across series and components. */
+    htmlLayout?: HTMLLabelLayoutOption<any>
     // Exclude these reserved word for `ECOption` to avoid to infer to "any".
     baseOption?: unknown
     options?: unknown
@@ -990,6 +992,11 @@ export interface CallbackDataParams {
     marker?: TooltipMarker;
     status?: DisplayState;
     dimensionIndex?: number;
+    indicatorName?: string;
+    dimensionValue?: OptionDataValue;
+    availableWidth?: number;
+    availableHeight?: number;
+    labelRole?: 'label' | 'upperLabel' | 'title' | 'detail' | 'edgeLabel';
     percent?: number; // Only for chart like 'pie'
 
     // Param name list for mapping `a`, `b`, `c`, `d`, `e`
@@ -1463,17 +1470,75 @@ export interface LabelCommonOption<
     rich?: RichTextOption
 }
 
+/** DOM factories are only invoked on supported, non-SSR Canvas renderers. */
+export interface HTMLTextOption<P> {
+    htmlLayout?: HTMLLabelLayoutOption<P>
+    htmlPriority?: (params: P) => number
+    renderMode?: 'richText' | 'html'
+    htmlFormatter?: (params: P, previous?: HTMLElement) => HTMLElement | null
+}
+
+export interface GraphicHTMLParams {
+    id: string
+    name: string
+    text: string
+    componentIndex: number
+}
+
+export interface AxisHTMLParams {
+    value: string | number
+    text: string
+    index: number
+    axisIndex: number
+    axisDim: string
+}
+
+export interface LegendHTMLParams {
+    name: string
+    text: string
+    selected: boolean
+    color: ColorString
+}
+
+export type HTMLLabelPosition = 'current' | 'top' | 'bottom' | 'left' | 'right';
+export interface HTMLLabelLayoutOption<P = CallbackDataParams> {
+    avoidOverlap?: boolean
+    /** Minimum clearance in CSS pixels. Defaults to 4. */
+    gap?: number
+    candidates?: readonly HTMLLabelPosition[]
+    /** Additional distance that a candidate can slide past a blocking label. */
+    maxShift?: number
+    overflow?: 'hide' | 'keep'
+    priority?: (params: P) => number
+    diagnostics?: boolean
+}
+
+export interface HTMLSeriesLabelOption<TCallbackDataParams = CallbackDataParams> {
+    /** Opt in to a native HTMLText leaf on supported Canvas renderers. */
+    renderMode?: 'richText' | 'html'
+    /** Return a detached element, update and return the previous one, or return null for text. */
+    htmlFormatter?: (params: TCallbackDataParams, previous?: HTMLElement) => HTMLElement | null
+    /** Local identity within this label and state. Defaults to the raw data index. */
+    htmlKey?: (params: TCallbackDataParams) => string | number
+    /** Skip the same factory for an unchanged key and version. Omit to always call it. */
+    htmlVersion?: string | number | ((params: TCallbackDataParams) => string | number)
+    /** Maximum number of individual captions per batched large series. Defaults to 256. */
+    htmlMaxLabels?: number
+    htmlLayout?: HTMLLabelLayoutOption<TCallbackDataParams>
+    htmlPriority?: (params: TCallbackDataParams) => number
+}
+
 export interface SeriesLabelOption<
     TCallbackDataParams extends CallbackDataParams = CallbackDataParams,
     TNuance extends {positionExtra: unknown} = {positionExtra: never}
-> extends LabelOption<TNuance> {
+> extends LabelOption<TNuance>, HTMLSeriesLabelOption<TCallbackDataParams> {
     formatter?: string | LabelFormatterCallback<TCallbackDataParams>
 }
 
 /**
  * Option for labels on line, like markLine, lines
  */
-export interface LineLabelOption extends Omit<LabelOption, 'distance' | 'position'> {
+export interface LineLabelOption extends Omit<LabelOption, 'distance' | 'position'>, HTMLSeriesLabelOption {
     position?: 'start'
         | 'middle'
         | 'end'
@@ -1656,6 +1721,10 @@ export interface CommonTooltipOption<FormatterParams> {
      */
     alwaysShowContent?: boolean
 
+    /** Live content for tooltip.renderMode = 'htmlCanvas'. Return a new detached node,
+     * the previous node, or null to use the regular formatter. */
+    htmlFormatter?: HTMLTextOption<FormatterParams>['htmlFormatter']
+
     formatter?: string | TooltipFormatterCallback<FormatterParams>
 
     /**
@@ -1813,7 +1882,7 @@ export interface CommonAxisPointerOption {
     //      input: {axisInfo, value}
     //      output: {axisInfo, value}
 
-    label?: LabelOption & {
+    label?: LabelOption & HTMLTextOption<LabelFormatterParams & {text: string}> & {
         precision?: 'auto' | number
         margin?: number
         /**

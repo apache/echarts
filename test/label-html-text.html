@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <script src="lib/simpleRequire.js"></script>
+        <script src="lib/config.js"></script>
+        <script src="lib/jquery.min.js"></script>
+        <script src="lib/facePrint.js"></script>
+        <script src="lib/testHelper.js"></script>
+        <link rel="stylesheet" href="lib/reset.css" />
+        <style>
+            .label-card {
+                display: block;
+                box-sizing: border-box;
+                width: 112px;
+                height: 36px;
+                padding: 0;
+                border: 0;
+                color: white;
+                background: #145183;
+                font: 16px/36px sans-serif;
+                text-align: center;
+                user-select: text;
+            }
+            button.label-card:hover { background: #007b64; }
+            button.label-card:focus-visible { outline: 3px solid orange; outline-offset: -3px; }
+            button.label-card[aria-pressed=true] { background: #873965; }
+        </style>
+    </head>
+    <body>
+        <div id="main0"></div>
+        <script>
+            function createLabel(params) {
+                var selectable = params.dataIndex === 2;
+                var el = document.createElement(selectable ? 'span' : 'button');
+                el.className = 'label-card';
+                el.textContent = params.name;
+                if (!selectable) {
+                    el.setAttribute('aria-pressed', 'false');
+                    el.onclick = function () {
+                        el.setAttribute('aria-pressed', String(el.getAttribute('aria-pressed') !== 'true'));
+                    };
+                }
+                return el;
+            }
+
+            function render(echarts) {
+                testHelper.create(echarts, 'main0', {
+                    title: [
+                        'HTML labels on Canvas. Other renderers show the same names as text.',
+                        'Hover and click Alpha, then press Tab and Enter for Beta. Double-click Gamma to select it.'
+                    ],
+                    option: {
+                        animation: false,
+                        xAxis: {type: 'category', data: ['Alpha', 'Beta', 'Gamma'], axisLabel: {show: false}},
+                        yAxis: {max: 100},
+                        series: [{
+                            type: 'bar',
+                            data: [30, 65, 45],
+                            label: {
+                                show: true,
+                                position: 'top',
+                                renderMode: 'html',
+                                formatter: '{b}',
+                                htmlFormatter: createLabel
+                            }
+                        }]
+                    }
+                });
+            }
+
+            require(['echarts'], render);
+        </script>
+    </body>
+</html>

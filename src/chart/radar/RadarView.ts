@@ -248,15 +248,20 @@ class RadarView extends ChartView {
                     symbolPath.style.strokeNoScale = true;
                 }
 
-                let defaultText = data.getStore().get(data.getDimensionIndex(symbolPath.__dimIdx), idx);
-                (defaultText == null || isNaN(defaultText as number)) && (defaultText = '');
+                const dim = symbolPath.__dimIdx;
+                const value = data.getStore().get(data.getDimensionIndex(dim), idx);
+                const defaultText = value == null || isNaN(value as number) ? '' : value;
 
                 setLabelStyle(
                     symbolPath, getLabelStatesModels(itemModel),
                     {
                         labelFetcher: data.hostModel,
                         labelDataIndex: idx,
-                        labelDimIndex: symbolPath.__dimIdx,
+                        labelDimIndex: dim,
+                        htmlParams: {
+                            dimensionValue: value,
+                            indicatorName: polar.getIndicatorAxes()[dim].name
+                        },
                         defaultText: defaultText as string,
                         inheritColor: color as ColorString,
                         defaultOpacity: itemStyle.opacity

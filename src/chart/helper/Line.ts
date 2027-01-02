@@ -291,12 +291,14 @@ class Line extends graphic.Group {
             }
         }, this);
 
-        const rawVal = seriesModel.getRawValue(idx) as number;
+        const rawVal = seriesModel.getRawValue(idx, lineData.dataType) as number;
         setLabelStyle(this, labelStatesModels, {
             labelDataIndex: idx,
             labelFetcher: {
-                getFormattedLabel(dataIndex, stateName) {
-                    return seriesModel.getFormattedLabel(dataIndex, stateName, lineData.dataType);
+                getFormattedLabel(dataIndex, stateName, dataType, dim, formatter, extendParams) {
+                    return seriesModel.getFormattedLabel(
+                        dataIndex, stateName, lineData.dataType, dim, formatter, extendParams
+                    );
                 }
             },
             inheritColor: visualColor as ColorString || tokens.color.neutral99,

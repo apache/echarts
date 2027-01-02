@@ -20,6 +20,7 @@
 
 import { EChartsExtensionInstallRegisters } from '../extension';
 import { makeInner } from '../util/model';
+import {layoutHTMLLabels, resetHTMLLayout} from './htmlLabelLayout';
 import LabelManager from './LabelManager';
 import ExtensionAPI from '../core/ExtensionAPI';
 import { each } from 'zrender/src/core/util';
@@ -32,17 +33,24 @@ export function installLabelLayout(registers: EChartsExtensionInstallRegisters) 
         if (!labelManager) {
             labelManager = getLabelManager(api).labelManager = new LabelManager();
         }
+        resetHTMLLayout(api);
         labelManager.clearLabels();
     });
 
     registers.registerUpdateLifecycle('series:layoutlabels', function (ecModel, api, params) {
         const labelManager = getLabelManager(api).labelManager;
 
+        resetHTMLLayout(api);
         each(params.updatedSeries, function (series) {
             labelManager.addLabelsOfSeries(api.getViewOfSeriesModel(series));
         });
         labelManager.updateLayoutConfig(api);
         labelManager.layout(api);
         labelManager.processLabelsOverall();
+        // Wait for all progressive chunks before sorting and indexing every
+        // label. Later chunks may contain higher-priority labels.
+        if (!ecModel.scheduler.unfinished) {
+            layoutHTMLLabels(ecModel, api);
+        }
     });
 }

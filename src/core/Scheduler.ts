@@ -200,7 +200,7 @@ class Scheduler {
 
         const step = incremental ? pipeline.step : null;
         const modDataCount = pCtx && pCtx.modDataCount;
-        const modBy = modDataCount != null ? Math.ceil(modDataCount / step) : null;
+        const modBy = step && modDataCount != null ? Math.ceil(modDataCount / step) : null;
 
         return {step: step, modBy: modBy, modDataCount: modDataCount};
     }

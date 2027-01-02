@@ -27,6 +27,7 @@ import {
     BorderOptionMixin,
     ItemStyleOption,
     LabelOption,
+    HTMLTextOption,
     CommonTooltipOption,
     Dictionary,
     ComponentOnCalendarOptionMixin,
@@ -37,6 +38,13 @@ import type GlobalModel from '../../model/Global';
 import type Model from '../../model/Model';
 import { each, extend, merge } from 'zrender/src/core/util';
 
+
+interface ToolboxHTMLParams {
+    featureName: string
+    iconName: string
+    text: string
+    componentIndex: number
+}
 
 export interface ToolboxTooltipFormatterParams {
     componentType: 'toolbox'
@@ -75,7 +83,7 @@ export interface ToolboxOption extends
         iconStyle?: ItemStyleOption
     }
 
-    textStyle?: LabelOption
+    textStyle?: LabelOption & HTMLTextOption<ToolboxHTMLParams>
 
     tooltip?: CommonTooltipOption<ToolboxTooltipFormatterParams>
 

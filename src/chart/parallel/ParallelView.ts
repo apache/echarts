@@ -18,6 +18,7 @@
 */
 
 import * as graphic from '../../util/graphic';
+import { setItemLabel } from '../helper/labelHelper';
 import { setStatesStylesFromModel, toggleHoverEmphasis } from '../../util/states';
 import ChartView from '../../view/Chart';
 import SeriesData from '../../data/SeriesData';
@@ -220,6 +221,7 @@ function updateElCommon(
     const emphasisModel = itemModel.getModel('emphasis');
     setStatesStylesFromModel(el, itemModel, 'lineStyle');
 
+    setItemLabel(el, itemModel, data, dataIndex);
     toggleHoverEmphasis(
         el, emphasisModel.get('focus'), emphasisModel.get('blurScope'), emphasisModel.get('disabled')
     );

@@ -80,6 +80,7 @@ import CustomSeriesModel, {
     CustomSVGPathOption,
     CustomBaseZRPathOption,
     CustomDisplayableOption,
+    CustomTextOption,
     CustomSeriesRenderItemAPI,
     CustomSeriesRenderItemParams,
     CustomGroupOption,
@@ -356,7 +357,7 @@ function createEl(elOption: CustomElementOption): Element {
         el = new graphicUtil.Image({});
         customInnerStore(el).customImagePath = (elOption as CustomImageOption).style.image;
     }
-    else if (graphicType === 'text') {
+    else if (graphicType === 'text' || graphicType === 'html') {
         el = new graphicUtil.Text({});
         // customInnerStore(el).customText = (elOption.style as TextStyleProps).text;
     }
@@ -540,6 +541,14 @@ function updateElNormal(
         clearStyle: true
     });
 
+    if (el instanceof graphicUtil.Text && seriesModel.ecModel.supportsHTMLText && elOption) {
+        const textOption = elOption as CustomTextOption;
+        if (textOption.htmlFormatter || textOption.renderMode != null || el.style.html) {
+            labelStyleHelper.applyHTMLText(
+                el, textOption, seriesModel.getDataParams(dataIndex), textOption.type === 'html', seriesModel.ecModel
+            );
+        }
+    }
     applyKeyframeAnimation(el, elOption.keyframeAnimation, seriesModel);
 }
 
@@ -1256,7 +1265,7 @@ function processTxInfo(
         ? (elOption as CustomDisplayableOption).style
         : retrieveStyleOptionOnState(elOption, stateOpt, EMPHASIS);
 
-    const elType = elOption.type;
+    const elType = elOption.type === 'html' ? 'text' : elOption.type;
     let txCfg = stateOpt ? stateOpt.textConfig : null;
     const txConOptNormal = elOption.textContent;
     let txConOpt: CustomElementOption | CustomElementOptionOnState =
@@ -1288,8 +1297,8 @@ function processTxInfo(
         if (__DEV__) {
             // Do not tolerate incorrcet type for forward compat.
             assert(
-                txConOptNormal.type === 'text',
-                'textContent.type must be "text"'
+                txConOptNormal.type === 'text' || txConOptNormal.type === 'html',
+                'textContent.type must be "text" or "html"'
             );
         }
     }

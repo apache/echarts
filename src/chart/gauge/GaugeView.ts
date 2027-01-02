@@ -20,11 +20,12 @@
 import PointerPath from './PointerPath';
 import * as graphic from '../../util/graphic';
 import { setStatesStylesFromModel, toggleHoverEmphasis } from '../../util/states';
-import {createTextStyle, setLabelValueAnimation, animateLabelValue} from '../../label/labelStyle';
+import {applyModelHTMLText, createTextStyle, setLabelValueAnimation, animateLabelValue} from '../../label/labelStyle';
 import ChartView from '../../view/Chart';
 import {parsePercent, round, linearMap, DEFAULT_PRECISION_FOR_ROUNDING_ERROR} from '../../util/number';
 import GaugeSeriesModel, { GaugeDataItemOption } from './GaugeSeries';
 import GlobalModel from '../../model/Global';
+import type Model from '../../model/Model';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import { ColorString, ECElement } from '../../util/types';
 import SeriesData from '../../data/SeriesData';
@@ -273,11 +274,9 @@ class GaugeView extends ChartView {
             if (labelModel.get('show')) {
                 const distance = labelModel.get('distance') + splitLineDistance;
 
-                const label = formatLabel(
-                    // multiply firstly to avoid rounding error.
-                    round(i * (maxVal - minVal) / splitNumber + minVal, DEFAULT_PRECISION_FOR_ROUNDING_ERROR),
-                    labelModel.get('formatter')
-                );
+                // Multiply first to avoid rounding error.
+                const value = round(i * (maxVal - minVal) / splitNumber + minVal, DEFAULT_PRECISION_FOR_ROUNDING_ERROR);
+                const label = formatLabel(value, labelModel.get('formatter'));
                 const autoColor = getColor(i / splitNumber);
                 const textStyleX = unitX * (r - splitLineLen - distance) + cx;
                 const textStyleY = unitY * (r - splitLineLen - distance) + cy;
@@ -297,8 +296,9 @@ class GaugeView extends ChartView {
                     rotate = rotateType * Math.PI / 180;
                 }
 
+                let textEl: graphic.Text;
                 if (rotate === 0) {
-                    group.add(new graphic.Text({
+                    textEl = new graphic.Text({
                         style: createTextStyle(labelModel, {
                             text: label,
                             x: textStyleX,
@@ -309,10 +309,10 @@ class GaugeView extends ChartView {
                             inheritColor: autoColor
                         }),
                         silent: true
-                    }));
+                    });
                 }
                 else {
-                    group.add(new graphic.Text({
+                    textEl = new graphic.Text({
                         style: createTextStyle(labelModel, {
                             text: label,
                             x: textStyleX,
@@ -326,8 +326,14 @@ class GaugeView extends ChartView {
                         originX: textStyleX,
                         originY: textStyleY,
                         rotation: rotate
-                    }));
+                    });
                 }
+                if (ecModel.supportsHTMLText && labelModel.get('renderMode') === 'html') {
+                    applyModelHTMLText(textEl, labelModel, {
+                        value, text: label, index: i, seriesIndex: seriesModel.seriesIndex
+                    });
+                }
+                group.add(textEl);
             }
 
             // Axis tick
@@ -619,6 +625,17 @@ class GaugeView extends ChartView {
 
         const contentGroup = new graphic.Group();
 
+        function updateHTML(
+            text: graphic.Text, model: Model<GaugeDataItemOption['title']>, idx: number, labelRole: 'title' | 'detail'
+        ) {
+            // Reused gauge labels must drop their previous DOM when switching back to text.
+            if (ecModel.supportsHTMLText && (model.get('renderMode') === 'html' || text.style.html)) {
+                applyModelHTMLText(text, model,
+                    extend(seriesModel.getDataParams(idx), {labelRole, text: text.style.text})
+                );
+            }
+        }
+
         const newTitleEls: graphic.Text[] = [];
         const newDetailEls: graphic.Text[] = [];
         const hasAnimation = seriesModel.isAnimationEnabled();
@@ -665,6 +682,7 @@ class GaugeView extends ChartView {
                     }, {inheritColor: autoColor})
                 });
 
+                updateHTML(labelEl, itemTitleModel, idx, 'title');
                 itemGroup.add(labelEl);
             }
 
@@ -692,6 +710,7 @@ class GaugeView extends ChartView {
                         verticalAlign: 'middle'
                     }, {inheritColor: detailColor})
                 });
+                updateHTML(labelEl, itemDetailModel, idx, 'detail');
                 setLabelValueAnimation(
                     labelEl,
                     {normal: itemDetailModel},

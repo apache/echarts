@@ -20,7 +20,7 @@
 import * as zrUtil from 'zrender/src/core/util';
 import * as graphic from '../../util/graphic';
 import {createTextStyle} from '../../label/labelStyle';
-import Model from '../../model/Model';
+import {applyAxisHTMLLabel, axisLabelModelForTick} from '../../coord/axisHTMLText';
 import AxisView from './AxisView';
 import AxisBuilder from './AxisBuilder';
 import { AngleAxisModel } from '../../coord/polar/AxisModel';
@@ -250,8 +250,9 @@ const angelAxisElementsBuilders: Record<typeof elementList[number], AngleAxisEle
 
         // Use length of ticksAngles because it may remove the last tick to avoid overlapping
         zrUtil.each(labels, function (labelItem, idx) {
-            let labelModel = commonLabelModel;
-            const tickValue = labelItem.tick.value;
+            const axis = angleAxisModel.axis;
+            const tickValue = getTickValueOutermost(axis.scale, labelItem.tick);
+            const labelModel = axisLabelModelForTick(commonLabelModel, rawCategoryData, tickValue);
 
             const r = radiusExtent[getRadiusIdx(polar)];
             const p = polar.coordToPoint([r + labelMargin, labelItem.coord]);
@@ -262,15 +263,6 @@ const angelAxisElementsBuilders: Record<typeof elementList[number], AngleAxisEle
                 ? 'center' : (p[0] > cx ? 'left' : 'right');
             const labelTextVerticalAlign: ZRTextVerticalAlign = Math.abs(p[1] - cy) / r < 0.3
                 ? 'middle' : (p[1] > cy ? 'top' : 'bottom');
-
-            if (rawCategoryData && rawCategoryData[tickValue]) {
-                const rawCategoryItem = rawCategoryData[tickValue];
-                if (zrUtil.isObject(rawCategoryItem) && rawCategoryItem.textStyle) {
-                    labelModel = new Model(
-                        rawCategoryItem.textStyle, commonLabelModel, commonLabelModel.ecModel
-                    );
-                }
-            }
 
             const textEl = new graphic.Text({
                 silent: AxisBuilder.isLabelSilent(angleAxisModel),
@@ -284,6 +276,7 @@ const angelAxisElementsBuilders: Record<typeof elementList[number], AngleAxisEle
                     verticalAlign: labelTextVerticalAlign
                 })
             });
+            applyAxisHTMLLabel(axis, labelModel, tickValue, labelItem.rawLabel, labelItem.formattedLabel, idx, textEl);
             group.add(textEl);
 
             graphic.setTooltipConfig({

@@ -19,6 +19,7 @@
 
 import { TextAlign, TextVerticalAlign } from 'zrender/src/core/types';
 import {
+    HTMLTextOption, AxisHTMLParams,
     TextCommonOption, LineStyleOption, OrdinalRawValue, ZRColor,
     AreaStyleOption, ComponentOption, ColorString,
     AnimationOptionMixin, ScaleDataValue, CommonAxisPointerOption, AxisBreakOption, ItemStyleOption,
@@ -248,7 +249,14 @@ export interface TimeAxisBaseOption extends NumericAxisBaseOptionCommon {
 
 export type AxisTickOptionUnion = AxisBaseOptionCommon['axisTick'] | CategoryAxisBaseOption['axisTick'];
 
-interface AxisNameTextStyleOption extends LabelCommonOption {
+interface AxisNameHTMLParams {
+    name: string
+    text: string
+    axisIndex: number
+    axisDim: string
+}
+
+interface AxisNameTextStyleOption extends LabelCommonOption, HTMLTextOption<AxisNameHTMLParams> {
     rich?: RichTextOption
 }
 
@@ -333,7 +341,7 @@ export type AxisLabelBaseOptionNuance = {
     // Color can be callback
     color?: ColorString | ((value?: string | number, index?: number) => ColorString),
 };
-interface AxisLabelBaseOption extends LabelCommonOption<AxisLabelBaseOptionNuance> {
+interface AxisLabelBaseOption extends LabelCommonOption<AxisLabelBaseOptionNuance>, HTMLTextOption<AxisHTMLParams> {
     show?: boolean,
     // Whether axisLabel is inside the grid or outside the grid.
     inside?: boolean,

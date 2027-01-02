@@ -17,6 +17,7 @@
 * under the License.
 */
 
+import LargeLabelDraw from '../helper/LargeLabelDraw';
 import SymbolDraw from '../helper/SymbolDraw';
 import LargeSymbolDraw from '../helper/LargeSymbolDraw';
 import pointsLayout from '../../layout/points';
@@ -36,6 +37,8 @@ class ScatterView extends ChartView {
     static readonly type = 'scatter';
     type = ScatterView.type;
 
+    private _largeLabels = new LargeLabelDraw();
+
     _finished: boolean;
 
     _isLargeDraw: boolean;
@@ -49,6 +52,7 @@ class ScatterView extends ChartView {
 
         symbolDraw.updateData(data, createSymbolDrawOpt(seriesModel));
 
+        this._largeLabels.update(this.group, seriesModel);
         this._finished = true;
     }
 
@@ -66,6 +70,7 @@ class ScatterView extends ChartView {
             taskParams, seriesModel.getData(), getIncrementalId(seriesModel), createSymbolDrawOpt(seriesModel)
         );
 
+        this._largeLabels.update(this.group, seriesModel, taskParams);
         this._finished = taskParams.end === seriesModel.getData().count();
     }
 
@@ -88,11 +93,13 @@ class ScatterView extends ChartView {
             }
 
             this._symbolDraw.updateLayout(createSymbolDrawOpt(seriesModel));
+            this._largeLabels.update(this.group, seriesModel);
         }
     }
 
     eachRendered(cb: (el: Element) => boolean | void) {
         this._symbolDraw && this._symbolDraw.eachRendered(cb);
+        this._largeLabels.eachRendered(cb);
     }
 
     _updateSymbolDraw(data: SeriesData, seriesModel: ScatterSeriesModel) {
@@ -115,6 +122,7 @@ class ScatterView extends ChartView {
     }
 
     remove(ecModel: GlobalModel, api: ExtensionAPI) {
+        this._largeLabels.remove();
         this._symbolDraw && this._symbolDraw.remove(true);
         this._symbolDraw = null;
     }

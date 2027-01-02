@@ -17,6 +17,7 @@
 * under the License.
 */
 
+import {applyHTMLText} from '../../label/labelStyle';
 import * as zrUtil from 'zrender/src/core/util';
 import { TextStyleProps } from 'zrender/src/graphic/Text';
 import Displayable from 'zrender/src/graphic/Displayable';
@@ -35,6 +36,7 @@ import {
     GraphicComponentModel,
     GraphicComponentDisplayableOption,
     GraphicComponentZRPathOption,
+    GraphicComponentTextOption,
     GraphicComponentGroupOption,
     GraphicComponentElementOption
 } from './GraphicModel';
@@ -58,6 +60,7 @@ const nonShapeGraphicElements = {
     // Supported in graphic component.
     group: graphicUtil.Group,
     image: graphicUtil.Image,
+    html: graphicUtil.Text,
     text: graphicUtil.Text
 } as const;
 type NonShapeGraphicElementType = keyof typeof nonShapeGraphicElements;
@@ -128,7 +131,7 @@ export class GraphicComponentView extends ComponentView {
             const parentId = modelUtil.convertOptionIdName(elOption.parentId, null);
             const targetElParent = (parentId != null ? elMap.get(parentId) : rootGroup) as graphicUtil.Group;
 
-            const elType = elOption.type;
+            const elType = elOption.type === 'html' ? 'text' : elOption.type;
             const elOptionStyle = (elOption as GraphicComponentDisplayableOption).style;
             if (elType === 'text' && elOptionStyle) {
                 // In top/bottom mode, textVerticalAlign should not be used, which cause
@@ -211,6 +214,10 @@ export class GraphicComponentView extends ComponentView {
 
             const el = elMap.get(id);
 
+            if (el && graphicModel.ecModel.supportsHTMLText && el instanceof graphicUtil.Text) {
+                applyGraphicHTML(el, elOption as GraphicComponentTextOption, id, graphicModel);
+            }
+
             if (el && textContentOption) {
                 if (isMerge) {
                     const textContentExisting = el.getTextContent();
@@ -221,6 +228,10 @@ export class GraphicComponentView extends ComponentView {
                 else if (isReplace) {
                     el.setTextContent(new graphicUtil.Text(textContentOption));
                 }
+            }
+
+            if (el && textContentOption && graphicModel.ecModel.supportsHTMLText && el.getTextContent()) {
+                applyGraphicHTML(el.getTextContent(), textContentOption, id, graphicModel);
             }
 
             if (el) {
@@ -377,6 +388,16 @@ export class GraphicComponentView extends ComponentView {
 
     dispose(): void {
         this._clear();
+    }
+}
+
+function applyGraphicHTML(
+    text: graphicUtil.Text, option: GraphicComponentTextOption, id: string, model: GraphicComponentModel
+) {
+    if (option.htmlFormatter || option.renderMode != null || option.htmlFormatter === null) {
+        applyHTMLText(text, option, {
+            id, componentIndex: model.componentIndex, name: option.name, text: String(text.style.text || '')
+        }, option.type === 'html', model.ecModel);
     }
 }
 

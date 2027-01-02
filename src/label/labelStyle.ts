@@ -22,7 +22,10 @@ import { Dictionary } from 'zrender/src/core/types';
 import Element, { ElementTextConfig } from 'zrender/src/Element';
 import Model from '../model/Model';
 import {
+    HTMLTextOption,
     LabelOption,
+    SeriesLabelOption,
+    CallbackDataParams,
     DisplayState,
     TextCommonOption,
     StatesOptionMixin,
@@ -42,9 +45,11 @@ import {
     isFunction, retrieve2, extend, keys, trim, retrieve3, isNumber, normalizeCssArray
 } from 'zrender/src/core/util';
 import { SPECIAL_STATES, DISPLAY_STATES } from '../util/states';
-import { deprecateReplaceLog } from '../util/log';
+import { deprecateReplaceLog, warn } from '../util/log';
 import { makeInner, interpolateRawValues } from '../util/model';
 import SeriesData from '../data/SeriesData';
+import { configureComponentHTMLLayout, configureHTMLLayout } from './htmlLabelLayout';
+import { takeHTMLLabel, moveHTMLLabel } from '../animation/htmlLabelTransition';
 import { initProps, updateProps } from '../util/graphic';
 
 type TextCommonParams = {
@@ -105,6 +110,7 @@ interface SetLabelStyleOpt<TLabelDataIndex> extends TextCommonParams {
     };
     labelDataIndex?: TLabelDataIndex;
     labelDimIndex?: number;
+    htmlParams?: Partial<CallbackDataParams>;
 
     /**
      * Inject a setter of text for the text animation case.
@@ -188,6 +194,163 @@ function getLabelText<TLabelDataIndex>(
     }
     return statesText;
 }
+// Text style objects can be replaced by transitions. Keep factory ownership
+// on the text instance and never store live nodes in the ECharts option.
+const htmlTextOwner = makeInner<{
+    factory?: HTMLTextOption<unknown>['htmlFormatter']
+    node?: HTMLElement
+    revision?: number
+}, ZRText>();
+
+// States may carry their own nodes without allocating a second Text element.
+export function resolveHTMLText<P>(
+    factory: HTMLTextOption<P>['htmlFormatter'], params: P, previous?: HTMLElement
+): HTMLElement | null {
+    if (isFunction(factory)) {
+        try {
+            const node = previous ? factory(params, previous) : factory(params);
+            if (node instanceof HTMLElement && (!node.parentNode || node === previous)) {
+                return node;
+            }
+        }
+        catch (e) {
+            if (__DEV__) {
+                warn('HTML text factory failed. Using plain text.');
+            }
+        }
+    }
+    return null;
+}
+
+/** Read inherited component options without copying private model fields to text styles. */
+export function applyModelHTMLText<P>(text: ZRText, model: Model<HTMLTextOption<P>>, params: P) {
+    applyHTMLText(text, {
+        renderMode: model.get('renderMode'),
+        htmlFormatter: model.get('htmlFormatter'),
+        htmlLayout: model.get('htmlLayout'),
+        htmlPriority: model.get('htmlPriority')
+    }, params, false, model.ecModel);
+}
+
+export function applyHTMLText<P>(
+    text: ZRText,
+    option: HTMLTextOption<P>,
+    params: P,
+    htmlType?: boolean,
+    ecModel?: GlobalModel
+) {
+    const owner = htmlTextOwner(text);
+    const factory = option.htmlFormatter;
+    const previous = owner.factory === factory ? owner.node : null;
+    if (option.renderMode === 'html' || (htmlType && option.renderMode == null)) {
+        const node = resolveHTMLText(factory, params, previous);
+        if (node) {
+            owner.factory = factory;
+            owner.node = node;
+            owner.revision = (owner.revision || 0) + 1;
+            text.setStyle({html: node, htmlRevision: owner.revision});
+            ecModel && configureComponentHTMLLayout(text, ecModel, option, params);
+            return;
+        }
+    }
+    if (owner.node) {
+        owner.factory = null;
+        owner.node = null;
+        text.setStyle('html', null);
+    }
+    ecModel && configureComponentHTMLLayout(text, ecModel, option, params);
+}
+
+interface HTMLLabelEntry {
+    factory: SeriesLabelOption['htmlFormatter']
+    key: string | number
+    version: string | number
+    node: HTMLElement
+    revision: number
+}
+
+type HTMLLabelCache = Partial<Record<DisplayState, HTMLLabelEntry>>;
+
+// Ordinary updates follow the data diff. Only a matched universal transition
+// can offer a previous label belonging to a different series view.
+export function setHTMLLabel<T>(
+    text: ZRText, style: TextStyleProps, model: Model<SeriesLabelOption>,
+    state: DisplayState, opt: SetLabelStyleOpt<T>, inheritHTML: boolean, show: boolean
+) {
+    if (state === 'normal') {
+        configureHTMLLayout(text);
+    }
+    const mode = model.get('renderMode');
+    const enabled = mode === 'html' || (mode == null && inheritHTML);
+    const factory = enabled && model.get('htmlFormatter');
+    if (state !== 'normal' && inheritHTML && (!enabled || factory)) {
+        // A failed state template should display the state's text fallback.
+        style.html = null;
+    }
+    if (!show || !isFunction(factory)) {
+        const oldStyle = state === 'normal' ? text.style : text.states[state].style;
+        if (oldStyle && oldStyle.html) {
+            const cache = labelInner(text).htmlLabels;
+            if (cache) {
+                delete cache[state];
+            }
+        }
+        return;
+    }
+    const inner = labelInner(text);
+    const cache = inner.htmlLabels || (inner.htmlLabels = {});
+    const old = cache[state];
+    cache[state] = null;
+    // Use the series formatter dispatch for dataset/encode, raw indices and pie percentages.
+    opt.labelFetcher.getFormattedLabel(
+        opt.labelDataIndex, state, null, opt.labelDimIndex, (params: CallbackDataParams) => {
+            try {
+                if (opt.htmlParams) {
+                    extend(params, opt.htmlParams);
+                }
+                if (state === 'normal') {
+                    configureHTMLLayout(text, model, params);
+                }
+                const keyFn = model.get('htmlKey');
+                const versionFn = model.get('htmlVersion');
+                const key = keyFn ? keyFn(params) : params.dataIndex;
+                const version = isFunction(versionFn) ? versionFn(params) : versionFn;
+                const transfer = !old && keyFn && state === 'normal' && typeof opt.labelDataIndex === 'number'
+                    ? takeHTMLLabel(opt.labelFetcher, opt.labelDataIndex) : null;
+                const source = transfer && transfer.source;
+                const normal = source && labelInner(source).htmlLabels?.normal;
+                const candidate = normal && normal.node === source.style.html ? normal : old;
+                const previous = candidate && candidate.factory === factory && candidate.key === key ? candidate : null;
+                if (previous && version != null && previous.version === version) {
+                    cache[state] = previous;
+                    style.html = previous.node;
+                    style.htmlRevision = previous.revision;
+                }
+                else {
+                    const node = previous ? factory(params, previous.node) : factory(params);
+                    const reused = previous && node === previous.node;
+                    if (node instanceof HTMLElement && (!node.parentNode || reused)) {
+                        const revision = reused ? previous.revision + 1 : 0;
+                        cache[state] = {factory, key, version, node, revision};
+                        style.html = node;
+                        style.htmlRevision = revision;
+                    }
+                }
+                if (source && previous && style.html === previous.node) {
+                    moveHTMLLabel(transfer, text);
+                    labelInner(source).htmlLabels = null;
+                }
+            }
+            catch (err) {
+                if (__DEV__) {
+                    warn('HTML label callback failed at dataIndex ' + params.dataIndex + ' (' + state + ')');
+                }
+            }
+            return style.text as string;
+        }
+    );
+}
+
 /**
  * Set normal styles and emphasis styles about text on target element
  * If target is a ZRText. It will create a new style object.
@@ -247,6 +410,12 @@ function setLabelStyle<TLabelDataIndex>(
             normalModel, stateSpecified && stateSpecified.normal, opt, false, !isSetOnText
         );
         normalStyle.text = labelStatesTexts.normal;
+        const canUseHTML = normalModel.ecModel && normalModel.ecModel.supportsHTMLText && opt.labelFetcher;
+        const htmlModel = normalModel as Model<SeriesLabelOption>;
+        const normalHTML = canUseHTML && htmlModel.get('renderMode') === 'html';
+        if (canUseHTML) {
+            setHTMLLabel(textContent, normalStyle, htmlModel, 'normal', opt, false, true);
+        }
         if (!isSetOnText) {
             // Always create new
             targetEl.setTextConfig(createTextConfig(normalModel, opt, false));
@@ -262,11 +431,16 @@ function setLabelStyle<TLabelDataIndex>(
                 if (stateShow !== showNormal) {
                     stateObj.ignore = !stateShow;
                 }
-                stateObj.style = createTextStyle(
+                const stateStyle = createTextStyle(
                     stateModel, stateSpecified && stateSpecified[stateName], opt, true, !isSetOnText
                 );
-                stateObj.style.text = labelStatesTexts[stateName];
+                stateStyle.text = labelStatesTexts[stateName];
+                if (canUseHTML) {
+                    setHTMLLabel(textContent, stateStyle, stateModel as Model<SeriesLabelOption>,
+                        stateName, opt, normalHTML, stateShow);
+                }
 
+                stateObj.style = stateStyle;
                 if (!isSetOnText) {
                     const targetElEmphasisState = targetEl.ensureState(stateName);
                     targetElEmphasisState.textConfig = createTextConfig(stateModel, opt, true);
@@ -298,6 +472,9 @@ function setLabelStyle<TLabelDataIndex>(
         }
     }
     else if (textContent) {
+        if (labelStatesModels.normal.ecModel && labelStatesModels.normal.ecModel.supportsHTMLText) {
+            labelInner(textContent).htmlLabels = null;
+        }
         // Not display rich text.
         textContent.ignore = true;
     }
@@ -699,6 +876,7 @@ export function getFont(
 }
 
 export const labelInner = makeInner<{
+    htmlLabels?: HTMLLabelCache
     /**
      * Previous target value stored used for label.
      * It's mainly for text animation

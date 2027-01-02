@@ -19,6 +19,8 @@
 
 import * as textContain from 'zrender/src/contain/text';
 import Axis from '../Axis';
+import { makeLabelFormatter } from '../axisHelper';
+import { createAxisHTMLLabelMeasurer } from '../axisHTMLText';
 import {makeInner} from '../../util/model';
 import Scale from '../../scale/Scale';
 import OrdinalScale from '../../scale/Ordinal';
@@ -27,6 +29,7 @@ import { AngleAxisModel } from './AxisModel';
 
 const inner = makeInner<{
     lastAutoInterval: number
+    lastHTMLSpan: number
     lastTickCount: number
 }, AngleAxisModel>();
 
@@ -82,9 +85,33 @@ class AngleAxis extends Axis {
             'center',
             'top'
         );
-        const maxH = Math.max(rect.height, 7);
+        let dh = Math.max(rect.height, 7) / unitH;
+        let htmlSpan: number;
+        const measureHTML = createAxisHTMLLabelMeasurer(axis);
+        if (measureHTML) {
+            // HTML can be much wider than tall. Project sampled boxes onto the
+            // tangent and compare with the distance between adjacent label anchors.
+            const radiusAxis = axis.polar.getRadiusAxis();
+            const radius = radiusAxis.getExtent()[radiusAxis.inverse ? 0 : 1] + labelModel.get('margin');
+            const spacing = 2 * Math.abs(radius * Math.sin(unitSpan * Math.PI / 360));
+            const format = makeLabelFormatter(axis);
+            const step = Math.ceil(tickCount / 40);
+            let maxSpan = 0;
+            let hasHTML = false;
+            for (let i = 0; i < tickCount; i += step) {
+                const tick = {value: tickValue + i};
+                const htmlRect = measureHTML(tick, format(tick, i), i);
+                hasHTML = hasHTML || !!htmlRect;
+                const box = htmlRect || rect;
+                const rad = axis.dataToCoord(tick.value) * Math.PI / 180;
+                maxSpan = Math.max(maxSpan, box.width * Math.abs(Math.sin(rad))
+                    + box.height * Math.abs(Math.cos(rad)));
+            }
+            if (hasHTML && spacing > 0) {
+                htmlSpan = dh = Math.max(maxSpan, 7) / spacing;
+            }
+        }
 
-        let dh = maxH / unitH;
         // 0/0 is NaN, 1/0 is Infinity.
         isNaN(dh) && (dh = Infinity);
         let interval = Math.max(0, Math.floor(dh));
@@ -97,6 +124,7 @@ class AngleAxis extends Axis {
         // otherwise the calculated interval might jitter when the zoom
         // window size is close to the interval-changing size.
         if (lastAutoInterval != null
+            && cache.lastHTMLSpan === htmlSpan
             && lastTickCount != null
             && Math.abs(lastAutoInterval - interval) <= 1
             && Math.abs(lastTickCount - tickCount) <= 1
@@ -111,6 +139,7 @@ class AngleAxis extends Axis {
         else {
             cache.lastTickCount = tickCount;
             cache.lastAutoInterval = interval;
+            cache.lastHTMLSpan = htmlSpan;
         }
 
         return interval;

@@ -25,6 +25,7 @@ import {
     getOptionCategoryInterval,
 } from './axisHelper';
 import type Axis from './Axis';
+import { createAxisHTMLLabelMeasurer } from './axisHTMLText';
 import Model from '../model/Model';
 import {
     AxisBaseOption, AxisTickLabelCustomValuesOption, CategoryAxisBaseOption,
@@ -66,6 +67,7 @@ type AxisTicksCreated = AxisCategoryTicksCreated;
 
 type AxisModelInnerStore = {
     lastAutoInterval: number
+    lastHTMLSize: string
     lastTickCount: number
     axisExtent0: number
     axisExtent1: number
@@ -377,6 +379,7 @@ export function calculateCategoryInterval(axis: Axis, ctx: AxisLabelsComputingCo
     const unitW = Math.abs(unitSpan * Math.cos(rotation));
     const unitH = Math.abs(unitSpan * Math.sin(rotation));
 
+    const measureHTML = createAxisHTMLLabelMeasurer(axis);
     let maxW = 0;
     let maxH = 0;
 
@@ -388,9 +391,10 @@ export function calculateCategoryInterval(axis: Axis, ctx: AxisLabelsComputingCo
 
         // Not precise, do not consider align and vertical align
         // and each distance from axis line yet.
-        const rect = textContain.getBoundingRect(
-            labelFormatter({ value: tickValue }), params.font, 'center', 'top'
-        );
+        const tick = {value: tickValue};
+        const text = labelFormatter(tick);
+        const rect = (measureHTML && measureHTML(tick, text, tickValue - ordinalExtent[0]))
+            || textContain.getBoundingRect(text, params.font, 'center', 'top');
         // Magic number
         width = rect.width * 1.3;
         height = rect.height * 1.3;
@@ -406,28 +410,29 @@ export function calculateCategoryInterval(axis: Axis, ctx: AxisLabelsComputingCo
     isNaN(dw) && (dw = Infinity);
     isNaN(dh) && (dh = Infinity);
     const interval = Math.max(0, Math.floor(Math.min(dw, dh)));
+    const htmlSize = measureHTML ? maxW + ':' + maxH + ':' + rotation : null;
 
     if (kind === AxisTickLabelComputingKind.estimate) {
         // In estimate kind, the inteval likely varies, thus do not erase the cache.
         ctx.out.noPxChangeTryDetermine.push(
-            zrUtil.bind(calculateCategoryIntervalTryDetermine, null, axis, interval, tickCount)
+            zrUtil.bind(calculateCategoryIntervalTryDetermine, null, axis, interval, tickCount, htmlSize)
         );
         return interval;
     }
 
-    const lastInterval = calculateCategoryIntervalDealCache(axis, interval, tickCount);
+    const lastInterval = calculateCategoryIntervalDealCache(axis, interval, tickCount, htmlSize);
     return lastInterval != null ? lastInterval : interval;
 }
 
 function calculateCategoryIntervalTryDetermine(
-    axis: Axis, interval: number, tickCount: number
+    axis: Axis, interval: number, tickCount: number, htmlSize: string
 ): boolean {
-    return calculateCategoryIntervalDealCache(axis, interval, tickCount) == null;
+    return calculateCategoryIntervalDealCache(axis, interval, tickCount, htmlSize) == null;
 }
 
 // Return the lastInterval if need to use it, otherwise return NullUndefined and save cache.
 function calculateCategoryIntervalDealCache(
-    axis: Axis, interval: number, tickCount: number
+    axis: Axis, interval: number, tickCount: number, htmlSize: string
 ): number | NullUndefined {
     const cache = modelInner(axis.model);
     const axisExtent = axis.getExtent();
@@ -440,6 +445,8 @@ function calculateCategoryIntervalDealCache(
     // The jitter will cause that sometimes the displayed labels are
     // `a, d, g` (interval: 2) sometimes `a, c, e`(interval: 1).
     if (lastAutoInterval != null
+        // A changing DOM footprint or a return to plain text is not a zoom jitter.
+        && cache.lastHTMLSize === htmlSize
         && lastTickCount != null
         && Math.abs(lastAutoInterval - interval) <= 1
         && Math.abs(lastTickCount - tickCount) <= 1
@@ -458,6 +465,7 @@ function calculateCategoryIntervalDealCache(
     else {
         cache.lastTickCount = tickCount;
         cache.lastAutoInterval = interval;
+        cache.lastHTMLSize = htmlSize;
         cache.axisExtent0 = axisExtent[0];
         cache.axisExtent1 = axisExtent[1];
     }

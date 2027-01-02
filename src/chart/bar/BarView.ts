@@ -17,6 +17,7 @@
 * under the License.
 */
 
+import LargeLabelDraw from '../helper/LargeLabelDraw';
 import Path, {PathProps} from 'zrender/src/graphic/Path';
 import Group from 'zrender/src/graphic/Group';
 import {extend, each, map} from 'zrender/src/core/util';
@@ -99,6 +100,8 @@ class BarView extends ChartView {
     static readonly type = SERIES_TYPE_BAR;
     readonly type = SERIES_TYPE_BAR;
 
+    private _largeLabels = new LargeLabelDraw();
+
     private _data: SeriesData;
 
     private _isLargeDraw: boolean;
@@ -137,6 +140,7 @@ class BarView extends ChartView {
             this._isLargeDraw
                 ? this._renderLarge(seriesModel, ecModel, api)
                 : this._renderNormal(seriesModel, ecModel, api, payload);
+            this._largeLabels.update(this.group, seriesModel);
         }
         else if (__DEV__) {
             warn('Only cartesian2d and polar supported for bar.');
@@ -156,6 +160,7 @@ class BarView extends ChartView {
         this._progressiveEls = [];
         // Do not support progressive in normal mode.
         this._incrementalRenderLarge(params, seriesModel);
+        this._largeLabels.update(this.group, seriesModel, params, this._progressiveEls);
     }
 
     eachRendered(cb: (el: Element) => boolean | void) {
@@ -636,6 +641,7 @@ class BarView extends ChartView {
     }
 
     remove(ecModel: GlobalModel, api: ExtensionAPI) {
+        this._largeLabels.remove();
         this._clear(this._model);
         this._removeOnRenderedListener(api);
     }

@@ -20,7 +20,7 @@
 import * as zrUtil from 'zrender/src/core/util';
 import * as graphic from '../../util/graphic';
 import {getECData} from '../../util/innerStore';
-import {createTextStyle} from '../../label/labelStyle';
+import {applyModelHTMLText, createTextStyle} from '../../label/labelStyle';
 import {createBoxLayoutReference, getLayoutRect} from '../../util/layout';
 import ComponentModel from '../../model/Component';
 import {
@@ -31,6 +31,7 @@ import {
     ZRColor,
     BorderOptionMixin,
     LabelOption,
+    HTMLTextOption,
     ComponentOnCalendarOptionMixin,
     ComponentOnMatrixOptionMixin
 } from '../../util/types';
@@ -41,7 +42,13 @@ import {windowOpen} from '../../util/format';
 import { EChartsExtensionInstallRegisters } from '../../extension';
 import tokens from '../../visual/tokens';
 
-interface TitleTextStyleOption extends LabelOption {
+interface TitleHTMLParams {
+    text: string
+    target: 'title' | 'subtext'
+    componentIndex: number
+}
+
+interface TitleTextStyleOption extends LabelOption, HTMLTextOption<TitleHTMLParams> {
     width?: number
 }
 
@@ -170,6 +177,12 @@ class TitleView extends ComponentView {
             z2: 10
         });
 
+        // Resolve the HTML box before positioning the subtitle and background.
+        if (ecModel.supportsHTMLText && textStyleModel.get('renderMode') === 'html') {
+            applyModelHTMLText<TitleHTMLParams>(textEl, textStyleModel, {
+                text: titleModel.get('text'), target: 'title', componentIndex: titleModel.componentIndex
+            });
+        }
         const textRect = textEl.getBoundingRect();
 
         const subText = titleModel.get('subtext');
@@ -182,6 +195,12 @@ class TitleView extends ComponentView {
             }, {disableBox: true}),
             z2: 10
         });
+
+        if (ecModel.supportsHTMLText && subtextStyleModel.get('renderMode') === 'html') {
+            applyModelHTMLText<TitleHTMLParams>(subTextEl, subtextStyleModel, {
+                text: subText, target: 'subtext', componentIndex: titleModel.componentIndex
+            });
+        }
 
         const link = titleModel.get('link');
         const sublink = titleModel.get('sublink');
@@ -209,8 +228,10 @@ class TitleView extends ComponentView {
             : null;
 
         group.add(textEl);
-        subText && group.add(subTextEl);
-        // If no subText, but add subTextEl, there will be an empty line.
+        // An empty text fallback can still have HTML content.
+        if (subText || subTextEl.style.html) {
+            group.add(subTextEl);
+        }
 
         let groupRect = group.getBoundingRect();
         const layoutOption = titleModel.getBoxLayoutParams();

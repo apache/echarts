@@ -994,7 +994,12 @@ function renderNode(
                 inheritColor: visualColor,
                 defaultOpacity: visualOpacity,
                 labelFetcher: seriesModel,
-                labelDataIndex: thisNode.dataIndex
+                labelDataIndex: thisNode.dataIndex,
+                htmlParams: {
+                    labelRole: upperLabelRect ? 'upperLabel' : 'label',
+                    availableWidth: Math.max(0, upperLabelRect ? upperLabelRect.width : rectEl.shape.width),
+                    availableHeight: Math.max(0, upperLabelRect ? upperLabelRect.height : rectEl.shape.height)
+                }
             }
         );
 

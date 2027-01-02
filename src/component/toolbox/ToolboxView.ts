@@ -38,7 +38,7 @@ import {
 import { getUID } from '../../util/component';
 import Displayable from 'zrender/src/graphic/Displayable';
 import ZRText from 'zrender/src/graphic/Text';
-import { getFont } from '../../label/labelStyle';
+import { applyHTMLText, getFont } from '../../label/labelStyle';
 import { box, createBoxLayoutReference, getLayoutRect, positionElement } from '../../util/layout';
 import tokens from '../../visual/tokens';
 import { bind, createHashMap, curry, each, filter, HashMap, isFunction, isString } from 'zrender/src/core/util';
@@ -80,6 +80,8 @@ class ToolboxView extends ComponentView {
 
         const itemSize = +toolboxModel.get('itemSize');
         const isVertical = toolboxModel.get('orient') === 'vertical';
+        const textStyle = ecModel.supportsHTMLText && toolboxModel.get('textStyle');
+        const htmlTitle = textStyle && textStyle.renderMode === 'html';
         const featureOpts = toolboxModel.get('feature') || {};
         const features = this._features || (this._features = createHashMap());
 
@@ -286,6 +288,15 @@ class ToolboxView extends ComponentView {
                         position: iconStyleEmphasisModel.get('textPosition') || defaultTextPosition
                     });
                     textContent.ignore = !toolboxModel.get('showTitle');
+                    if (htmlTitle && !textContent.ignore && titlesMap[iconName]) {
+                        applyHTMLText(textContent, textStyle, {
+                            featureName, iconName, text: titlesMap[iconName],
+                            componentIndex: toolboxModel.componentIndex
+                        }, false, toolboxModel.ecModel);
+                        if (!isVertical) {
+                            adjustTitlePosition(path);
+                        }
+                    }
 
                     // Use enterEmphasis and leaveEmphasis provide by ec.
                     // There are flags managed by the echarts.
@@ -335,7 +346,12 @@ class ToolboxView extends ComponentView {
         group.add(listComponentHelper.makeBackground(group.getBoundingRect(), toolboxModel));
 
         // Adjust icon title positions to avoid them out of screen
-        isVertical || group.eachChild(function (icon: IconPath) {
+        // HTML captions are created and measured only on hover.
+        if (!isVertical && !htmlTitle) {
+            group.eachChild(adjustTitlePosition);
+        }
+
+        function adjustTitlePosition(icon: IconPath) {
             const titleText = (icon as ExtendedPath).__title;
             // const hoverStyle = icon.hoverStyle;
 
@@ -347,9 +363,13 @@ class ToolboxView extends ComponentView {
             // May be background element
             if (emphasisTextState && !isFunction(emphasisTextState) && titleText) {
                 const emphasisTextStyle = emphasisTextState.style || (emphasisTextState.style = {});
-                const rect = textContain.getBoundingRect(
-                    titleText, ZRText.makeFont(emphasisTextStyle)
-                );
+                if (htmlTitle) {
+                    delete emphasisTextStyle.align;
+                    delete emphasisTextConfig.position;
+                }
+                const rect = textContent.style.html
+                    ? textContent.getBoundingRect()
+                    : textContain.getBoundingRect(titleText, ZRText.makeFont(emphasisTextStyle));
                 const offsetX = icon.x + group.x;
                 const offsetY = icon.y + group.y + itemSize;
 
@@ -368,7 +388,7 @@ class ToolboxView extends ComponentView {
                     emphasisTextStyle.align = 'left';
                 }
             }
-        });
+        }
     }
 
     updateView(

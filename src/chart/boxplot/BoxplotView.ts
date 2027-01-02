@@ -19,6 +19,7 @@
 
 import ChartView from '../../view/Chart';
 import * as graphic from '../../util/graphic';
+import { setItemLabel } from '../helper/labelHelper';
 import { setStatesStylesFromModel, toggleHoverEmphasis } from '../../util/states';
 import Path, { PathProps } from 'zrender/src/graphic/Path';
 import BoxplotSeriesModel, { SERIES_TYPE_BOXPLOT, BoxplotDataItemOption } from './BoxplotSeries';
@@ -223,6 +224,7 @@ function updateNormalBoxData(
 
     setStatesStylesFromModel(el, itemModel);
 
+    setItemLabel(el, itemModel, data, dataIndex);
     toggleHoverEmphasis(el, emphasisModel.get('focus'), emphasisModel.get('blurScope'), emphasisModel.get('disabled'));
 }
 

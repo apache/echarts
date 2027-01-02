@@ -127,7 +127,7 @@ export interface LinesSeriesOption
 
     /**
      * If lines are polyline
-     * polyline not support curveness, label, animation
+     * polyline does not support curveness or animation
      */
     polyline?: boolean
     /**

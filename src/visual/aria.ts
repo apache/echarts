@@ -150,7 +150,10 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
             return;
         }
 
-        dom.setAttribute('role', 'img');
+        const painter = api.getZr().painter;
+        const live = painter.hasInteractiveHTMLText && painter.hasInteractiveHTMLText();
+        ecModel.htmlAriaRole = live ? 'group' : 'img';
+        dom.setAttribute('role', ecModel.htmlAriaRole);
 
         if (labelModel.get('description')) {
             dom.setAttribute('aria-label', labelModel.get('description'));

@@ -41,7 +41,7 @@ import { createSymbol, symbolBuildProxies } from '../../util/symbol';
 import { deprecateLog } from '../../util/log';
 import { PointLike } from 'zrender/src/core/Point';
 import Displayable from 'zrender/src/graphic/Displayable';
-import { createTextStyle } from '../../label/labelStyle';
+import { applyHTMLText, createTextStyle } from '../../label/labelStyle';
 import SeriesData from '../../data/SeriesData';
 import tokens from '../../visual/tokens';
 import { isOrdinalScale, isTimeScale } from '../../scale/helper';
@@ -825,16 +825,16 @@ class SliderZoomView extends DataZoomView {
         const displayables = this._displayables;
         const handleLabels = displayables.handleLabels;
         const orient = this._orient;
-        let labelTexts = ['', ''];
+        const textStyle = dataZoomModel.ecModel.supportsHTMLText && dataZoomModel.get('textStyle');
+        let dataWindow: AxisProxyWindow;
+        let scale: Scale;
 
         if (dataZoomModel.get('showDetail')) {
             const axisProxy = dataZoomModel.findRepresentativeAxisProxy();
-            const scale = axisProxy.getAxisModel().axis.scale;
-
             if (axisProxy) {
+                scale = axisProxy.getAxisModel().axis.scale;
                 const range = this._range;
 
-                let window: AxisProxyWindow;
                 if (nonRealtime) {
                     // See #4434, data and axis are not processed and reset yet in non-realtime mode.
                     let calcWinInput = {start: range[0], end: range[1]};
@@ -843,16 +843,11 @@ class SliderZoomView extends DataZoomView {
                         const alignToWindow = alignTo.calculateDataWindow(calcWinInput).percentInverted;
                         calcWinInput = {start: alignToWindow[0], end: alignToWindow[1]};
                     }
-                    window = axisProxy.calculateDataWindow(calcWinInput);
+                    dataWindow = axisProxy.calculateDataWindow(calcWinInput);
                 }
                 else {
-                    window = axisProxy.getWindow();
+                    dataWindow = axisProxy.getWindow();
                 }
-
-                labelTexts = [
-                    formatLabel(dataZoomModel, 0, window, scale),
-                    formatLabel(dataZoomModel, 1, window, scale)
-                ];
             }
         }
 
@@ -879,13 +874,21 @@ class SliderZoomView extends DataZoomView {
                 ],
                 barTransform
             );
-            handleLabels[handleIndex].setStyle({
+            const label = handleLabels[handleIndex];
+            const text = dataWindow ? formatLabel(dataZoomModel, handleIndex, dataWindow, scale) : '';
+            label.setStyle({
                 x: textPoint[0],
                 y: textPoint[1],
                 verticalAlign: orient === HORIZONTAL ? 'middle' : direction as ZRTextVerticalAlign,
                 align: orient === HORIZONTAL ? direction as ZRTextAlign : 'center',
-                text: labelTexts[handleIndex]
+                text
             });
+            if (dataWindow && textStyle && textStyle.renderMode === 'html') {
+                applyHTMLText(label, textStyle, {
+                    value: dataWindow.value[handleIndex],
+                    text, handleIndex, componentIndex: dataZoomModel.componentIndex
+                }, false, dataZoomModel.ecModel);
+            }
         }
     }
 

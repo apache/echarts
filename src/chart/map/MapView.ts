@@ -24,7 +24,7 @@ import ChartView from '../../view/Chart';
 import MapSeries, { getMainMapSeries, MapDataItemOption, mapSeriesNeedsDrawMap, SERIES_TYPE_MAP } from './MapSeries';
 import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
-import { Payload, DisplayState, ECElement, RoamPayload } from '../../util/types';
+import { Payload, ECElement, RoamPayload } from '../../util/types';
 import { setLabelStyle, getLabelStatesModels } from '../../label/labelStyle';
 import { setStatesFlag, Z2_EMPHASIS_LIFT } from '../../util/states';
 
@@ -173,20 +173,10 @@ class MapView extends ChartView {
 
                 const regionGroup = fullData.getItemGraphicEl(fullIndex);
 
-                // `getFormattedLabel` needs to use `getData` inside. Here
-                // `mapModel.getData()` is shallow cloned from `mainSeries.getData()`.
-                // FIXME
-                // If this is not the `mainSeries`, the item model (like label formatter)
-                // set on original data item will never get. But it has been working
-                // like that from the beginning, and this scenario is rarely encountered.
-                // So it won't be fixed until we have to.
-
+                // Resolve the label against the aggregated data, using the original item's formatter.
                 setLabelStyle(circle, getLabelStatesModels(itemModel), {
-                    labelFetcher: {
-                        getFormattedLabel(idx: number, state: DisplayState) {
-                            return mapModel.getFormattedLabel(fullIndex, state);
-                        }
-                    },
+                    labelFetcher: mapModel,
+                    labelDataIndex: fullIndex,
                     defaultText: name
                 });
                 (circle as ECElement).disableLabelAnimation = true;
