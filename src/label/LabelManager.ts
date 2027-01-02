@@ -192,6 +192,16 @@ function extendWithKeys(target: Dictionary<any>, source: Dictionary<any>, keys: 
     }
 }
 
+function stopStyleAnimationTracks(el: ZRText, propNames: string[]) {
+    const animators = el.animators;
+    for (let i = animators.length - 1; i >= 0; i--) {
+        const animator = animators[i];
+        if (animator.targetName === 'style' && animator.stopTracks(propNames)) {
+            animators.splice(i, 1);
+        }
+    }
+}
+
 const LABEL_LAYOUT_PROPS = ['x', 'y', 'rotation'];
 
 class LabelManager {
@@ -375,6 +385,9 @@ class LabelManager {
             if (layoutOption.x != null) {
                 // TODO width of chart view.
                 label.x = parsePercent(layoutOption.x, width);
+                // Cancel any pending style.x animation (e.g. from series view updateProps)
+                // so it does not overwrite the reset below on subsequent frames.
+                stopStyleAnimationTracks(label, ['x']);
                 label.setStyle('x', 0);  // Ignore movement in style. TODO: origin.
                 needsUpdateLabelLine = true;
             }
@@ -386,6 +399,9 @@ class LabelManager {
             if (layoutOption.y != null) {
                 // TODO height of chart view.
                 label.y = parsePercent(layoutOption.y, height);
+                // Cancel any pending style.y animation (e.g. from series view updateProps)
+                // so it does not overwrite the reset below on subsequent frames.
+                stopStyleAnimationTracks(label, ['y']);
                 label.setStyle('y', 0);  // Ignore movement in style.
                 needsUpdateLabelLine = true;
             }
