@@ -118,6 +118,57 @@ function getSmooth(smooth: number | boolean) {
     return zrUtil.isNumber(smooth) ? smooth : (smooth ? 0.5 : 0);
 }
 
+function resolvePolarLinePoints(
+    points: ArrayLike<number>,
+    data: SeriesData,
+    coordSys: Polar,
+    dataCoordInfo: ReturnType<typeof prepareDataCoordInfo>
+): ArrayLike<number> {
+    if (dataCoordInfo.valueAxisDim !== 'radius') {
+        return points;
+    }
+    const len = points.length / 2;
+    if (!len) {
+        return points;
+    }
+    const radiusAxis = coordSys.getRadiusAxis();
+    const angleAxis = coordSys.getAngleAxis();
+    const radiusDim = dataCoordInfo.dataDimsForPoint[0];
+    const angleDim = dataCoordInfo.dataDimsForPoint[1];
+
+    let copiedPoints: number[] | Float32Array;
+    for (let i = 0; i < len; i++) {
+        if (!isPointIllegal(points[i * 2], points[i * 2 + 1])) {
+            continue;
+        }
+        const prevValid = i > 0 && !isPointIllegal(points[(i - 1) * 2], points[(i - 1) * 2 + 1]);
+        const nextValid = i < len - 1 && !isPointIllegal(points[(i + 1) * 2], points[(i + 1) * 2 + 1]);
+        if (!prevValid && !nextValid) {
+            continue;
+        }
+        const radiusVal = data.get(radiusDim, i);
+        const angleVal = data.get(angleDim, i);
+        if (radiusVal == null || angleVal == null) {
+            continue;
+        }
+        const radius = radiusAxis.dataToRadius(radiusVal);
+        const angle = angleAxis.dataToAngle(angleVal);
+        // Only pull finite negative-radius values back to the pole so lines crossing
+        // the zoomed radius minimum stay connected; genuine nulls stay NaN.
+        if (isFinite(radius) && radius < 0 && isFinite(angle)) {
+            if (!copiedPoints) {
+                copiedPoints = createFloat32Array(points.length);
+                for (let k = 0; k < points.length; k++) {
+                    copiedPoints[k] = points[k];
+                }
+            }
+            copiedPoints[i * 2] = coordSys.cx;
+            copiedPoints[i * 2 + 1] = coordSys.cy;
+        }
+    }
+    return copiedPoints || points;
+}
+
 function getStackedOnPoints(
     coordSys: Cartesian2D | Polar,
     data: SeriesData,
@@ -639,7 +690,8 @@ class LineView extends ChartView {
         const lineStyleModel = seriesModel.getModel('lineStyle');
         const areaStyleModel = seriesModel.getModel('areaStyle');
 
-        let points = data.getLayout('points') as number[] || [];
+        const rawPoints: ArrayLike<number> = data.getLayout('points') || [];
+        let points: ArrayLike<number> = rawPoints;
 
         const isCoordSysPolar = coordSys.type === 'polar';
         const prevCoordSys = this._coordSys;
@@ -656,6 +708,10 @@ class LineView extends ChartView {
 
         const valueOrigin = areaStyleModel.get('origin');
         const dataCoordInfo = prepareDataCoordInfo(coordSys, data, valueOrigin);
+
+        if (isCoordSysPolar) {
+            points = resolvePolarLinePoints(rawPoints, data, coordSys as Polar, dataCoordInfo);
+        }
 
         let stackedOnPoints = isAreaChart && getStackedOnPoints(coordSys, data, dataCoordInfo);
 
@@ -712,7 +768,7 @@ class LineView extends ChartView {
                 clipShape: clipShapeForSymbol,
                 disableAnimation: true,
                 getSymbolPoint(idx) {
-                    return [points[idx * 2], points[idx * 2 + 1]];
+                    return [rawPoints[idx * 2], rawPoints[idx * 2 + 1]];
                 }
             });
 
@@ -789,7 +845,7 @@ class LineView extends ChartView {
                 clipShape: clipShapeForSymbol,
                 disableAnimation: true,
                 getSymbolPoint(idx) {
-                    return [points[idx * 2], points[idx * 2 + 1]];
+                    return [rawPoints[idx * 2], rawPoints[idx * 2 + 1]];
                 }
             });
 
@@ -800,7 +856,8 @@ class LineView extends ChartView {
             ) {
                 if (hasAnimation) {
                     this._doUpdateAnimation(
-                        data, stackedOnPoints, coordSys, api, step, valueOrigin, connectNulls
+                        data, stackedOnPoints, coordSys, api, step, valueOrigin, connectNulls,
+                        isCoordSysPolar ? points : null
                     );
                 }
                 else {
@@ -1331,7 +1388,8 @@ class LineView extends ChartView {
         api: ExtensionAPI,
         step: LineSeriesOption['step'],
         valueOrigin: LineSeriesOption['areaStyle']['origin'],
-        connectNulls: boolean
+        connectNulls: boolean,
+        resolvedNewPoints?: ArrayLike<number>
     ) {
         const polyline = this._polyline;
         const polygon = this._polygon;
@@ -1341,7 +1399,9 @@ class LineView extends ChartView {
             this._data, data,
             this._stackedOnPoints, stackedOnPoints,
             this._coordSys, coordSys,
-            this._valueOrigin, valueOrigin
+            this._valueOrigin, valueOrigin,
+            resolvedNewPoints ? this._points : null,
+            resolvedNewPoints
         );
 
         let current = diff.current;

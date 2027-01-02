@@ -53,7 +53,9 @@ export default function lineAnimationDiff(
     oldStackedOnPoints: ArrayLike<number>, newStackedOnPoints: ArrayLike<number>,
     oldCoordSys: Cartesian2D | Polar, newCoordSys: Cartesian2D | Polar,
     oldValueOrigin: LineSeriesOption['areaStyle']['origin'],
-    newValueOrigin: LineSeriesOption['areaStyle']['origin']
+    newValueOrigin: LineSeriesOption['areaStyle']['origin'],
+    overrideOldPoints?: ArrayLike<number>,
+    overrideNewPoints?: ArrayLike<number>
 ) {
     const diff = diffData(oldData, newData);
 
@@ -78,8 +80,8 @@ export default function lineAnimationDiff(
     const newDataOldCoordInfo = prepareDataCoordInfo(oldCoordSys, newData, oldValueOrigin);
     // const oldDataNewCoordInfo = prepareDataCoordInfo(newCoordSys, oldData, newValueOrigin);
 
-    const oldPoints = oldData.getLayout('points') as number[] || [];
-    const newPoints = newData.getLayout('points') as number[] || [];
+    const oldPoints = overrideOldPoints || oldData.getLayout('points') as number[] || [];
+    const newPoints = overrideNewPoints || newData.getLayout('points') as number[] || [];
 
     for (let i = 0; i < diff.length; i++) {
         const diffItem = diff[i];

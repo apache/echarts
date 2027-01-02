@@ -28,6 +28,9 @@ import ExtensionAPI from '../../core/ExtensionAPI';
 
 export const polarDimensions = ['radius', 'angle'];
 
+// Avoid treating tiny negative float rounding error on the origin as out of range.
+const POLAR_RADIUS_EPSILON = 1e-6;
+
 interface Polar {
     update(ecModel: GlobalModel, api: ExtensionAPI): void
 }
@@ -138,9 +141,18 @@ class Polar implements CoordinateSystem, CoordinateSystemMaster {
      * Parameter data is an array which the first element is radius and the second is angle
      */
     dataToPoint(data: ScaleDataValue[], clamp?: boolean, out?: number[]) {
+        const radius = this._radiusAxis.dataToRadius(data[0], clamp);
+        if (!clamp && radius < -POLAR_RADIUS_EPSILON) {
+            // Negative radius flips across the origin onto the opposite angle inside
+            // the polar disk where sector clipping cannot distinguish it.
+            out = out || [];
+            out[0] = NaN;
+            out[1] = NaN;
+            return out;
+        }
         return this.coordToPoint([
             // Must be the same order as polarDimensions
-            this._radiusAxis.dataToRadius(data[0], clamp),
+            radius < 0 ? 0 : radius,
             this._angleAxis.dataToAngle(data[1], clamp)
         ], out);
     }
