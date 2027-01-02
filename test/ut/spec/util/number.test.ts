@@ -20,7 +20,7 @@
 
 import {
     linearMap, parseDate, reformIntervals, getPrecisionSafe, getPrecision,
-    getPercentWithPrecision, quantityExponent, quantity, nice,
+    getPercentSeats, getPercentWithPrecision, quantityExponent, quantity, nice,
     isNumeric, numericToNumber, addSafe,
     getPixelPrecision,
     getAcceptableTickPrecision,
@@ -869,6 +869,23 @@ describe('util/number', function () {
             // PENDING: whether to support this case?
             // test(-11.7, 0.000000000000014, -11.699999999999986);
 
+        });
+    });
+
+    describe('getPercentSeats', function () {
+        it('breaks ties at the cutoff in data order, skipping empty slices', function () {
+            expect(getPercentSeats([1, 0, 1, NaN, 1, 1, 1, 1], 0))
+                .toEqual([17, 0, 17, 0, 17, 17, 16, 16]);
+        });
+
+        it('distributes fewer seats than there are slices', function () {
+            const values: number[] = [];
+            for (let i = 0; i < 200; ++i) {
+                values.push(i % 2 ? 3 : 1);
+            }
+            expect(getPercentSeats(values, 0)).toEqual(values.map(function (val) {
+                return val === 3 ? 1 : 0;
+            }));
         });
     });
 

@@ -27,6 +27,7 @@
 */
 
 import * as zrUtil from 'zrender/src/core/util';
+import quickSelect from './quickSelect';
 import { NullUndefined } from './types';
 
 const RADIAN_EPSILON = 1e-4;
@@ -408,39 +409,34 @@ export function getPercentSeats(valueList: number[], precision: number): number[
     }
 
     const digits = mathPow(10, precision);
-    const votesPerQuota = zrUtil.map(valueList, function (val) {
-        return (isNaN(val) ? 0 : val) / sum * digits * 100;
-    });
     const targetSeats = digits * 100;
-
-    const seats = zrUtil.map(votesPerQuota, function (votes) {
-        // Assign automatic seats.
-        return mathFloor(votes);
-    });
-    let currentSum = zrUtil.reduce(seats, function (acc, val) {
-        return acc + val;
-    }, 0);
-
-    const remainder = zrUtil.map(votesPerQuota, function (votes, idx) {
-        return votes - seats[idx];
-    });
-
-    // Has remainding votes.
-    while (currentSum < targetSeats) {
-        // Find next largest remainder.
-        let max = Number.NEGATIVE_INFINITY;
-        let maxId = null;
-        for (let i = 0, len = remainder.length; i < len; ++i) {
-            if (remainder[i] > max) {
-                max = remainder[i];
-                maxId = i;
-            }
+    const candidates: number[] = [];
+    const remainder: number[] = [];
+    let currentSum = 0;
+    const seats = zrUtil.map(valueList, function (val, idx) {
+        const votes = (isNaN(val) ? 0 : val) / sum * digits * 100;
+        const seat = mathFloor(votes);
+        currentSum += seat;
+        remainder[idx] = votes - seat;
+        if (remainder[idx] > 0) {
+            candidates.push(idx);
         }
+        return seat;
+    });
 
-        // Add a vote to max remainder.
-        ++seats[maxId];
-        remainder[maxId] = 0;
-        ++currentSum;
+    // Select all winners once. Equal remainders go to the earlier slices.
+    const remaining = mathCeil(targetSeats - currentSum);
+    if (remaining > 0 && remaining < candidates.length) {
+        quickSelect(candidates, remaining - 1, function (a, b) {
+            return remainder[b] - remainder[a] || a - b;
+        });
+    }
+    for (let i = 0; i < remaining && i < candidates.length; ++i) {
+        ++seats[candidates[i]];
+    }
+    // Preserve the first-slice fallback if floating-point arithmetic exhausted all remainders.
+    if (remaining > candidates.length) {
+        seats[0] += remaining - candidates.length;
     }
     return zrUtil.map(seats, function (seat) {
         return seat / digits;
