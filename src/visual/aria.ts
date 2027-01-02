@@ -247,20 +247,14 @@ function ariaVisual(ecModel: GlobalModel, api: ExtensionAPI) {
         }
     }
 
-    function replace(str: string, keyValues: object) {
+    function replace(str: string, keyValues: Dictionary<string | number>) {
         if (!zrUtil.isString(str)) {
             return str;
         }
 
-        let result = str;
-        zrUtil.each(keyValues, function (value: string, key: string) {
-            result = zrUtil.stringReplace(
-                result,
-                new RegExp('\\{\\s*' + key + '\\s*\\}', 'g'),
-                value
-            );
+        return str.replace(/\{\s*(\w+)\s*\}/g, function (match, key: string) {
+            return zrUtil.hasOwn(keyValues, key) ? String(keyValues[key]) : match;
         });
-        return result;
     }
 
     function getTitle() {
