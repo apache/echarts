@@ -142,7 +142,8 @@ function formatTooltipArrayValue(
                 markerColor: colorStr,
                 name: dimInfo.displayName,
                 value: val,
-                valueType: dimInfo.type
+                valueType: dimInfo.type,
+                rawDataIndex: data.getRawIndex(dataIndex)
             }));
         }
         else {
