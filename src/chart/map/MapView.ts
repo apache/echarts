@@ -26,7 +26,12 @@ import GlobalModel from '../../model/Global';
 import ExtensionAPI from '../../core/ExtensionAPI';
 import { Payload, DisplayState, ECElement, RoamPayload } from '../../util/types';
 import { setLabelStyle, getLabelStatesModels } from '../../label/labelStyle';
-import { setStatesFlag, Z2_EMPHASIS_LIFT } from '../../util/states';
+import {
+    HOVER_STATE_BLUR,
+    HOVER_STATE_EMPHASIS,
+    setStatesFlag,
+    Z2_EMPHASIS_LIFT
+} from '../../util/states';
 
 
 class MapView extends ChartView {
@@ -199,6 +204,10 @@ class MapView extends ChartView {
                 (regionGroup as ECElement).onHoverStateChange = function (toState) {
                     setStatesFlag(circle, toState);
                 };
+                const regionHoverState = (regionGroup as ECElement).hoverState;
+                if (regionHoverState === HOVER_STATE_EMPHASIS || regionHoverState === HOVER_STATE_BLUR) {
+                    setStatesFlag(circle, regionHoverState === HOVER_STATE_EMPHASIS ? 'emphasis' : 'blur');
+                }
             }
 
             group.add(circle);
