@@ -130,6 +130,15 @@ export function getStackedOnPoint(
     stackedData[baseDataOffset] = data.get(dataCoordInfo.baseDim, idx);
     stackedData[1 - baseDataOffset] = value;
 
+    // Clamp stacked base points with negative polar radius to the origin so area
+    // polygons close cleanly around the pole instead of breaking on NaN.
+    if (coordSys.type === 'polar'
+        && dataCoordInfo.valueAxisDim === 'radius'
+        && (coordSys as Polar).getRadiusAxis().dataToRadius(value) < 0
+    ) {
+        return [coordSys.cx, coordSys.cy];
+    }
+
     return coordSys.dataToPoint(stackedData);
 }
 
