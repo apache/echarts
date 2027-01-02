@@ -18,6 +18,7 @@
 */
 
 import { EChartsType, registerMap } from '../../../../../src/echarts';
+import { GeoJSONPolygonGeometry, GeoJSONRegion } from '../../../../../src/coord/geo/Region';
 import { GeoJSON } from '../../../../../src/coord/geo/geoTypes';
 import { createChart } from '../../../core/utHelper';
 
@@ -71,5 +72,24 @@ describe('geo', function () {
                 ]
             });
         }).not.toThrow();
+    });
+});
+
+describe('GeoJSON region center', function () {
+    function getCenter(points: number[][]) {
+        return new GeoJSONRegion('parcel', [new GeoJSONPolygonGeometry(points, [])], null).getCenter();
+    }
+
+    it('keeps the centroid of a small polygon accurate far from the origin', function () {
+        const ring = [[120, 30], [120.0001, 30], [120.0001, 30.0001], [120, 30.0001], [120, 30]];
+        for (const points of [ring, ring.slice().reverse()]) {
+            const center = getCenter(points);
+            expect(center[0]).toBeCloseTo(120.00005, 10);
+            expect(center[1]).toBeCloseTo(30.00005, 10);
+        }
+    });
+
+    it('falls back to the first point of a zero-area ring', function () {
+        expect(getCenter([[120, 30], [121, 31], [122, 32], [120, 30]])).toEqual([120, 30]);
     });
 });
