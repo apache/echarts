@@ -23,7 +23,11 @@ import * as graphic from '../../util/graphic';
 import {
     toggleHoverEmphasis,
     enableComponentHighDownFeatures,
-    setDefaultStateProxy
+    setDefaultStateProxy,
+    HOVER_STATE_EMPHASIS,
+    HOVER_STATE_BLUR,
+    isHighDownDispatcher,
+    setStatesFlag
 } from '../../util/states';
 import geoSourceManager from '../../coord/geo/geoSourceManager';
 import {getUID} from '../../util/component';
@@ -138,6 +142,8 @@ class MapDraw {
     private _regionsGroup: RegionsGroup;
 
     private _regionsGroupByName: zrUtil.HashMap<RegionsGroup>;
+
+    private _geoJSONMapName: string;
 
     private _svgMapName: string;
 
@@ -254,6 +260,10 @@ class MapDraw {
         data: SeriesData | NullUndefined,
         isVisualEncodedByVisualMap: boolean
     ): void {
+        const oldRegionsGroupByName = this._geoJSONMapName === geo.map
+            ? this._regionsGroupByName
+            : null;
+        this._geoJSONMapName = geo.map;
         const regionsGroupByName = this._regionsGroupByName = zrUtil.createHashMap<RegionsGroup, string>();
         const regionsInfoByName = zrUtil.createHashMap<{
             dataIdx: number;
@@ -393,6 +403,11 @@ class MapDraw {
                 mapOrGeoModel, regionGroup, regionName, regionModel
             );
 
+            const oldRegionGroup = oldRegionsGroupByName && oldRegionsGroupByName.get(regionName);
+            if (oldRegionGroup) {
+                restoreRegionStates(regionGroup, oldRegionGroup);
+            }
+
         }, this);
     }
 
@@ -404,6 +419,7 @@ class MapDraw {
         data: SeriesData | NullUndefined,
         isVisualEncodedByVisualMap: boolean
     ): void {
+        this._geoJSONMapName = null;
         const mapName = geo.map;
 
         viewCoordSysCopyTrans(this._svgGroup, viewCoordSys, VIEW_COORD_SYS_TRANS_RAW);
@@ -512,6 +528,7 @@ class MapDraw {
     remove(): void {
         this._regionsGroup.removeAll();
         this._regionsGroupByName = null;
+        this._geoJSONMapName = null;
         this._svgGroup.removeAll();
         this._freeSVG();
         this._controller.disable();
@@ -835,6 +852,34 @@ function resetStateTriggerForRegion(
     }
 
     return focus;
+}
+
+function restoreRegionStates(regionGroup: RegionsGroup, oldRegionGroup: RegionsGroup): void {
+    const oldHighByOuter = (oldRegionGroup as ECElement & { __highByOuter?: number }).__highByOuter;
+    const oldHoverState = (oldRegionGroup as ECElement).hoverState;
+    const canRestoreEmphasis = isHighDownDispatcher(regionGroup);
+
+    if (canRestoreEmphasis && oldHighByOuter) {
+        (regionGroup as ECElement & { __highByOuter?: number }).__highByOuter = oldHighByOuter;
+    }
+
+    const shouldRestoreHoverState = (oldHoverState === HOVER_STATE_EMPHASIS && canRestoreEmphasis)
+        || oldHoverState === HOVER_STATE_BLUR;
+
+    if (shouldRestoreHoverState) {
+        const targetState: DisplayState = oldHoverState === HOVER_STATE_EMPHASIS ? 'emphasis' : 'blur';
+        setStatesFlag(regionGroup as ECElement, targetState);
+        const children = regionGroup.children();
+        const oldChildren = oldRegionGroup.children();
+        for (let i = 0; i < children.length; i++) {
+            const child = children[i] as ECElement;
+            setStatesFlag(child, targetState);
+            const oldChild = oldChildren[i] as ECElement;
+            if (oldChild && oldChild.prevStates) {
+                child.prevStates = oldChild.prevStates;
+            }
+        }
+    }
 }
 
 function projectPolys(
