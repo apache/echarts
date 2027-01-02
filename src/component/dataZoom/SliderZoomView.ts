@@ -22,7 +22,7 @@ import * as eventTool from 'zrender/src/core/event';
 import * as graphic from '../../util/graphic';
 import * as throttle from '../../util/throttle';
 import DataZoomView from './DataZoomView';
-import { linearMap, asc, parsePercent, round } from '../../util/number';
+import { linearMap, asc, parsePercent, round, isPositionSizeOptionPercent } from '../../util/number';
 import * as layout from '../../util/layout';
 import sliderMove from '../helper/sliderMove';
 import GlobalModel from '../../model/Global';
@@ -54,7 +54,6 @@ const Rect = graphic.Rect;
 // Constants
 const DEFAULT_FRAME_BORDER_WIDTH = 1;
 const DEFAULT_FILLER_SIZE = 30;
-const DEFAULT_MOVE_HANDLE_SIZE = 7;
 const HORIZONTAL = 'horizontal';
 const VERTICAL = 'vertical';
 const LABEL_GAP = 5;
@@ -107,6 +106,7 @@ class SliderZoomView extends DataZoomView {
      * [length, thick]
      */
     private _size: number[];
+    private _moveHandleHeight: number;
 
     private _handleWidth: number;
 
@@ -227,8 +227,8 @@ class SliderZoomView extends DataZoomView {
     private _resetLocation() {
         const dataZoomModel = this.dataZoomModel;
         const api = this.api;
-        const showMoveHandle = dataZoomModel.get('brushSelect');
-        const moveHandleSize = showMoveHandle ? DEFAULT_MOVE_HANDLE_SIZE : 0;
+        const defaultMoveHandleSize = resolveMoveHandleSize(dataZoomModel, DEFAULT_FILLER_SIZE);
+        const defaultTotalBreadth = DEFAULT_FILLER_SIZE + defaultMoveHandleSize;
 
         const refContainer = layout.createBoxLayoutReference(dataZoomModel, api).refContainer;
 
@@ -242,14 +242,14 @@ class SliderZoomView extends DataZoomView {
                 // Why using 'right', because right should be used in vertical,
                 // and it is better to be consistent for dealing with position param merge.
                 right: refContainer.width - coordRect.x - coordRect.width,
-                top: refContainer.height - DEFAULT_FILLER_SIZE - edgeGap - moveHandleSize,
+                top: refContainer.height - defaultTotalBreadth - edgeGap,
                 width: coordRect.width,
-                height: DEFAULT_FILLER_SIZE
+                height: defaultTotalBreadth
             }
             : { // vertical
                 right: edgeGap,
                 top: coordRect.y,
-                width: DEFAULT_FILLER_SIZE,
+                width: defaultTotalBreadth,
                 height: coordRect.height
             };
 
@@ -269,9 +269,18 @@ class SliderZoomView extends DataZoomView {
             refContainer
         );
 
+        const isHorizontal = this._orient === HORIZONTAL;
+        const { sliderBreadth, moveHandleHeight } = splitSliderBreadth(
+            dataZoomModel,
+            isHorizontal ? layoutRect.height : layoutRect.width
+        );
+
         this._location = { x: layoutRect.x, y: layoutRect.y };
-        this._size = [layoutRect.width, layoutRect.height];
-        this._orient === VERTICAL && this._size.reverse();
+        this._size = [
+            isHorizontal ? layoutRect.width : layoutRect.height,
+            sliderBreadth
+        ];
+        this._moveHandleHeight = moveHandleHeight;
     }
 
     private _positionGroup() {
@@ -367,6 +376,9 @@ class SliderZoomView extends DataZoomView {
         }
 
         const size = this._size;
+        if (size[0] <= 0 || size[1] <= 0) {
+            return;
+        }
         const oldSize = this._shadowSize || [];
         const seriesModel = info.series;
         const data = seriesModel.getRawData();
@@ -664,7 +676,7 @@ class SliderZoomView extends DataZoomView {
         // Handle to move. Only visible when brushSelect is set true.
         let actualMoveZone: Displayable = filler;
         if (brushSelect) {
-            const moveHandleHeight = parsePercent(dataZoomModel.get('moveHandleSize'), size[1]);
+            const moveHandleHeight = this._moveHandleHeight;
             const moveHandle = displayables.moveHandle = new graphic.Rect({
                 style: dataZoomModel.getModel('moveHandleStyle').getItemStyle(),
                 silent: true,
@@ -1165,6 +1177,46 @@ function getOtherDim(thisDim: 'x' | 'y' | 'radius' | 'angle' | 'single' | 'z') {
     // 这个逻辑和getOtherAxis里一致，但是写在这里是否不好
     const map = { x: 'y', y: 'x', radius: 'angle', angle: 'radius' };
     return map[thisDim as 'x' | 'y' | 'radius' | 'angle'];
+}
+
+function parseNonNegativeSize(option: unknown, base: number): number {
+    const parsed = parsePercent(option, base);
+    return isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function resolveMoveHandleSize(
+    dataZoomModel: SliderZoomModel,
+    sliderBreadth: number
+): number {
+    if (!dataZoomModel.get('brushSelect')) {
+        return 0;
+    }
+    return parseNonNegativeSize(dataZoomModel.get('moveHandleSize'), sliderBreadth);
+}
+
+function splitSliderBreadth(
+    dataZoomModel: SliderZoomModel,
+    totalBreadth: number
+): { sliderBreadth: number; moveHandleHeight: number } {
+    const safeBreadth = Math.max(0, totalBreadth);
+    if (!dataZoomModel.get('brushSelect')) {
+        return { sliderBreadth: safeBreadth, moveHandleHeight: 0 };
+    }
+    const moveHandleSizeOpt = dataZoomModel.get('moveHandleSize');
+    if (isPositionSizeOptionPercent(moveHandleSizeOpt)) {
+        const percentRatio = parseNonNegativeSize(moveHandleSizeOpt, 1);
+        const sliderBreadth = safeBreadth / (1 + percentRatio);
+        return {
+            sliderBreadth,
+            moveHandleHeight: Math.max(0, safeBreadth - sliderBreadth)
+        };
+    }
+    const requested = parseNonNegativeSize(moveHandleSizeOpt, safeBreadth);
+    const moveHandleHeight = Math.min(requested, safeBreadth);
+    return {
+        sliderBreadth: Math.max(0, safeBreadth - moveHandleHeight),
+        moveHandleHeight
+    };
 }
 
 function getCursor(orient: LayoutOrient) {
