@@ -33,6 +33,7 @@ use(installLabelLayout);
 export {
     ZRColor as Color,
     Payload,
+    OptionDataItemObject,
     ECElementEvent,
     HighlightPayload,
     DownplayPayload,
