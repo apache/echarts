@@ -358,7 +358,20 @@ class SankeyView extends ChartView implements RoamHostView {
         });
 
         if (!this._data && seriesModel.isAnimationEnabled()) {
-            mainGroup.setClipPath(createGridClipShape(mainGroup.getBoundingRect(), seriesModel, function () {
+            // Attached labels are not children of the group. Include their bounds
+            // in the local clip so outside labels are revealed with the diagram.
+            const clipRect = mainGroup.getBoundingRect();
+            mainGroup.eachChild(function (el) {
+                const label = el.getTextContent();
+                if (label && !label.ignore && !label.invisible) {
+                    const transform = label.getComputedTransform();
+                    const labelRect = label.getBoundingRect().clone();
+                    labelRect.applyTransform(transform);
+                    labelRect.applyTransform(mainGroup.invTransform);
+                    clipRect.union(labelRect);
+                }
+            });
+            mainGroup.setClipPath(createGridClipShape(clipRect, seriesModel, function () {
                 mainGroup.removeClipPath();
             }));
         }
