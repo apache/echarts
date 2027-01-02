@@ -22,7 +22,7 @@
 import SeriesModel, { SERIES_UNIVERSAL_TRANSITION_PROP } from '../model/Series';
 import {createHashMap, each, map, filter, isArray, extend} from 'zrender/src/core/util';
 import Element, { ElementAnimateConfig } from 'zrender/src/Element';
-import { applyMorphAnimation, getPathList } from './morphTransitionHelper';
+import { applyMorphAnimation, clearMorphAnimation, getPathList } from './morphTransitionHelper';
 import Path from 'zrender/src/graphic/Path';
 import { EChartsExtensionInstallRegisters } from '../extension';
 import { initProps } from '../util/graphic';
@@ -722,7 +722,20 @@ function transitionSeriesFromOpt(
 
 export function installUniversalTransition(registers: EChartsExtensionInstallRegisters) {
 
-    registers.registerUpdateLifecycle('series:beforeupdate', (ecMOdel, api, params) => {
+    registers.registerUpdateLifecycle('series:beforeupdate', (ecModel, api, params) => {
+        const payload = ecModel.getUpdatePayload();
+        if (payload && payload.type === 'resize') {
+            each(params.updatedSeries, series => {
+                const view = api.getViewOfSeriesModel(series);
+                if (view && view.group) {
+                    view.group.traverse(el => {
+                        if (el instanceof Path) {
+                            clearMorphAnimation(el);
+                        }
+                    });
+                }
+            });
+        }
         each(normalizeToArray(params.seriesTransition), transOpt => {
             each(normalizeToArray(transOpt.to), (finder) => {
                 const series = params.updatedSeries;

@@ -23,6 +23,7 @@ import {
     morphPath,
     DividePath,
     isCombineMorphing,
+    isMorphing,
     SeparateConfig
 } from 'zrender/src/tool/morphPath';
 import { Path } from '../util/graphic';
@@ -262,4 +263,56 @@ export function getPathList(
         }
     });
     return pathList;
+}
+
+function restoreMorphMethod(el: Path, methodName: string) {
+    const savedMethodName = '__mOriginal_' + methodName;
+    if ((el as any)[savedMethodName]) {
+        (el as any)[methodName] = (el as any)[savedMethodName];
+        (el as any)[savedMethodName] = null;
+    }
+}
+
+/**
+ * Stop an in-progress morphing animation and restore any methods/state
+ * patched onto the path by zrender's morphPath / combineMorph.
+ * Needed when an update (such as chart.resize) interrupts morphing without
+ * starting a replacement morph transition, because Animator.stop invokes
+ * aborted rather than done.
+ */
+export function clearMorphAnimation(el: Path): void {
+    const isCombine = isCombineMorphing(el);
+    const hasSavedBuildOrTransform = !!(el as any).__mOriginal_buildPath
+        || !!(el as any).__mOriginal_updateTransform;
+    if (!isCombine && !isMorphing(el) && !hasSavedBuildOrTransform) {
+        return;
+    }
+
+    el.stopAnimation();
+
+    if (isCombine) {
+        const subPaths = (el as any).childrenRef ? (el as any).childrenRef() as Path[] : null;
+        const zr = el.__zr;
+        if (subPaths) {
+            for (let i = 0; i < subPaths.length; i++) {
+                const subPath = subPaths[i];
+                if (subPath) {
+                    subPath.stopAnimation();
+                    zr && subPath.removeSelfFromZr(zr);
+                    clearMorphAnimation(subPath);
+                }
+            }
+        }
+        (el as any).__isCombineMorphing = false;
+        (el as any).childrenRef = null;
+        restoreMorphMethod(el, 'addSelfToZr');
+        restoreMorphMethod(el, 'removeSelfFromZr');
+    }
+
+    restoreMorphMethod(el, 'buildPath');
+    restoreMorphMethod(el, 'updateTransform');
+    (el as any).__morphT = -1;
+
+    el.createPathProxy();
+    el.dirtyShape();
 }
