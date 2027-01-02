@@ -21,7 +21,7 @@ import * as zrUtil from 'zrender/src/core/util';
 import VisualMapModel, { VisualMapOption, VisualMeta } from './VisualMapModel';
 import VisualMapping, { VisualMappingOption } from '../../visual/VisualMapping';
 import visualDefault from '../../visual/visualDefault';
-import {reformIntervals} from '../../util/number';
+import { reformIntervals, parseDate } from '../../util/number';
 import { VisualOptionPiecewise, BuiltinVisualProperty } from '../../util/types';
 import { Dictionary } from 'zrender/src/core/types';
 import { inheritDefaultOption } from '../../util/component';
@@ -29,13 +29,13 @@ import { inheritDefaultOption } from '../../util/component';
 
 // TODO: use `relationExpression.ts` instead
 interface VisualPiece extends VisualOptionPiecewise {
-    min?: number
-    max?: number
-    lt?: number
-    gt?: number
-    lte?: number
-    gte?: number
-    value?: number
+    min?: number | string | Date
+    max?: number | string | Date
+    lt?: number | string | Date
+    gt?: number | string | Date
+    lte?: number | string | Date
+    gte?: number | string | Date
+    value?: number | string | Date
 
     label?: string
 }
@@ -370,11 +370,22 @@ class PiecewiseModel extends VisualMapModel<PiecewiseVisualMapOption> {
                 valueState = visualMapModel.getValueState(representValue);
             }
             const color = getColorVisual(representValue, valueState);
-            if (interval[0] === -Infinity) {
+            const lowInf = interval[0] === -Infinity;
+            const highInf = interval[1] === Infinity;
+            if (lowInf) {
                 outerColors[0] = color;
             }
-            else if (interval[1] === Infinity) {
+            if (highInf) {
                 outerColors[1] = color;
+            }
+            if (lowInf && highInf) {
+                return;
+            }
+            if (lowInf) {
+                stops.push({value: interval[1], color: color});
+            }
+            else if (highInf) {
+                stops.push({value: interval[0], color: color});
             }
             else {
                 stops.push(
@@ -508,6 +519,7 @@ const resetMethods: Dictionary<ResetMethod> & ThisType<PiecewiseModel> = {
 
     pieces(outPieceList) {
         const thisOption = this.option;
+        const isTimeDim = isTargetTimeDimension(this);
 
         zrUtil.each(thisOption.pieces, function (pieceListItem, index) {
 
@@ -522,7 +534,7 @@ const resetMethods: Dictionary<ResetMethod> & ThisType<PiecewiseModel> = {
             }
 
             if (pieceListItem.hasOwnProperty('value')) {
-                const value = item.value = pieceListItem.value;
+                const value = item.value = parsePieceValue(pieceListItem.value, isTimeDim);
                 item.interval = [value, value];
                 item.close = [1, 1];
             }
@@ -539,11 +551,15 @@ const resetMethods: Dictionary<ResetMethod> & ThisType<PiecewiseModel> = {
                 for (let lg = 0; lg < 2; lg++) {
                     const names = ([['gte', 'gt', 'min'], ['lte', 'lt', 'max']] as const)[lg];
                     for (let i = 0; i < 3 && interval[lg] == null; i++) {
-                        interval[lg] = pieceListItem[names[i]];
+                        interval[lg] = parsePieceValue(pieceListItem[names[i]], isTimeDim);
                         close[lg] = closeList[i];
                         useMinMax[lg] = i === 2;
                     }
-                    interval[lg] == null && (interval[lg] = infinityList[lg]);
+                    if (interval[lg] == null) {
+                        interval[lg] = infinityList[lg];
+                        close[lg] = 0;
+                        useMinMax[lg] = false;
+                    }
                 }
                 useMinMax[0] && interval[1] === Infinity && (close[0] = 0);
                 useMinMax[1] && interval[0] === -Infinity && (close[1] = 0);
@@ -586,6 +602,41 @@ const resetMethods: Dictionary<ResetMethod> & ThisType<PiecewiseModel> = {
         }, this);
     }
 };
+
+function isTargetTimeDimension(visualMapModel: PiecewiseModel): boolean {
+    if (visualMapModel.isCategory()) {
+        return false;
+    }
+    let isTime = false;
+    visualMapModel.eachTargetSeries(function (seriesModel) {
+        if (isTime) {
+            return;
+        }
+        const data = seriesModel.getRawData();
+        if (!data) {
+            return;
+        }
+        const dimIdx = visualMapModel.getDataDimensionIndex(data);
+        const dimInfo = dimIdx >= 0 && data.getDimensionInfo(dimIdx);
+        if (dimInfo && dimInfo.type === 'time') {
+            isTime = true;
+        }
+    });
+    return isTime;
+}
+
+function parsePieceValue(value: any, isTimeDim?: boolean): any {
+    if (value instanceof Date) {
+        return +value;
+    }
+    if (isTimeDim && zrUtil.isString(value) && value !== '') {
+        const parsed = +parseDate(value);
+        if (!isNaN(parsed)) {
+            return parsed;
+        }
+    }
+    return value;
+}
 
 function normalizeReverse(thisOption: PiecewiseVisualMapOption, pieceList: InnerVisualPiece[]) {
     const inverse = thisOption.inverse;

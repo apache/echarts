@@ -310,6 +310,7 @@ function getVisualGradient(
     // LinearGradient to render `outerColors`.
 
     const axis = coordSys.getAxis(coordDim);
+    const axisExtent = axis.getExtent();
 
     // dataToCoord mapping may not be linear, but must be monotonic.
     const colorStops: ColorStop[] = zrUtil.map(visualMeta.stops, function (stop) {
@@ -322,7 +323,16 @@ function getVisualGradient(
     const stopLen = colorStops.length;
     const outerColors = visualMeta.outerColors.slice();
 
-    if (stopLen && colorStops[0].coord > colorStops[stopLen - 1].coord) {
+    if (stopLen && (
+        colorStops[0].coord > colorStops[stopLen - 1].coord
+        // When all stops collapse to the same coord (e.g. piecewise open
+        // intervals `[{ lte: x }, { gt: x }]`), compare the axis extent
+        // direction so non-inverted y-axes and inverted axes reverse properly.
+        || (
+            colorStops[0].coord === colorStops[stopLen - 1].coord
+            && axis.toGlobalCoord(axisExtent[0]) > axis.toGlobalCoord(axisExtent[1])
+        )
+    )) {
         colorStops.reverse();
         outerColors.reverse();
     }
@@ -330,7 +340,11 @@ function getVisualGradient(
         colorStops, coordDim === 'x' ? api.getWidth() : api.getHeight()
     );
     const inRangeStopLen = colorStopsInRange.length;
-    if (!inRangeStopLen && stopLen) {
+    if (!inRangeStopLen) {
+        if (!stopLen) {
+            // No finite stops at all (e.g. a single [-Infinity, Infinity] piece).
+            return outerColors[0] || outerColors[1] || 'transparent';
+        }
         // All stops are out of range. All will be the same color.
         return colorStops[0].coord < 0
             ? (outerColors[1] ? outerColors[1] : colorStops[stopLen - 1].color)
