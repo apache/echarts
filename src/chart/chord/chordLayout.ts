@@ -72,11 +72,6 @@ function chordLayout(seriesModel: ChordSeriesModel, api: ExtensionAPI) {
     nodeGraph.eachEdge(function (edge) {
         // All links use the same value 1 when allZero is true
         const value = allZero ? 1 : edge.getValue('value') as number;
-        if (allZero && (value > 0 || minAngle)) {
-            // When allZero is true, angle is in direct proportion to number
-            // of links both in and out of the node.
-            renderedNodeCount += 2;
-        }
         const node1Index = edge.node1.dataIndex;
         const node2Index = edge.node2.dataIndex;
         nodeValues[node1Index] = (nodeValues[node1Index] || 0) + value;
@@ -90,9 +85,8 @@ function chordLayout(seriesModel: ChordSeriesModel, api: ExtensionAPI) {
         if (!isNaN(dataValue)) {
             nodeValues[node.dataIndex] = Math.max(dataValue, nodeValues[node.dataIndex] || 0);
         }
-        if (!allZero && (nodeValues[node.dataIndex] > 0 || minAngle)) {
-            // When allZero is false, angle is in direct proportion to node's
-            // value
+        if (nodeValues[node.dataIndex] > 0 || minAngle) {
+            // Padding is allocated per rendered sector, not per link endpoint.
             renderedNodeCount++;
         }
         nodeValueSum += nodeValues[node.dataIndex] || 0;
