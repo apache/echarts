@@ -399,36 +399,55 @@ class SliderZoomView extends DataZoomView {
 
             const areaPoints = [[size[0], 0], [0, 0]];
             const linePoints: number[][] = [];
-            const step = thisShadowExtent[1] / (Math.max(1, data.count() - 1));
-            const normalizationConstant = size[0] / (thisDataExtent[1] - thisDataExtent[0]);
-            const isTimeAxis = info.thisAxis.type === 'time';
-            let thisCoord = -step;
+            const count = data.count();
+            const step = thisShadowExtent[1] / (Math.max(1, count - 1));
+            const thisAxisType = info.thisAxis.type;
+            const isValidLogExtent = thisAxisType === 'log'
+                && isFinite(thisDataExtent[0]) && isFinite(thisDataExtent[1])
+                && thisDataExtent[0] > 0 && thisDataExtent[1] > 0;
+            const thisValueExtent0 = isValidLogExtent ? Math.log(thisDataExtent[0]) : thisDataExtent[0];
+            const thisValueSpan = isValidLogExtent
+                ? Math.log(thisDataExtent[1]) - thisValueExtent0
+                : thisDataExtent[1] - thisDataExtent[0];
+            const useThisValue = info.thisDim != null
+                && (thisAxisType === 'time' || thisAxisType === 'value' || isValidLogExtent)
+                && isFinite(thisDataExtent[0]) && isFinite(thisDataExtent[1])
+                && thisValueSpan !== 0 && isFinite(thisValueSpan);
+            const normalizationConstant = useThisValue ? size[0] / thisValueSpan : 0;
+            let thisCoord = 0;
 
             // Optimize for large data shadow
-            const stride = Math.round(data.count() / size[0]);
+            const stride = Math.round(count / size[0]);
+            const lastIndex = count - 1;
             let lastIsEmpty: boolean;
 
             data.each([info.thisDim, otherDim], function (thisValue: ParsedValue, otherValue: ParsedValue, index) {
-                if (stride > 0 && (index % stride)) {
-                    if (!isTimeAxis) {
-                        thisCoord += step;
-                    }
+                if (stride > 0 && (index % stride) && index !== lastIndex) {
                     return;
                 }
-
-                thisCoord = isTimeAxis
-                    ? (+thisValue - thisDataExtent[0]) * normalizationConstant
-                    : thisCoord + step;
 
                 // FIXME
                 // Should consider axis.min/axis.max when drawing dataShadow.
 
                 // FIXME
                 // 应该使用统一的空判断？还是在list里进行空判断？
-                const isEmpty = otherValue == null || isNaN(otherValue as number) || otherValue === '';
+                const isThisEmpty = useThisValue && (
+                    thisValue == null
+                    || thisValue === ''
+                    || isNaN(+thisValue)
+                    || (isValidLogExtent && +thisValue <= 0)
+                );
+                const isEmpty = isThisEmpty
+                    || otherValue == null || isNaN(otherValue as number) || otherValue === '';
                 // See #4235.
                 const otherCoord = isEmpty
                     ? 0 : linearMap(otherValue as number, otherDataExtent, otherShadowExtent, true);
+                thisCoord = useThisValue
+                    ? (isThisEmpty
+                        ? 0
+                        : ((isValidLogExtent ? Math.log(+thisValue) : +thisValue) - thisValueExtent0)
+                            * normalizationConstant)
+                    : index * step;
 
                 // Attempt to draw data shadow precisely when there are empty value.
                 if (isEmpty && !lastIsEmpty && index) {
