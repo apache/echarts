@@ -121,9 +121,9 @@ export default {
                 withoutName: ' with type {seriesType}.'
             },
             multiple: {
-                prefix: '. It consists of {seriesCount} series count.',
-                withName: ' The {seriesId} series is a {seriesType} representing {seriesName}.',
-                withoutName: ' The {seriesId} series is a {seriesType}.',
+                prefix: '. It has {seriesCount} series.',
+                withName: ' Series {seriesId} is a {seriesType} representing {seriesName}.',
+                withoutName: ' Series {seriesId} is a {seriesType}.',
                 separator: {
                     middle: '',
                     end: ''
@@ -131,13 +131,13 @@ export default {
             }
         },
         data: {
-            allData: 'The data is as follows: ',
-            partialData: 'The first {displayCnt} items are: ',
+            allData: ' The data is as follows: ',
+            partialData: ' The first {displayCnt} items are: ',
             withName: 'the data for {name} is {value}',
             withoutName: '{value}',
             separator: {
                 middle: ', ',
-                end: '. '
+                end: '.'
             }
         }
     }
