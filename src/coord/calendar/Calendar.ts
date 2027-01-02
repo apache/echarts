@@ -171,6 +171,9 @@ class Calendar implements CoordinateSystem, CoordinateSystemMaster {
         date = numberUtil.parseDate(date);
 
         const y = date.getFullYear();
+        const yStr = y >= 0 && y < 1000
+            ? ('000' + y).slice(-4)
+            : '' + y;
 
         const m = date.getMonth() + 1;
         const mStr = m < 10 ? '0' + m : '' + m;
@@ -183,12 +186,12 @@ class Calendar implements CoordinateSystem, CoordinateSystemMaster {
         day = Math.abs((day + 7 - this.getFirstDayOfWeek()) % 7);
 
         return {
-            y: y + '',
+            y: yStr,
             m: mStr,
             d: dStr,
             day: day,
             time: date.getTime(),
-            formatedDate: y + '-' + mStr + '-' + dStr,
+            formatedDate: yStr + '-' + mStr + '-' + dStr,
             date: date
         };
     }
